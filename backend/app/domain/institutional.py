@@ -7,10 +7,12 @@ FlowDirection = Literal["accumulating", "distributing", "flat", "unknown"]
 
 
 def net_share_change(holders: list[dict], top_n: int = 20) -> float | None:
-    """Summed change of the top holders; None without holder rows."""
-    if not holders:
-        return None
-    return float(sum(h.get("change") or 0 for h in holders[:top_n]))
+    """
+    Summed change of the top holders that report one; None when none does (no rows, or
+    holders listed without a change), so an unknown flow isn't read as flat.
+    """
+    changes = [h["change"] for h in holders[:top_n] if h.get("change") is not None]
+    return float(sum(changes)) if changes else None
 
 
 def top5_concentration(holders: list[dict]) -> float | None:

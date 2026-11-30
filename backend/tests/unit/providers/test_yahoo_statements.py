@@ -10,6 +10,7 @@ from app.providers.yahoo_statements import (
     balance_rows,
     cash_flow_rows,
     earnings_rows,
+    estimate_rows,
     income_rows,
     ratio_rows,
 )
@@ -141,3 +142,53 @@ async def test_statements_fall_back_only_when_fmp_has_none(make_http) -> None:
     assert len(await fmp.get_income_statements("OSCR", limit=3)) == 3
     assert len(await fmp.get_earnings_surprises("OSCR")) == 5
     assert asked == [(statements.INCOME, "OSCR"), (statements.EARNINGS, "OSCR")]
+
+
+def _estimates(column: str, values: dict[str, tuple[float, float]]) -> pd.DataFrame:
+    """Yahoo's frame: periods 0q/+1q/0y/+1y as rows, numberOfAnalysts and avg as columns."""
+    return pd.DataFrame(
+        {
+            "numberOfAnalysts": {k: v[0] for k, v in values.items()},
+            "avg": {k: v[1] for k, v in values.items()},
+            column: {k: 0.0 for k in values},
+        }
+    )
+
+
+@pytest.mark.unit
+def test_estimate_rows_are_the_two_fiscal_years_in_fmp_names() -> None:
+    revenue = _estimates("growth", {"0q": (11, 1.9e8), "0y": (12, 5.1e8), "+1y": (14, 8.7e8)})
+    earnings = _estimates("growth", {"0y": (7, -2.23), "+1y": (8, NAN)})
+
+    rows = estimate_rows(revenue, earnings)
+
+    assert rows == [
+        {
+            "period": "current fiscal year",
+            "revenueAvg": 5.1e8,
+            "numAnalystsRevenue": 12,
+            "epsAvg": -2.23,
+            "numAnalystsEps": 7,
+        },
+        # a missing EPS estimate is left out, not 0
+        {"period": "next fiscal year", "revenueAvg": 8.7e8, "numAnalystsRevenue": 14},
+    ]
+    assert estimate_rows(None, pd.DataFrame()) == []
+
+
+@pytest.mark.unit
+async def test_estimates_fall_back_to_yahoo_when_fmp_refuses_the_symbol(make_http) -> None:
+    asked: list[tuple[str, str]] = []
+
+    async def yahoo(endpoint: str, symbol: str) -> list[dict]:
+        asked.append((endpoint, symbol))
+        return [{"period": "current fiscal year", "revenueAvg": 5.1e8}]
+
+    fmp = FmpClient(make_http(_plan("MSFT", [])), api_key="k", budget=DailyCallBudget(limit=9))
+    fmp.use_statements(yahoo)
+
+    assert (await fmp.get_analyst_estimates("MSFT"))[0]["revenue"] == 9.0  # FMP answered
+    assert await fmp.get_analyst_estimates("IONQ") == [
+        {"period": "current fiscal year", "revenueAvg": 5.1e8}
+    ]
+    assert asked == [(statements.ESTIMATES, "IONQ")]

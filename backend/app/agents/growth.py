@@ -12,7 +12,7 @@ from datetime import date
 
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.contracts import when_missing
-from app.agents.formatting import knowledge_block
+from app.agents.formatting import knowledge_block, num
 from app.agents.registry import register_agent
 from app.domain.financials import yearly_revenue_growth
 
@@ -102,10 +102,12 @@ def _format_estimates(estimates: list[dict]) -> str:
     lines = ["Year | Est. revenue | Est. EPS | # analysts"]
     for e in estimates[:4]:
         rev, eps = e.get("revenueAvg"), e.get("epsAvg")
-        analysts = e.get("numAnalystsRevenue") or e.get("numAnalystsEps") or 0
+        analysts = e.get("numAnalystsRevenue") or e.get("numAnalystsEps")
+        # Yahoo's rows name a period ("next fiscal year"), FMP's a fiscal year-end date
+        year = e.get("period") or str(e.get("date") or "?")[:4]
         lines.append(
-            f"{str(e.get('date') or '?')[:4]} | {f'${rev / 1e9:.2f}B' if rev else 'N/A'} | "
-            f"{f'${eps:.2f}' if eps else 'N/A'} | {analysts}"
+            f"{year} | {f'${rev / 1e9:.2f}B' if rev is not None else 'N/A'} | "
+            f"{f'${eps:.2f}' if eps is not None else 'N/A'} | {num(analysts, '.0f')}"
         )
     return "\n".join(lines)
 

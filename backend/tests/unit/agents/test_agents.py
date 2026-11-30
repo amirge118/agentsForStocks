@@ -488,3 +488,25 @@ async def test_growth_reads_the_sec_earnings_release_without_a_transcript() -> N
 
     _, with_transcript = await _run(GrowthAgent, edgar=FakeEdgar(release=release))
     assert with_transcript.transcript_available and not with_transcript.earnings_release_used
+
+
+@pytest.mark.unit
+async def test_financial_history_shows_an_uncomputable_cagr_as_na_not_zero() -> None:
+    # One year of free cash flow: no growth rate, which is not the same as 0% growth
+    llm = FakeLLM()
+    agent = FinancialHistoryAgent(
+        make_context(
+            llm=llm,
+            fmp=FakeFmp(
+                income=[{"date": "2025", "revenue": 200.0}, {"date": "2024", "revenue": 100.0}],
+                cash_flow=[{"date": "2025", "freeCashFlow": -5.0}],
+            ),
+        )
+    )
+    result = await agent.analyze("AAPL", await agent.fetch("AAPL", date(2026, 11, 27)), [])
+
+    assert result.revenue_cagr == pytest.approx(1.0)
+    assert result.fcf_cagr is None and result.net_income_cagr is None
+    prompt = llm.calls[0]["prompt"]
+    assert "FCF: N/A" in prompt and "Net income: N/A" in prompt
+    assert "0% when not computable" not in prompt

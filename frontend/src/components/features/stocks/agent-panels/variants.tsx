@@ -197,8 +197,8 @@ function FinancialHistory({ result }: { result: unknown }) {
           key={label}
           label={label}
           hint={`${what}: average growth a year over the reported years.`}
-          value={`${formatPercent(value * 100)}/yr`}
-          tone={signTone(value)}
+          value={value == null ? "N/A" : `${formatPercent(value * 100)}/yr`}
+          tone={value == null ? undefined : signTone(value)}
         />
       ))}
     </dl>

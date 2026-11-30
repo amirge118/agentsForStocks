@@ -17,7 +17,7 @@ def render_track_record(tracks: list[AgentTrack], horizon: int, pending: int) ->
     if not tracks:
         return f"{title}\n\nNo settled calls yet ({pending} outcomes pending)."
     header = (
-        f"{'agent':<18} {'calls':>6} {'hit':>5} {'alpha':>8}   "
+        f"{'agent':<18} {'calls':>6} {'decisions':>9} {'hit':>5} {'alpha':>8}   "
         f"{'bullish':>13} {'neutral':>13} {'bearish':>13}"
     )
     lines = [title, "", header, "-" * len(header)]
@@ -27,8 +27,13 @@ def render_track_record(tracks: list[AgentTrack], horizon: int, pending: int) ->
             s = t.by_signal.get(signal)
             cells.append(f"{_rate(s)} of {s.calls}" if s else "—")
         lines.append(
-            f"{t.agent[:18]:<18} {t.overall.calls:>6} {_rate(t.overall):>5} "
+            f"{t.agent[:18]:<18} {t.overall.calls:>6} {t.decisions:>9} {_rate(t.overall):>5} "
             f"{_alpha(t.overall):>8}   {cells[0]:>13} {cells[1]:>13} {cells[2]:>13}"
         )
-    lines += ["", f"{pending} outcomes still pending (their windows have not fully traded)."]
+    lines += [
+        "",
+        "decisions: calls that changed the signal on their symbol. A signal repeated day after "
+        "day is one decision, and its windows overlap: judge a hit rate by this count.",
+        f"{pending} outcomes still pending (their windows have not fully traded).",
+    ]
     return "\n".join(lines)

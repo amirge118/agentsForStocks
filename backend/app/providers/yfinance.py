@@ -316,6 +316,8 @@ class YFinanceClient:
             return statements.ratio_rows(company.income_stmt, company.balance_sheet)
         if endpoint == statements.HOLDERS:
             return statements.holder_rows(company.institutional_holders, market_today())
+        if endpoint == statements.ESTIMATES:
+            return statements.estimate_rows(company.revenue_estimate, company.earnings_estimate)
         return []
 
     async def get_insider_transactions(self, symbol: str) -> list[dict]:

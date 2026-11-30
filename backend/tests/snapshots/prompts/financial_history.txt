@@ -38,7 +38,7 @@ Year | Gross margin | Net margin | Op margin | ROE
 2022 | 45.0% | 25.0% | 30.0% | 150.0%
 2021 | 45.0% | 25.0% | 30.0% | 150.0%
 
-Five-year CAGRs (0% when not computable):
+Five-year CAGRs (N/A: not computable from the reported years):
   Revenue: +8.0% | FCF: +5.0%
   Net income: +10.0%
 

@@ -41,9 +41,10 @@ HIGH_RISK_KEYWORDS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class GrowthRates:
-    revenue_cagr: float
-    fcf_cagr: float
-    net_income_cagr: float
+    # None: not computable from the reported years — never 0 for unknown
+    revenue_cagr: float | None
+    fcf_cagr: float | None
+    net_income_cagr: float | None
 
 
 @dataclass(frozen=True)

@@ -14,9 +14,10 @@ _NOTABLE_REVENUE_CAGR = 0.15
 
 
 class FinancialHistoryResult(AnalysisResult):
-    revenue_cagr: float
-    fcf_cagr: float
-    net_income_cagr: float
+    # None: not computable from the reported years (one year, or a loss at an end)
+    revenue_cagr: float | None
+    fcf_cagr: float | None
+    net_income_cagr: float | None
 
 
 @dataclass(frozen=True)
@@ -55,9 +56,9 @@ class FinancialHistoryAgent(Agent[FinancialHistoryData, FinancialHistoryResult])
                 signal="neutral",
                 confidence=0.0,
                 reasoning=reason,
-                revenue_cagr=0.0,
-                fcf_cagr=0.0,
-                net_income_cagr=0.0,
+                revenue_cagr=None,
+                fcf_cagr=None,
+                net_income_cagr=None,
                 summary=f"Financial history: neutral (0%) — {reason}",
             )
 
@@ -67,7 +68,7 @@ class FinancialHistoryAgent(Agent[FinancialHistoryData, FinancialHistoryResult])
         return FinancialHistoryResult.from_judgement(
             "Financial history",
             judgement,
-            detail=f"RevCAGR={rates.revenue_cagr:+.1%}",
+            detail=f"RevCAGR={_rate(rates.revenue_cagr)}",
             revenue_cagr=rates.revenue_cagr,
             fcf_cagr=rates.fcf_cagr,
             net_income_cagr=rates.net_income_cagr,
@@ -75,7 +76,7 @@ class FinancialHistoryAgent(Agent[FinancialHistoryData, FinancialHistoryResult])
 
     def learnings(self, symbol: str, result: FinancialHistoryResult) -> list[Learning]:
         learnings = super().learnings(symbol, result)
-        if abs(result.revenue_cagr) > _NOTABLE_REVENUE_CAGR:
+        if result.revenue_cagr is not None and abs(result.revenue_cagr) > _NOTABLE_REVENUE_CAGR:
             trend = "growing" if result.revenue_cagr > 0 else "declining"
             learnings.append(
                 Learning(
@@ -140,8 +141,13 @@ Cash flow:
 Margins and returns:
 {ratios}
 
-Five-year CAGRs (0% when not computable):
-  Revenue: {rates.revenue_cagr:+.1%} | FCF: {rates.fcf_cagr:+.1%}
-  Net income: {rates.net_income_cagr:+.1%}
+Five-year CAGRs (N/A: not computable from the reported years):
+  Revenue: {_rate(rates.revenue_cagr)} | FCF: {_rate(rates.fcf_cagr)}
+  Net income: {_rate(rates.net_income_cagr)}
 
 {knowledge_block(memory)}"""
+
+
+def _rate(value: float | None) -> str:
+    """A yearly growth rate with its sign, or N/A when it couldn't be computed."""
+    return "N/A" if value is None else f"{value:+.1%}"

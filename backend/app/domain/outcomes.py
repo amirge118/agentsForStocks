@@ -214,6 +214,9 @@ class AgentTrack:
     overall: TrackStats
     by_signal: dict[str, TrackStats]
     by_confidence: dict[str, TrackStats]
+    # Calls that changed the signal on their symbol: a result reused for weeks repeats
+    # one decision every day, so `overall.calls` overstates how much evidence there is
+    decisions: int = 0
 
 
 def track_stats(calls: Sequence[SettledCall]) -> TrackStats:
@@ -226,6 +229,17 @@ def confidence_bucket(confidence: float) -> str:
         if low <= confidence < high:
             return label
     return CONFIDENCE_BUCKETS[-1][0]
+
+
+def decisions(calls: Sequence[SettledCall]) -> int:
+    """Calls whose signal differs from the previous call on the same symbol."""
+    previous: dict[str, str] = {}
+    changed = 0
+    for call in sorted(calls, key=lambda c: (c.symbol, c.decision_date)):
+        if previous.get(call.symbol) != call.signal:
+            changed += 1
+        previous[call.symbol] = call.signal
+    return changed
 
 
 def agent_tracks(calls: Sequence[tuple[str, SettledCall]]) -> list[AgentTrack]:
@@ -246,6 +260,7 @@ def agent_tracks(calls: Sequence[tuple[str, SettledCall]]) -> list[AgentTrack]:
                 overall=track_stats(own),
                 by_signal={s: track_stats(c) for s, c in signals.items() if c},
                 by_confidence={b: track_stats(c) for b, c in buckets.items() if c},
+                decisions=decisions(own),
             )
         )
     return sorted(tracks, key=lambda t: (t.agent != "recommendation", t.agent))
