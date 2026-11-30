@@ -18,7 +18,7 @@ from app.knowledge.store import NullKnowledgeStore
 from app.models.agent_result import AgentResult
 from app.pipeline.orchestrator import PipelineOrchestrator
 from tests import scenarios
-from tests.factories import FakeLLM, FakeResults, make_context
+from tests.factories import FakeLLM, FakeResults, FakeYFinance, make_context
 
 RUN_DATE = date(2026, 10, 23)
 registry = load_agents()
@@ -147,6 +147,26 @@ async def test_valuation_contract_on_an_overvalued_company(session_factory) -> N
     bullish = await _run_agent("valuation", scenarios.overvalued(), FakeLLM(), session_factory)
     assert bullish.result is not None and bullish.result.signal == "bullish"
     assert "margin of safety" in bullish.result.contract_violations[0]
+
+
+@pytest.mark.unit
+async def test_valuation_without_a_model_that_holds_is_neutral_without_the_llm(
+    session_factory,
+) -> None:
+    # A market cap far below its cash flows: a margin of safety in the thousands of
+    # percent (EOSE +3153%, 2026-11) says the DCF doesn't fit, not that it's a bargain
+    base = scenarios.baseline()
+    info = {**base.yfinance.info, "marketCap": 1.0e9}
+    llm = FakeLLM(reply={"signal": "bullish", "confidence": 95.0, "reasoning": "A bargain"})
+    tiny = scenarios.Scenario("tiny_cap", FakeYFinance(info=info), base.fmp, base.edgar)
+
+    outcome = await _run_agent("valuation", tiny, llm, session_factory)
+
+    assert outcome.result is not None
+    assert outcome.result.margin_of_safety > 1.0
+    assert outcome.result.signal == "neutral"
+    assert "implausibly wide margin of safety" in outcome.result.reasoning
+    assert llm.calls == []
 
 
 @pytest.mark.unit

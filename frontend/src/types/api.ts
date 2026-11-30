@@ -442,11 +442,12 @@ export const SentimentResultSchema = BaseAgentResultSchema.extend({
   news: SentimentComponentSchema,
 })
 
-// Yearly growth as fractions (0.137 = 13.7% a year)
+// Yearly growth as fractions (0.137 = 13.7% a year); null when the reported years
+// can't give one (a single year, or a loss at either end) — not 0%
 export const FinancialHistoryResultSchema = BaseAgentResultSchema.extend({
-  revenue_cagr: z.number(),
-  net_income_cagr: z.number(),
-  fcf_cagr: z.number(),
+  revenue_cagr: z.number().nullable(),
+  net_income_cagr: z.number().nullable(),
+  fcf_cagr: z.number().nullable(),
 })
 
 export const MoatResultSchema = BaseAgentResultSchema.extend({

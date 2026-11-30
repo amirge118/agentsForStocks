@@ -29,7 +29,7 @@ def test_growth_and_margins() -> None:
     ]
     rates = growth_rates(income, [])
     assert rates.revenue_cagr == pytest.approx(0.10)
-    assert rates.fcf_cagr == 0.0
+    assert rates.fcf_cagr is None  # no cash-flow rows: not computable, not 0%
     profile = margin_profile(
         [{"grossProfitMargin": 0.4}, {"grossProfitMargin": 0.42}],
         [{"goodwillAndIntangibleAssets": 25, "totalAssets": 100}],
@@ -190,6 +190,9 @@ def test_institutional_metrics() -> None:
     # No holder rows is no evidence: unknown, not a flat 0
     assert top5_concentration([]) is None
     assert net_share_change([]) is None
+    # Holders that report no change say nothing about the flow: unknown, not flat
+    assert net_share_change([{"shares": 50}] * 10) is None
+    assert net_share_change([{"shares": 50, "change": 0}, {"shares": 9}]) == 0  # a real 0
     assert [flow_direction(x) for x in (1, -1, 0, None)] == [
         "accumulating",
         "distributing",

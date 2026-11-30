@@ -32,8 +32,9 @@ def test_cagr_newest_first() -> None:
     "rows",
     [[], [{"revenue": 1}], [{"revenue": 5}, {"revenue": -1}], [{"x": 1}, {"x": None}]],
 )
-def test_cagr_degenerate_inputs_return_zero(rows: list[dict]) -> None:
-    assert cagr(rows, "revenue") == 0.0
+def test_cagr_that_cant_be_computed_is_none_not_zero(rows: list[dict]) -> None:
+    # A missing growth rate is no evidence of zero growth (CLAUDE.md, gotcha 5)
+    assert cagr(rows, "revenue") is None
 
 
 @pytest.mark.unit

@@ -149,7 +149,7 @@ describe("AgentPanels variants", () => {
       result: { signal: "bullish", confidence: 60, reasoning: `${agent_type} reasoning`, ...result },
     })
     const rows = [
-      row("financial_history", { revenue_cagr: 0.137, net_income_cagr: 0.164, fcf_cagr: -0.02 }),
+      row("financial_history", { revenue_cagr: 0.137, net_income_cagr: null, fcf_cagr: -0.02 }),
       row("moat", { avg_gross_margin: 0.688, gross_margin_variance: 0.0001, intangibles_pct: 0.18, moat_keywords: ["switching costs"] }),
       row("institutional", { institutional_pct: 0.757, net_share_change: 33_774_968, direction: "accumulating", top5_concentration: null }),
       row("growth", { analyst_coverage: 5, transcript_available: false, earnings_release_used: true }),
@@ -169,6 +169,7 @@ describe("AgentPanels variants", () => {
     expect(within(history).getByText("financial_history reasoning")).toBeVisible() // not behind a toggle
     expect(within(history).getByText("+13.70%/yr")).toHaveClass("text-ok")
     expect(within(history).getByText("-2.00%/yr")).toHaveClass("text-bad")
+    expect(within(history).getByText("N/A")).not.toHaveClass("text-ok") // not computable, not 0%
 
     const moat = screen.getByRole("article", { name: "moat analysis" })
     expect(within(moat).getByText("68.8%")).toBeInTheDocument()

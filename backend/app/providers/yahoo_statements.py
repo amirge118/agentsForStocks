@@ -20,6 +20,7 @@ CASH_FLOW = "cash-flow-statement"
 RATIOS = "ratios"
 EARNINGS = "earnings"
 HOLDERS = "institutional-ownership/extract-analytics/holder"
+ESTIMATES = "analyst-estimates"
 
 _STALE_HOLDING = timedelta(days=400)  # a holder that hasn't filed in over a year
 
@@ -156,4 +157,34 @@ def holder_rows(frame: pd.DataFrame | None, today: date) -> list[dict[str, Any]]
         if change is not None and change > -1:
             entry["change"] = shares - shares / (1 + change)
         rows.append(entry)
+    return rows
+
+
+_ESTIMATE_YEARS = {"0y": "current fiscal year", "+1y": "next fiscal year"}
+
+
+def estimate_rows(revenue: pd.DataFrame | None, earnings: pd.DataFrame | None) -> list[dict]:
+    """
+    Yahoo's analyst consensus for this fiscal year and the next, like FMP's estimate rows
+    (revenueAvg, epsAvg, numAnalystsRevenue, numAnalystsEps). Yahoo names no fiscal year,
+    so a row carries `period` instead of FMP's `date`. A missing estimate is left out.
+    """
+    rows = []
+    for key, period in _ESTIMATE_YEARS.items():
+        row: dict[str, Any] = {"period": period}
+        for frame, avg, count in (
+            (revenue, "revenueAvg", "numAnalystsRevenue"),
+            (earnings, "epsAvg", "numAnalystsEps"),
+        ):
+            if frame is None or frame.empty or key not in frame.index:
+                continue
+            value = _number(frame.at[key, "avg"]) if "avg" in frame.columns else None
+            if value is None:
+                continue
+            row[avg] = value
+            analysts = _number(frame.at[key, "numberOfAnalysts"])
+            if analysts is not None:
+                row[count] = int(analysts)
+        if len(row) > 1:
+            rows.append(row)
     return rows
