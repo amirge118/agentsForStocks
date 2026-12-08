@@ -42,7 +42,7 @@
       "kind": "local",
       "production": false,
       "access_patterns": [],
-      "notes": "Unit and SQLite tests on the Mac. Warning: backend/.env DATABASE_URL points at the production DB on localhost:5432"
+      "notes": "Mac dev shell. backend/.env points at agentsforstocks_dev on the local Homebrew Postgres 14 (localhost:5432); unit tests use in-memory SQLite"
     },
     {
       "name": "production",
@@ -51,14 +51,11 @@
       "access_patterns": [
         "docker\\s+compose\\s+(up|down|stop|restart|rm|kill|exec|run|pull)\\b",
         "docker\\s+(exec|stop|restart|rm|kill)\\s+agentsforstocks",
-        "agentsforstocks[-_](db|api|worker|frontend)",
-        "localhost:5432/agentsforstocks",
-        "alembic\\s+(upgrade|downgrade|stamp)",
-        "scripts\\.(run_pipeline|settle_outcomes|review_compliance|verify|backtest_weights|agent_card|track_report|token_report|schedules|preflight)\\b",
-        "infra/deploy/(try|verify|init-env)\\.sh",
-        "evals\\.(run|capture)\\b"
+        "agentsforstocks[-_](db|api|worker|frontend|backup)",
+        "(localhost|127\\.0\\.0\\.1):5433",
+        "infra/deploy/(try|verify|init-env)\\.sh"
       ],
-      "notes": "Docker Compose stack on the Mac (db, api, worker with scheduler, frontend); the live data"
+      "notes": "Docker Compose stack on the Mac (db, api, worker with scheduler, frontend, backup); the live data. The production DB is published on 127.0.0.1:5433 (DB_PORT)"
     }
   ],
   "tracker": {

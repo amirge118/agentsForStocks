@@ -12,6 +12,9 @@
 
 ## Findings
 
+**תיקון 2026-12-09:** ב-SEC-01 ההנחה ש-`backend/.env` מצביע על ה-DB של production הייתה שגויה. `localhost:5432` הוא Postgres מקומי של Homebrew, ו-production מפורסם על `127.0.0.1:5433`. התיקון (PR #119) מוזג בכל זאת: auth נכשל סגור, ו-DB בשם `agentsforstocks` נדחה מחוץ ל-production.
+
+
 | ID | Sev | Status | Title | Evidence | Recommendation |
 |---|---|---|---|---|---|
 | SEC-01 | medium | confirmed | Dev backend runs without auth against the production DB | `backend/.env` has `DATABASE_URL` but no `API_KEYS`/`ENVIRONMENT` (names only); `backend/app/core/config.py:143-149`; `backend/app/api/auth.py:43-44`; `frontend/src/lib/basic-auth.ts:43` | Fail closed unless an explicit dev opt-out; refuse a non-local DB in dev; point `backend/.env` at a dev DB |
