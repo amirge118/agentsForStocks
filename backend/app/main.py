@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container = build_container(settings, AsyncSessionLocal)
     if not settings.auth_enabled:
-        logger.warning("API authentication is DISABLED (no API_KEYS) — development only")
+        logger.warning("API authentication is DISABLED (ALLOW_NO_AUTH=true) — development only")
     app.state.container = container
     app.state.scheduler = None
     if settings.run_scheduler:

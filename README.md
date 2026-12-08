@@ -182,10 +182,12 @@ Python 3.13, Node.js 22 and Docker (for PostgreSQL).
 ```bash
 git clone https://github.com/amirge118/agentsForStocks.git
 cd agentsForStocks
-cp .env.example .env              # fill in the keys you have
+cp .env.example .env              # set API_KEYS (required) and the keys you have
 
-# Database
+# Database: a development database of its own. The backend refuses to start outside
+# production when DATABASE_URL names the production database (agentsforstocks)
 docker compose up -d db
+docker compose exec db createdb -U postgres agentsforstocks_dev   # DATABASE_URL in .env
 
 # Backend
 cd backend
@@ -196,7 +198,7 @@ uvicorn app.main:app --reload     # http://localhost:8000  (docs: /docs)
 
 # Frontend (new terminal)
 cd frontend
-cp .env.example .env.local
+cp .env.example .env.local        # BACKEND_API_KEY = one of the backend's API_KEYS
 npm install
 npm run dev                       # http://localhost:3000
 ```

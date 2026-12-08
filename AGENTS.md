@@ -132,7 +132,7 @@ Use `get`/`post`/`put`/`del` from `@/lib/api/client.ts`. Never call `fetch()` di
 After changing a backend schema or route: `cd backend && python -m scripts.export_openapi`, then `cd frontend && npm run generate:api`. `tests/integration/test_openapi_contract.py` fails while `frontend/openapi.json` is stale, and `npm run typecheck` fails while a Zod schema in `src/types/api.ts` no longer matches the generated types.
 
 ### 10. Authentication
-- Backend: every `/api/v1` route requires `X-API-Key` (keys in `API_KEYS`, checked in `app/api/auth.py`; `/health` is public). `ENVIRONMENT=production` refuses to start without keys. New routers go under `api_router`, so they inherit the check.
+- Backend: every `/api/v1` route requires `X-API-Key` (keys in `API_KEYS`, checked in `app/api/auth.py`; `/health` is public). Settings refuses to start without keys in every environment; the only opt-out is an explicit `ALLOW_NO_AUTH=true` (refused when `ENVIRONMENT=production`). A non-production environment also refuses a `DATABASE_URL` whose database is the production one (`agentsforstocks`) unless `ALLOW_PRODUCTION_DB=true`; the default dev database is `agentsforstocks_dev`. New routers go under `api_router`, so they inherit the check.
 - Frontend: the browser never sees the key. It calls the same-origin proxy `src/app/api/backend/[...path]/route.ts`, which adds `BACKEND_API_KEY` from server-only env (`src/lib/server/env.ts`, `import "server-only"`). The dashboard itself is protected by Basic auth in `src/proxy.ts` (Next 16 "proxy", formerly middleware) (`DASHBOARD_PASSWORD`; required under `next start`).
 - The proxy only forwards writes that are same-origin and `application/json` (CSRF protection — Basic-auth credentials are sent by the browser automatically).
 

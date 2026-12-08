@@ -70,8 +70,8 @@ async def test_health_is_public(client_for) -> None:
 
 
 @pytest.mark.integration
-async def test_auth_disabled_in_development_without_keys(client_for) -> None:
-    async with client_for(Settings(openviking_enabled=False)) as client:
+async def test_auth_disabled_only_with_the_explicit_opt_out(client_for) -> None:
+    async with client_for(Settings(openviking_enabled=False, allow_no_auth=True)) as client:
         assert (await client.get("/api/v1/agents")).status_code == 200
 
 
@@ -89,8 +89,8 @@ async def test_second_manual_run_while_one_is_active_returns_409(client_for) -> 
 @pytest.mark.unit
 def test_production_refuses_to_start_without_keys() -> None:
     with pytest.raises(ValidationError, match="API_KEYS must be set"):
-        Settings(environment="production", api_keys="")
-    assert Settings(environment="production", api_keys=KEY_A).auth_enabled
+        Settings(environment="production", api_keys="", allow_no_auth=False)
+    assert Settings(environment="production", api_keys=KEY_A, allow_no_auth=False).auth_enabled
 
 
 @pytest.mark.unit
