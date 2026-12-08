@@ -30,6 +30,8 @@ RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 
+# Name resolves to the numeric uid 10001 created above (adduser -u 10001)
+# hadolint ignore=DL3066
 USER app
 EXPOSE 3000
 
