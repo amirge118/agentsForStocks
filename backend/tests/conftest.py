@@ -27,6 +27,8 @@ from sqlalchemy.pool import NullPool, StaticPool  # noqa: E402
 from app.core.config import Settings  # noqa: E402
 from app.models import Base  # noqa: E402
 
+pytest_plugins = ["tests.ci_guard"]
+
 # Tests build Settings from their own arguments, never from the developer's shell or
 # .env: a real GEMINI_API_KEY or LLM_PROVIDER would change the chain a test expects
 _KEPT = {"DATABASE_URL", "OPENVIKING_ENABLED", "ALLOW_NO_AUTH"}
