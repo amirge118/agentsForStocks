@@ -56,7 +56,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph default["default profile"]
-        db[(db: postgres:16-alpine<br/>127.0.0.1:5432)]
+        db[(db: postgres:16-alpine<br/>127.0.0.1:5433)]
         migrate[migrate: alembic upgrade head<br/>one-shot]
         api[api: uvicorn app.main:app<br/>127.0.0.1:8000]
         worker[worker: python -m app.worker]
@@ -581,7 +581,7 @@ sequenceDiagram
 |---|---|---|---|---|---|
 | `dev` | ה-Mac: `uvicorn --reload`, `npm run dev`, בדיקות | SQLite בזיכרון לבדיקות. **`backend/.env` מצביע על ה-DB של production** | אין | אין DB נפרד לפיתוח | `.claude/dev-team.json` (`environments[0]`), `backend/tests/conftest.py:8-9` |
 | `ci` | GitHub Actions (`ci.yml`) | `postgres:16-alpine` service ו-SQLite | stack מלא ב-compose ל-smoke test | jobs: `backend`, `frontend`, `docker` | `.github/workflows/ci.yml` |
-| `production` | Docker Compose על ה-Mac של הבעלים | volume `postgres_data`, `127.0.0.1:5432` | פרופיל `backup` אופציונלי | המחשב צריך להיות ער ב-18:30 ניו יורק. `pmset` מעיר אותו | `.claude/dev-team.json` (`environments[1]`), `docs/plans/stabilization.md` |
+| `production` | Docker Compose על ה-Mac של הבעלים | volume `postgres_data`, `127.0.0.1:5433` (`DB_PORT`) | פרופיל `backup` אופציונלי | המחשב צריך להיות ער ב-18:30 ניו יורק. `pmset` מעיר אותו | `.claude/dev-team.json` (`environments[1]`), `docs/plans/stabilization.md` |
 | שרת (מתועד, לא פעיל) | שרת Linux עם Caddy, HTTPS וגיבוי | כמו production | `backup` | runbook מלא | `docs/deploy.md` |
 
 **קונפיגורציית `environments` המוצעת:** הקיימת ב-`.claude/dev-team.json` נכונה ומתאימה למה שמצאתי. אני מציע להוסיף ל-`access_patterns` של production דפוס אחד: `scripts\.(backtest_weights|agent_card|track_report|token_report|schedules|preflight)\b` וגם `evals\.(run|capture)\b`. כשהם רצים מתוך `backend/` עם `backend/.env`, גם סקריפטים "לקריאה בלבד" מתחברים ל-DB של production, ו-`evals.run --yes` עולה כסף.
@@ -624,7 +624,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | 1 | `main` is not protected; the only ruleset is disabled | `gh api .../branches/main/protection` → 404 "Branch not protected"; ruleset `adminn` `enforcement: disabled`; `FUTURE_IMPROVEMENTS.md:11` (HIGH) | A red CI or a direct push can reach the production branch, which is also the deploy source | P1 |
 | 2 | No evidence of production DB backups from this checkout | `./backups/` does not exist although `backup` mounts it (`docker-compose.yml:141-142`); backups are opt-in (`docker-compose.yml:133`); off-host copy open (`FUTURE_IMPROVEMENTS.md:29`) | Loss of the Mac disk loses the portfolio ledger and the decision history that the track record needs; neither can be regenerated | P1 |
-| 3 | Local `backend/.env` points at the production DB; no dev database | `.claude/dev-team.json` `environments[0].notes`; `backend/app/core/config.py:15` (`env_file=".env"`); `backend/alembic/env.py:19` | Any `alembic`, `scripts.*` or `uvicorn` started from `backend/` reads and writes live data | P1 |
+| 3 | (תוקן 2026-12-09: ההנחה הייתה שגויה; `localhost:5432` הוא Postgres מקומי של Homebrew, ו-production ב-5433. `backend/.env` מצביע עכשיו על `agentsforstocks_dev`, ו-T-1 הוסיף guard לפי שם ה-DB) Local `backend/.env` points at the production DB; no dev database | `.claude/dev-team.json` `environments[0].notes`; `backend/app/core/config.py:15` (`env_file=".env"`); `backend/alembic/env.py:19` | Any `alembic`, `scripts.*` or `uvicorn` started from `backend/` reads and writes live data | P1 |
 | 4 | Laptop as production host: daily runs missed when asleep | `docs/plans/stabilization.md` log (2026-11-09, 2026-11-11); `backend/app/agents/scheduler.py:53` | Gaps in daily results and in the settled track record | P2 |
 | 5 | Planned retries live only in APScheduler's in-memory jobstore | `backend/app/agents/scheduler.py:208` (no jobstore); `backend/app/pipeline/retry.py:68-76` | A worker restart between a failure and its retry loses the retry silently | P2 |
 | 6 | Manual pipeline runs execute as an asyncio task inside the API process | `backend/app/pipeline/launcher.py:82`; `backend/app/container.py:91-92` (cancelled on shutdown) | An API restart or deploy cancels a running manual run; pipeline CPU work shares the HTTP event loop | P2 |

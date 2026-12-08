@@ -8,26 +8,29 @@ Context from the lead (2026-12-08, `docker ps`): the running production stack is
 frontend only. The `https`, `observability` and `knowledge` profiles are not running, so SEC-02,
 SEC-03, SEC-05 and SEC-06 are not exposed today.
 
+## Sprint 1 — protect the data, green gate (done 2026-12-09 except T-21)
+T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
+
 ## Later
 
 ### T-1 · Dev backend must not run without auth against the production DB
 - type: bug
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend
 - priority: P1
 - links: SEC-01, ARCH #3
-- evidence: `backend/app/core/config.py:143-149` (`auth_enabled` is false without keys outside production), `backend/app/api/auth.py:43-44`, `backend/.env` defines `DATABASE_URL` (localhost:5432/agentsforstocks) and no `API_KEYS`/`ENVIRONMENT` — confirmed by lead
+- evidence: `backend/app/core/config.py:143-149` (`auth_enabled` is false without keys outside production), `backend/app/api/auth.py:43-44` — confirmed by lead. Correction 2026-12-09: `backend/.env` pointed at `agentsforstocks` on the local Homebrew Postgres (localhost:5432), not at production (127.0.0.1:5433)
 - acceptance:
   - [ ] Given no `API_KEYS` and no explicit dev opt-out, When Settings load, Then startup fails with a clear message
   - [ ] Given a development environment, When `DATABASE_URL` points at the production database, Then startup refuses unless explicitly allowed
   - [ ] A dev database is documented and `backend/.env.example` points at it
 - log:
   - 2026-12-08 team-lead: created from adoption
-
+  - 2026-12-09 team-lead: merged PR #119 (QA approve; security approve after fixes). backend/.env now has API_KEYS and points at agentsforstocks_dev (local), migrated to 0011
 ### T-2 · Local frontend install is stale and `next build` fails
 - type: bug
-- status: todo
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -40,30 +43,32 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
 - log:
   - 2026-12-08 team-lead: created; running `commands.install` needs the user's approval
   - 2026-12-08 team-lead: `npm ci` run with approval, next is 16.4.5. The build now fails with `require() of ES Module .../magic-string/dist/index.mjs not supported` because the local Node is 22.11.0 (require(esm) needs 22.12+; CI uses the latest 22, the Dockerfile node:26). Remaining: upgrade local Node (user's machine, needs approval)
-
+  - 2026-12-09 team-lead: Node 22.23.5 installed (Homebrew node@22, PATH in ~/.zshrc); real cause of the build error was a stale frontend/.next cache; `commands.build` passes
 ### T-3 · actionlint fails on the CI workflow (SC2337)
 - type: bug
-- status: todo
+- status: done
 - owner: agent-devops
 - area: ci
 - priority: P1
 - evidence: baseline `actionlint` → 3 × SC2337 in `.github/workflows/ci.yml:154` (grep -q inside a pipe under pipefail) — confirmed by lead
 - acceptance:
   - [ ] `actionlint` exits 0
-
+- log:
+  - 2026-12-09 team-lead: merged PR #120
 ### T-4 · hadolint warnings in backend/Dockerfile
 - type: bug
-- status: todo
+- status: done
 - owner: agent-devops
 - area: infra
 - priority: P1
 - evidence: baseline `hadolint` → `backend/Dockerfile:16` DL3045, `backend/Dockerfile:42` DL3025 (warnings); DL3066 info in both Dockerfiles — confirmed by lead
 - acceptance:
   - [ ] `hadolint backend/Dockerfile frontend/Dockerfile` exits 0 (DL3066 may be ignored with a documented reason)
-
+- log:
+  - 2026-12-09 team-lead: merged PR #120
 ### T-5 · Pin GitHub Actions by SHA and stop persisting checkout credentials
 - type: bug
-- status: todo
+- status: done
 - owner: agent-devops
 - area: ci
 - priority: P1
@@ -72,7 +77,8 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
 - acceptance:
   - [ ] `zizmor --offline .github/workflows` exits 0
   - [ ] Dependabot keeps the pinned SHAs updated
-
+- log:
+  - 2026-12-09 team-lead: merged PR #120 (5 actions pinned to verified SHAs)
 ### T-6 · Treat external text in prompts as untrusted data
 - type: story
 - status: todo
@@ -123,7 +129,7 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
 
 ### T-10 · E2E must never reach the production API
 - type: bug
-- status: todo
+- status: done
 - owner: agent-frontend
 - area: tests
 - priority: P1
@@ -132,7 +138,8 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
 - acceptance:
   - [ ] The webServer env sets an unroutable `BACKEND_URL` and an empty key; the run fails if the proxy is reached
   - [ ] `commands.e2e` can then run locally and is added to the baseline
-
+- log:
+  - 2026-12-09 team-lead: merged PR #118
 ### T-11 · CI fails when the Postgres tests are skipped
 - type: task
 - status: todo
@@ -238,7 +245,7 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
 
 ### T-20 · Protect `main` (required CI, no direct push)
 - type: task
-- status: todo
+- status: done
 - owner: agent-devops
 - area: repo
 - priority: P1
@@ -247,10 +254,11 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
 - acceptance:
   - [ ] `main` requires the CI jobs to pass and a PR; force push and deletion blocked
   - [ ] The user approves the GitHub setting change before it is applied
-
+- log:
+  - 2026-12-09 team-lead: branch protection on main: the 3 CI jobs required, enforce_admins on, no force push or deletion, no required review (single maintainer)
 ### T-21 · Production database backups with an off-host copy
 - type: task
-- status: todo
+- status: in-progress
 - owner: agent-devops
 - area: infra
 - priority: P1
@@ -260,7 +268,8 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
   - [ ] Daily encrypted dumps of the production DB, with an off-host copy
   - [ ] A restore into a scratch instance is tested once and documented in `docs/deploy.md`
   - [ ] Enabling the profile on production is approved by the user
-
+- log:
+  - 2026-12-09 team-lead: backup profile running (daily pg_dump, 14 days); first dump restored into a scratch Postgres with identical row counts (agent_results 1709, decision_outcomes 342, llm_calls 1081, portfolio_transactions 10, watchlist 9). Remaining: encryption and an off-host copy
 ### T-22 · Tech debt: runtime robustness (P2)
 - type: task
 - status: todo
@@ -290,3 +299,14 @@ SEC-03, SEC-05 and SEC-06 are not exposed today.
 - evidence: `npm audit` (with dev) after `npm ci` → 28 vulnerabilities (26 moderate, 1 high `ws`, 1 critical `cross-spawn`, Windows-only); none direct; production audit is clean — confirmed by lead
 - acceptance:
   - [ ] Transitive dev dependencies updated through their parents, or each remaining advisory documented as not applicable
+
+### T-25 · Docker disk headroom for production
+- type: task
+- status: todo
+- owner: agent-devops
+- area: infra
+- priority: P2
+- evidence: 2026-12-08 the Docker VM disk was 100% full (0 bytes free for the production DB); freed to 68% by pruning build cache and 21 stopped containers — confirmed by lead
+- acceptance:
+  - [ ] A check (preflight or a scheduled job) warns when the db container's filesystem passes 85%
+  - [ ] Documented cleanup routine in `docs/deploy.md`

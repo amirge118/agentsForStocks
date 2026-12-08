@@ -4,13 +4,13 @@
 
 | Field | Value |
 |-------|-------|
-| Current stage | 1 - ספרינט ראשון (Gate 0 אושר) |
+| Current stage | ספרינט 1 הושלם (חוץ מ-T-21); הבא: ספרינט 2 |
 | Mode | lite |
 | Tracker | local · docs/BACKLOG.md |
 | Repo | https://github.com/amirge118/agentsForStocks |
 | Design | אין קובץ עיצוב; מערכת Hallmark ב-`.claude/skills/hallmark` |
 | Staging | אין |
-| Production | Docker Compose על המק (db, api, worker, frontend) |
+| Production | Docker Compose על המק (db, api, worker, frontend, backup); ה-DB על `127.0.0.1:5433` |
 
 ## Gates
 - [x] Gate 0 — adoption (אושר 2026-12-08) (config, toolchain, baseline, reviews, backlog)
@@ -22,6 +22,7 @@
 - 2026-12-08: אימוץ צוות הפיתוח. tracker מקומי, מצב lite, docs בעברית, ה-Docker במק הוא production.
 - 2026-12-08: אישורי git קבועים לפרויקט: commit ו-push של feature branches, פתיחת PR, ומיזוג ל-main של PR מאושר על ידי ה-team-lead. ההחרגה מהכלל הגלובלי ניתנה במודע.
 - 2026-12-08: הותקנו actionlint, hadolint ו-zizmor דרך brew.
+- 2026-12-09: ספרינט 1 אושר והושלם: PRs #118, #119, #120 מוזגו; הגנה על main; גיבוי יומי פעיל; Node 22.23 הותקן; נמחקו 21 containers עצורים (בלי volumes) באישור המשתמש.
 - 2026-12-08: Gate 0 אושר. הקבצים `.agents/`, `.codex/`, `AGENTS.md` ו-`frontend/AGENTS.md` נכנסים לריפו. הורץ `npm ci` ב-frontend.
 
 ## Open questions
@@ -30,7 +31,8 @@
 ## Risks
 | Risk | Impact | Owner | Mitigation |
 |------|--------|-------|------------|
-| `backend/.env` מצביע על ה-DB של production | כל סקריפט backend מה-shell משנה נתונים אמיתיים | backend | DB פיתוח נפרד; עד אז override ל-`DATABASE_URL` ושמירה על דפוסי ה-guard |
+| הגיבויים לא מוצפנים ונמצאים רק על המק | אובדן המק מאבד גם את הגיבויים | devops | T-21: הצפנה ועותק מחוץ למק |
+| דיסק ה-Docker מתמלא | ה-DB של production מפסיק לכתוב | devops | T-25: התראה ב-85% |
 | main הוא גם production והמיזוגים מאושרים מראש | שינוי שגוי מגיע ישר ל-main | team-lead | מיזוג רק עם CI ירוק ואישור QA; בלי force push |
 
 ## Baseline (2026-12-08)
@@ -57,6 +59,14 @@
 
 ## Handoff log
 <!-- newest first -->
+
+### 2026-12-09 · team-lead · sprint 1
+**Summary:** Sprint 1 done except T-21. Merged #118 (e2e isolated from production), #120 (actionlint, hadolint, zizmor green; actions pinned by SHA), #119 (auth fails closed; production DB name refused outside production; secrets hidden in startup errors). Protected main. Started daily backups and verified a restore. Fixed local build (stale .next cache; Node 22.23). Corrected the adoption claim: localhost:5432 is a local Homebrew Postgres, production is 127.0.0.1:5433.
+**Tracker:** T-1, T-2, T-3, T-4, T-5, T-10, T-20 → done; T-21 → in-progress; T-25 created.
+**Checks run:** CI green on all three PRs; QA approved all; security approved #120 and #119 (after one round of changes); restore test row counts identical; `next build` passes locally.
+**Decisions:** dev DB `agentsforstocks_dev` on the local Homebrew Postgres; production guard patterns narrowed to the Docker stack and port 5433.
+**Blockers / questions:** user: off-host destination for encrypted backups.
+**Next:** sprint 2 — T-6, T-7, T-8, T-9, T-11.
 
 ### 2026-12-08 · team-lead · adoption
 **Summary:** Adoption of agentsForStocks: config, toolchain (actionlint, hadolint, zizmor installed), baseline, three read-only reviews and a backlog of 23 items. No application code changed.
