@@ -17,7 +17,14 @@ PRODUCTION_DB_NAME = "agentsforstocks"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # hide_input_in_errors: a ValidationError would otherwise print the input values
+    # (API keys, the DATABASE_URL password, provider keys) into logs and tracebacks
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
 
     # Every environment refuses to start without API keys (fail closed); see allow_no_auth
     environment: Literal["development", "test", "production"] = "development"
@@ -169,18 +176,31 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_production_database(self) -> "Settings":
-        if self.environment != "production" and not self.allow_production_db:
-            try:
-                name = make_url(self.database_url).database
-            except ArgumentError:
-                return self  # not a URL: the engine fails on it, nothing to compare
-            if name and name.lower() == PRODUCTION_DB_NAME:
-                # The URL carries credentials: name the setting, never echo its value
-                raise ValueError(
-                    f"DATABASE_URL names the production database ({PRODUCTION_DB_NAME}) "
-                    f"but ENVIRONMENT={self.environment}: use a development database, "
-                    "or set ALLOW_PRODUCTION_DB=true to work on production data on purpose"
-                )
+        if self.environment == "production" or self.allow_production_db:
+            return self
+        try:
+            url = make_url(self.database_url)
+        except ArgumentError:
+            return self  # not a URL: the engine fails on it, nothing to compare
+        # The asyncpg dialect lets ?database= / ?dbname= override the path, so every
+        # name the URL can resolve to is checked, not just the path
+        names = [url.database or ""]
+        for key in ("database", "dbname"):
+            value = url.query.get(key, ())
+            names.extend([value] if isinstance(value, str) else value)
+        # The URL carries credentials: name the setting, never echo its value
+        if any(n.strip().lower() == PRODUCTION_DB_NAME for n in names):
+            raise ValueError(
+                f"DATABASE_URL names the production database ({PRODUCTION_DB_NAME}) "
+                f"but ENVIRONMENT={self.environment}: use a development database, "
+                "or set ALLOW_PRODUCTION_DB=true to work on production data on purpose"
+            )
+        if not url.get_backend_name() == "sqlite" and not any(n.strip() for n in names):
+            # No name: asyncpg falls back to PGDATABASE or the user name, unknowable here
+            raise ValueError(
+                "DATABASE_URL has no database name; name a development database "
+                "(an implicit one could resolve to the production database)"
+            )
         return self
 
 
