@@ -37,8 +37,10 @@ jobs:
       OPENVIKING_ENABLED: "false"
       TEST_POSTGRES_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agents_test
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
           cache: pip
@@ -75,8 +77,10 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
@@ -100,7 +104,7 @@ jobs:
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browser
         id: playwright-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
@@ -117,7 +121,7 @@ jobs:
         run: npm run test:e2e
       - name: Upload Playwright report on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: playwright-report
           path: frontend/test-results/
@@ -128,7 +132,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Test environment for compose
         run: |
           KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
@@ -153,17 +159,17 @@ jobs:
       - name: Smoke test
         run: |
           set -euo pipefail
-          curl -fsS localhost:8000/health | tee /dev/stderr | grep -q '"scheduler":"external"'
+          curl -fsS localhost:8000/health | tee /dev/stderr | grep '"scheduler":"external"' > /dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/v1/agents)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/)" = 401
-          curl -fsS -u admin:ci-password localhost:3000/api/backend/symbols | grep -q '"AAPL"'
+          curl -fsS -u admin:ci-password localhost:3000/api/backend/symbols | grep '"AAPL"' > /dev/null
           code=$(curl -s -o /dev/null -w '%{http_code}' -u admin:ci-password \
             -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
             -X POST localhost:3000/api/backend/pipeline/runs -d '{"agents":["technicals"]}')
           test "$code" = 202
           test "$(docker compose ps -a migrate --format '{{.ExitCode}}')" = 0
           # Nothing but the dashboard proxy may face the network: every port is on 127.0.0.1
-          ! docker compose ps --format '{{.Ports}}' | grep -q '0.0.0.0'
+          ! docker compose ps --format '{{.Ports}}' | grep '0.0.0.0' > /dev/null
       - name: A backup can be written and read back
         run: |
           set -euo pipefail
