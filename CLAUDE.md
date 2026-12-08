@@ -303,3 +303,18 @@ Run the same commands locally before pushing.
 Types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`, `ci`
 Scopes: `agents`, `stocks`, `scheduler`, `api`, `frontend`, `db`, `infra`
 Example: `feat(agents): add MarketScannerAgent with sector rotation logic`
+
+## AI dev team
+
+Config: `.claude/dev-team.json`; status: `docs/STATUS.md`; backlog: `docs/BACKLOG.md`; use `/team-lead` or `/team-lite`.
+Production is the Docker Compose stack on the Mac, and `backend/.env` points at its database: commands that reach it need the user's approval (see `environments` in the config).
+
+## Standing approvals (granted by the user on 2026-12-08)
+
+- Agents may commit on their own feature branches.
+- Agents may push feature branches and open PRs without asking each time.
+- The team-lead may merge approved PRs (green CI, QA approval, and security approval when it applies) into `main` without asking each time.
+
+The user granted the push and merge approvals knowingly, as an exception to their global rule that standing approvals do not cover pushing or merging to the default branch.
+
+Never: force push, direct push to `main`, merging to `main` without green CI and QA approval, deleting branches others own, and any action against production without the user's approval.
