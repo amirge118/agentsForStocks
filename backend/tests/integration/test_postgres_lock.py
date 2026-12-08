@@ -135,3 +135,27 @@ async def test_a_failing_unlock_is_logged_and_the_connection_is_still_closed(
     assert "Could not release the pipeline lock" in caplog.text
     assert real.closed  # closed despite the failure
     await held.release()  # releasing twice is harmless
+
+
+async def test_a_cancelled_wait_leaves_no_connection_behind(make_lock, monkeypatch) -> None:
+    worker, api = make_lock(), make_lock()
+    held = await worker.acquire()
+    assert held is not None
+    polled = asyncio.Event()
+    real_sleep = asyncio.sleep
+
+    async def sleep_and_signal(delay: float) -> None:
+        polled.set()
+        await real_sleep(delay)
+
+    monkeypatch.setattr(lock_module.asyncio, "sleep", sleep_and_signal)
+    waiter = asyncio.create_task(api.acquire(wait_seconds=_BOUND_SECONDS))
+    await asyncio.wait_for(polled.wait(), _BOUND_SECONDS)
+    waiter.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiter
+    assert api._engine.pool.checkedout() == 0  # type: ignore[union-attr]
+    await held.release()
+    again = await api.acquire()
+    assert again is not None  # the cancelled waiter did not take or strand the lock
+    await again.release()
