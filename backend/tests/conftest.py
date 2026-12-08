@@ -6,6 +6,9 @@ created fresh for every test — never assume PostgreSQL here.
 import os
 
 os.environ.setdefault("OPENVIKING_ENABLED", "false")
+# Settings refuses to load without API_KEYS unless this is set (tests that exercise
+# authentication pass their own keys and ignore it)
+os.environ.setdefault("ALLOW_NO_AUTH", "true")
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 
 from collections.abc import AsyncIterator  # noqa: E402
@@ -24,7 +27,7 @@ from app.models import Base  # noqa: E402
 
 # Tests build Settings from their own arguments, never from the developer's shell or
 # .env: a real GEMINI_API_KEY or LLM_PROVIDER would change the chain a test expects
-_KEPT = {"DATABASE_URL", "OPENVIKING_ENABLED"}
+_KEPT = {"DATABASE_URL", "OPENVIKING_ENABLED", "ALLOW_NO_AUTH"}
 for _name in list(os.environ):
     if _name.lower() in Settings.model_fields and _name.upper() not in _KEPT:
         del os.environ[_name]

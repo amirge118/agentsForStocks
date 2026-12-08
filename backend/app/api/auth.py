@@ -2,8 +2,9 @@
 API-key authentication for /api/v1.
 
 Clients send `X-API-Key: <key>`. Keys come from the API_KEYS setting and are
-compared in constant time. With no keys configured (development only — see
-Settings) every request is allowed and a warning is logged once at startup.
+compared in constant time. Settings refuses to load without keys unless
+ALLOW_NO_AUTH=true (never in production); only then is every request allowed,
+and a warning is logged once at startup.
 """
 
 import hmac

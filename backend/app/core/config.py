@@ -7,27 +7,37 @@ from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 MIN_API_KEY_LENGTH = 32
+# The database name of the production stack (docker-compose.yml and infra/deploy/init-env.sh
+# both default to it). A non-production environment refuses it unless ALLOW_PRODUCTION_DB.
+PRODUCTION_DB_NAME = "agentsforstocks"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    # "production" refuses to start without API keys (fail closed)
+    # Every environment refuses to start without API keys (fail closed); see allow_no_auth
     environment: Literal["development", "test", "production"] = "development"
 
     # API authentication: comma-separated keys accepted in the X-API-Key header.
-    # Empty = auth disabled, which is only allowed outside production.
     # Generate one with: python -c "import secrets; print(secrets.token_urlsafe(32))"
     api_keys: str = ""
+    # Explicit opt-out for a throwaway local setup: start with no keys and no auth.
+    # Refused when ENVIRONMENT=production; has no effect once API_KEYS is set.
+    allow_no_auth: bool = False
+    # A non-production environment refuses a DATABASE_URL that names the production
+    # database (PRODUCTION_DB_NAME). Set true only to knowingly work on production data.
+    allow_production_db: bool = False
 
     # Logging: "text" for development, "json" (one object per line) for production
     log_format: Literal["text", "json"] = "text"
     log_level: str = "INFO"
 
     # Database
-    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/agentsforstocks"
+    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/agentsforstocks_dev"
 
     # Anthropic Claude
     anthropic_api_key: str = ""
@@ -145,11 +155,32 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_api_keys(self) -> "Settings":
-        if self.environment == "production" and not self.api_key_list:
-            raise ValueError("API_KEYS must be set when ENVIRONMENT=production")
+        production = self.environment == "production"
+        if production and self.allow_no_auth:
+            raise ValueError("ALLOW_NO_AUTH is not allowed when ENVIRONMENT=production")
+        if not self.api_key_list and not self.allow_no_auth:
+            where = " when ENVIRONMENT=production" if production else ""
+            hint = "" if production else " (or ALLOW_NO_AUTH=true for a throwaway local setup)"
+            raise ValueError(f"API_KEYS must be set{where}{hint}")
         weak = [k for k in self.api_key_list if len(k) < MIN_API_KEY_LENGTH]
         if weak:
             raise ValueError(f"API keys must be at least {MIN_API_KEY_LENGTH} characters")
+        return self
+
+    @model_validator(mode="after")
+    def _check_production_database(self) -> "Settings":
+        if self.environment != "production" and not self.allow_production_db:
+            try:
+                name = make_url(self.database_url).database
+            except ArgumentError:
+                return self  # not a URL: the engine fails on it, nothing to compare
+            if name and name.lower() == PRODUCTION_DB_NAME:
+                # The URL carries credentials: name the setting, never echo its value
+                raise ValueError(
+                    f"DATABASE_URL names the production database ({PRODUCTION_DB_NAME}) "
+                    f"but ENVIRONMENT={self.environment}: use a development database, "
+                    "or set ALLOW_PRODUCTION_DB=true to work on production data on purpose"
+                )
         return self
 
 

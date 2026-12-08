@@ -62,6 +62,7 @@ jobs:
       - name: Migrations match the models
         env:
           DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/agents_test
+          ALLOW_NO_AUTH: "true"  # alembic loads Settings; a CI database needs no API keys
         run: |
           alembic upgrade head
           alembic check

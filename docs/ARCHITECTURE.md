@@ -510,7 +510,7 @@ sequenceDiagram
 
 ### 10.1 אימות והרשאות
 
-- **Backend:** `X-API-Key` מול `API_KEYS`, השוואה ב-constant time מול כל המפתחות (`backend/app/api/auth.py:29-57`). מפתח קצר מ-32 תווים נדחה. `ENVIRONMENT=production` בלי מפתחות לא עולה (`backend/app/core/config.py:146-153`). בלי מפתחות מחוץ ל-production, האימות כבוי עם אזהרה (`backend/app/main.py:35-36`).
+- **Backend:** `X-API-Key` מול `API_KEYS`, השוואה ב-constant time מול כל המפתחות (`backend/app/api/auth.py:29-57`). מפתח קצר מ-32 תווים נדחה. `ENVIRONMENT=production` בלי מפתחות לא עולה (`backend/app/core/config.py:146-153`). בלי מפתחות `Settings` לא עולה בשום סביבה, אלא עם opt-out מפורש `ALLOW_NO_AUTH=true` (נדחה ב-production); סביבה שאינה production גם דוחה `DATABASE_URL` ששם ה-DB שלו הוא של production (`agentsforstocks`) בלי `ALLOW_PRODUCTION_DB=true` (`backend/app/core/config.py`).
 - **Frontend:** Basic auth על כל דף ועל ה-proxy (`frontend/src/proxy.ts:34-45`). בלי סיסמה ב-production מוחזר 500 (fail closed) (`frontend/src/lib/basic-auth.ts:38-49`). ההשוואה ב-constant time.
 - **CSRF:** כתיבה עוברת רק מאותו origin ועם `application/json` (`frontend/src/app/api/backend/[...path]/route.ts:28-54`).
 - **הרשאה:** תפקיד אחד. אין בעלות על אובייקטים ואין tenants, כי זו מערכת למשתמש יחיד (`FUTURE_IMPROVEMENTS.md:174-175`).
