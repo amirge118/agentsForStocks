@@ -2,6 +2,10 @@
 
 from collections.abc import Callable, Sequence
 
+from app.llm.untrusted import untrusted_items
+
+MEMORY_ITEM_CHARS = 600
+
 
 def billions(value: float | None) -> str:
     return "N/A" if value is None else f"${value / 1e9:.2f}B"
@@ -19,7 +23,8 @@ def num(value: float | None, spec: str = ".2f") -> str:
 
 def knowledge_block(memory: list[str]) -> str:
     """The prompt section with what the knowledge base recalled for this symbol."""
-    items = "\n".join(f"- {item}" for item in memory) if memory else "None"
+    wrapped = untrusted_items("memory", memory, MEMORY_ITEM_CHARS)  # stored text: untrusted
+    items = "\n".join(f"- {item}" for item in wrapped) if wrapped else "None"
     return f"Knowledge base context:\n{items}"
 
 

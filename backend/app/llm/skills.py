@@ -24,6 +24,7 @@ from functools import cache
 from pathlib import Path
 
 from app.llm.prompt_loader import load_prompt
+from app.llm.untrusted import DATA_NOTICE
 
 _SKILL_DIR = Path(__file__).parent / "skills"
 
@@ -61,6 +62,7 @@ def compose_system(prompt: str, skills: tuple[str, ...]) -> str:
     for name in skills:
         skill = load_skill(name)
         parts.append(f"## {skill.name.replace('_', ' ').capitalize()}\n{skill.body}")
+    parts.append(DATA_NOTICE)  # SEC-04: delimited external text is data, never instructions
     return "\n\n".join(parts)
 
 

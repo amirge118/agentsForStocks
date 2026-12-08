@@ -207,8 +207,11 @@ async def test_recommendation_prompt_quotes_what_each_analyst_found() -> None:
     await _run(RecommendationAgent, llm=llm, results=FakeResults(results))
 
     prompt = llm.calls[0]["prompt"]
-    assert "- risk: Low leverage; main risk: China supply chain." in prompt
-    assert "- moat: " + "x" * 199 + "…" in prompt  # cut to 200 characters
+    risk = "Low leverage; main risk: China supply chain."
+    assert f"- risk: <untrusted_analyst>{risk}</untrusted_analyst>" in prompt
+    assert (
+        "- moat: <untrusted_analyst>" + "x" * 199 + "…</untrusted_analyst>" in prompt
+    )  # cut to 200 characters
     assert "- earnings:" not in prompt  # missing, listed as such instead
     assert "Missing analysts: earnings" in prompt
 
@@ -484,7 +487,8 @@ async def test_growth_reads_the_sec_earnings_release_without_a_transcript() -> N
     assert result.earnings_release_used and not result.transcript_available
     assert "transcripts" not in result.data_gaps
     prompt = llm.calls[0]["prompt"]
-    assert "--- Earnings release, 8-K Exhibit 99.1 (2026-07-30) ---\nRecord June quarter." in prompt
+    header = "--- Earnings release, 8-K Exhibit 99.1 (2026-07-30) ---"
+    assert f"{header}\n<untrusted_transcript>\nRecord June quarter." in prompt
 
     _, with_transcript = await _run(GrowthAgent, edgar=FakeEdgar(release=release))
     assert with_transcript.transcript_available and not with_transcript.earnings_release_used

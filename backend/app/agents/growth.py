@@ -15,6 +15,7 @@ from app.agents.contracts import when_missing
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
 from app.domain.financials import yearly_revenue_growth
+from app.llm.untrusted import untrusted
 
 _TRANSCRIPTS_IN_PROMPT = 2
 _TRANSCRIPT_CHARS = 5_000
@@ -113,7 +114,7 @@ def _format_estimates(estimates: list[dict]) -> str:
 def _format_transcripts(transcripts: list[dict]) -> str:
     parts = []
     for t in transcripts[:_TRANSCRIPTS_IN_PROMPT]:
-        content = (t.get("content") or "")[:_TRANSCRIPT_CHARS]
+        content = untrusted("transcript", t.get("content"), _TRANSCRIPT_CHARS, multiline=True)
         if content:
             day = str(t.get("date") or "")[:10]
             label = (

@@ -15,6 +15,7 @@ from app.domain.institutional import (
     top5_concentration,
 )
 from app.knowledge.store import Learning
+from app.llm.untrusted import untrusted
 
 NO_TREND_MAX_CONFIDENCE = 50.0  # one quarter's change at ten holders, largely index funds
 
@@ -116,10 +117,15 @@ def _format_holders(holders: list[dict]) -> str:
     lines = ["Holder | Shares | Change"]
     for h in holders[:10]:
         lines.append(
-            f"{(h.get('holder') or 'Unknown')[:30]} | {h.get('shares') or 0:,.0f} | "
+            f"{_name(h.get('holder'))} | {h.get('shares') or 0:,.0f} | "
             f"{num(h.get('change'), '+,.0f')}"
         )
     return "\n".join(lines)
+
+
+def _name(value: object) -> str:
+    """An investor name from a provider: untrusted text, capped."""
+    return untrusted("profile", value, 30) or "Unknown"
 
 
 def _format_trend(trend: list[dict]) -> str:
@@ -128,7 +134,7 @@ def _format_trend(trend: list[dict]) -> str:
     lines = ["Date | Investor | Shares | Change"]
     for t in trend[:8]:
         lines.append(
-            f"{str(t.get('date') or '?')[:10]} | {(t.get('investorName') or 'Unknown')[:30]} | "
+            f"{str(t.get('date') or '?')[:10]} | {_name(t.get('investorName'))} | "
             f"{t.get('sharesNumber') or 0:,.0f} | {t.get('changeInSharesNumber') or 0:+,.0f}"
         )
     return "\n".join(lines)

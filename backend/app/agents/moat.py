@@ -10,6 +10,7 @@ from app.agents.registry import register_agent
 from app.domain.financials import MOAT_KEYWORDS, MarginProfile, margin_profile
 from app.domain.stats import find_keywords, relevant_excerpt
 from app.knowledge.store import Learning
+from app.llm.untrusted import untrusted
 
 # The opening plus the sentences that mention a moat keyword (was: the first 6,000 chars)
 _BUSINESS_CHARS = 3_500
@@ -79,6 +80,8 @@ class MoatAgent(Agent[MoatData, MoatResult]):
 def _prompt(
     symbol: str, d: MoatData, keywords: list[str], m: MarginProfile, memory: list[str]
 ) -> str:
+    excerpt = relevant_excerpt(d.business_text, MOAT_KEYWORDS, _BUSINESS_CHARS)
+    excerpt = untrusted("filing", excerpt, _BUSINESS_CHARS, multiline=True)
     return f"""Symbol: {symbol} | Industry: {d.profile.get('industry') or 'Unknown'}
 
 Moat keywords found in the 10-K: {', '.join(keywords) or 'none detected'}
@@ -87,6 +90,6 @@ Gross margin variance (lower = more pricing power): {m.gross_margin_variance * 1
 Intangibles / total assets: {m.intangibles_pct * 100:.1f}%
 
 10-K Business section (excerpt):
-{relevant_excerpt(d.business_text, MOAT_KEYWORDS, _BUSINESS_CHARS) or 'Not available'}
+{excerpt or 'Not available'}
 
 {knowledge_block(memory)}"""

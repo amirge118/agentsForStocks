@@ -7,11 +7,13 @@ from datetime import date
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
+from app.llm.untrusted import untrusted
 
 # The opening of the Business section is its overview; moat and risk read the rest
 # (was 8,000 chars — the same text moat also receives)
 _BUSINESS_CHARS = 4_000
 _DESCRIPTION_CHARS = 1_500
+_SHORT_FIELD_CHARS = 80
 
 
 class BroadAnalysisResult(AnalysisResult):
@@ -56,17 +58,20 @@ class BroadAnalysisAgent(Agent[BroadAnalysisData, BroadAnalysisResult]):
         market_cap_b = cap / 1e9 if isinstance(cap, int | float) and cap > 0 else None
         cap_text = "N/A" if market_cap_b is None else f"${market_cap_b:.1f}B"
 
+        description = untrusted("profile", p.get("description"), _DESCRIPTION_CHARS, multiline=True)
+        business = untrusted("filing", data.business_text, _BUSINESS_CHARS, multiline=True)
+        ceo = untrusted("profile", p.get("ceo"), _SHORT_FIELD_CHARS) or "Unknown"
         judgement = await self.judge(
-            f"""Symbol: {symbol} | Company: {name}
+            f"""Symbol: {symbol} | Company: {untrusted("profile", name, _SHORT_FIELD_CHARS)}
 Sector: {sector} | Industry: {industry}
-Market cap: {cap_text} | CEO: {p.get('ceo') or 'Unknown'} | \
+Market cap: {cap_text} | CEO: {ceo} | \
 Employees: {p.get('fullTimeEmployees') or 'Unknown'} | IPO: {p.get('ipoDate') or 'Unknown'}
 
 Company description (FMP):
-{(p.get('description') or '')[:_DESCRIPTION_CHARS]}
+{description}
 
 Business section from the latest 10-K (SEC EDGAR):
-{data.business_text[:_BUSINESS_CHARS] or 'Not available'}
+{business or 'Not available'}
 
 {knowledge_block(memory)}""",
             fallback=neutral_fallback(),

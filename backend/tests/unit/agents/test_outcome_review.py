@@ -282,7 +282,10 @@ async def test_todays_lesson_reaches_todays_recommendation(session_factory) -> N
     await runner.run(RecommendationAgent(ctx), "AAPL", RUN_DATE)
 
     prompt = llm.calls[-1]["prompt"]
-    assert "AAPL 2026-09-01 bullish, alpha +1.0%: Alpha +1.0% for the bullish call" in prompt
+    assert (
+        "AAPL 2026-09-01 bullish, alpha +1.0%: <untrusted_lesson>Alpha +1.0% for the bullish call"
+        in prompt
+    )
     assert "1 settled call, 1 right (100%)" in prompt
 
 

@@ -91,5 +91,5 @@ async def test_prompt_variants_select_another_prompt_file(tmp_path, monkeypatch)
         _, llm = await _run("technicals", {"technicals": {"prompt": "technicals_v2"}})
     finally:
         prompt_loader.load_prompt.cache_clear()
-    assert llm.calls[0]["system"] == "Variant prompt."
+    assert llm.calls[0]["system"].startswith("Variant prompt.\n\nUntrusted content:")
     assert llm.calls[0]["prompt_name"] == "technicals_v2"

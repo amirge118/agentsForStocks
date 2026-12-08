@@ -45,6 +45,7 @@ from app.domain.scoring import (
     to_action,
 )
 from app.domain.scoring import weighted_score as compute_weighted_score
+from app.llm.untrusted import untrusted
 from app.schemas.signals import LLMSignal
 
 # Must match the agents registered with a non-zero recommendation_weight
@@ -70,6 +71,7 @@ LESSONS_OTHER_SYMBOLS = 2
 # Each analyst's reasoning in the prompt, cut to this length (on 2026-11-13: median 131
 # characters, 90% within 164, the longest 209)
 FINDING_CHARS = 200
+LESSON_CHARS = 400
 
 logger = logging.getLogger(__name__)
 
@@ -296,7 +298,7 @@ def _track_record_block(symbol: str, track: TrackRecord) -> str:
         lines.append("Lessons from past calls:")
         lines += [
             f"- {lesson.symbol} {lesson.decision_date} {lesson.signal}, "
-            f"alpha {lesson.alpha * 100:+.1f}%: {lesson.text}"
+            f"alpha {lesson.alpha * 100:+.1f}%: {untrusted('lesson', lesson.text, LESSON_CHARS)}"
             for lesson in track.lessons
         ]
     return "\n".join(lines)
@@ -308,16 +310,11 @@ def _findings(s: WeightedScore) -> str:
     reported (with signals alone it had none to quote, and made one up).
     """
     lines = [
-        f"- {c.agent}: {_shorten(c.reasoning)}"
+        f"- {c.agent}: {untrusted('analyst', c.reasoning, FINDING_CHARS)}"  # model output
         for c in s.contributions
         if c.signal != "missing" and c.reasoning.strip()
     ]
     return "\n".join(lines) or "- none reported"
-
-
-def _shorten(text: str, limit: int = FINDING_CHARS) -> str:
-    flat = " ".join(text.split())
-    return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
 
 
 def _prompt(symbol: str, s: WeightedScore, track: TrackRecord, memory: list[str]) -> str:
