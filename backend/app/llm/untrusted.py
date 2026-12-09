@@ -63,8 +63,9 @@ def sanitize(text: object, max_chars: int, *, multiline: bool = False) -> str:
     """
     Clean external text: take a bounded prefix, drop format characters (zero-width, bidi),
     NFKC-normalise (full-width '＜' becomes '<') and decode HTML entities (a few rounds,
-    so double encoding is covered), drop control characters, replace every angle bracket and look-alike with '[' / ']' (so a
-    delimiter cannot be forged), collapse whitespace, then cap the length.
+    so double encoding is covered), drop control characters, replace every angle bracket
+    and look-alike with '[' / ']' (so a delimiter cannot be forged), collapse whitespace,
+    then cap the length.
     """
     if max_chars <= 0:
         return ""
