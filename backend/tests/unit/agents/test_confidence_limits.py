@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 
 from app.agents.contracts import cap_confidence, when_missing
 from app.agents.growth import GrowthResult
-from app.agents.institutional import _format_holders
+from app.agents.institutional import _format_holders, _format_trend
 from app.agents.registry import registry
 from app.agents.runner import AgentRunner
 from app.agents.valuation import ValuationResult
@@ -106,6 +106,16 @@ def test_where_a_cash_flow_dcf_fits(info: dict, fits: bool) -> None:
 def test_an_unknown_holder_change_is_not_shown_as_zero() -> None:
     table = _format_holders([{"holder": "Vanguard", "shares": 50.0}])
     assert table.endswith("| N/A")
+    assert _format_holders([{"holder": "Vanguard"}]).endswith("| N/A | N/A")
+
+
+@pytest.mark.unit
+def test_an_unreported_13f_figure_is_not_shown_as_zero() -> None:
+    table = _format_trend([{"date": "2026-09-30", "investorName": "Vanguard"}])
+    row = table.splitlines()[-1]
+    assert row.startswith("2026-09-30 | ")
+    assert "Vanguard" in row  # the name is wrapped as untrusted text since T-6
+    assert row.endswith(" | N/A | N/A")
 
 
 @pytest.mark.unit

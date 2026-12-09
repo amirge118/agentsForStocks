@@ -46,6 +46,12 @@ from app.repositories.watchlist import WatchlistRepository
 
 logger = logging.getLogger(__name__)
 
+# A job due while the host slept (a laptop at 16:30 ET) still runs when it wakes, up to
+# the next morning before the open; past that, the next scheduled run takes over. Several
+# missed runs coalesce into one. A run after midnight ET is dated that day: its decisions
+# enter at the next close, so a late run never sees a price from after its decision.
+MISFIRE_GRACE = timedelta(hours=16)
+
 DAILY_JOB_ID = "daily_pipeline"
 MAINTENANCE_JOB_ID = "nightly_maintenance"
 
@@ -226,7 +232,8 @@ def create_scheduler(
             kwargs={"settler": settler, "lock": lock, "retry": retry},
             id=DAILY_JOB_ID,
             replace_existing=True,
-            misfire_grace_time=3600,
+            misfire_grace_time=int(MISFIRE_GRACE.total_seconds()),
+            coalesce=True,
             max_instances=1,
         )
     if maintenance is not None and maintenance_schedule.strip():
@@ -237,7 +244,8 @@ def create_scheduler(
             args=args,
             id=MAINTENANCE_JOB_ID,
             replace_existing=True,
-            misfire_grace_time=3600,
+            misfire_grace_time=int(MISFIRE_GRACE.total_seconds()),
+            coalesce=True,
             max_instances=1,
         )
     for job in scheduler.get_jobs():

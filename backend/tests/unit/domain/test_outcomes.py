@@ -190,3 +190,24 @@ def test_agent_tracks_group_by_signal_and_confidence() -> None:
     assert rec.by_signal["bearish"].hits == 0
     assert {k: v.calls for k, v in rec.by_confidence.items()} == {"0-40": 1, "60-80": 2}
     assert TrackStats(0, 0, None).hit_rate is None
+
+
+@pytest.mark.unit
+def test_a_repeated_call_is_not_a_new_decision() -> None:
+    # The same SELL on CIFR four days running is one decision; a change of mind is another
+    def call(symbol: str, day: int, signal: str) -> SettledCall:
+        return SettledCall(
+            symbol, date(2026, 11, day), date(2026, 11, 30), 5, "SPY", signal, 70, "", 0.0, 0.01
+        )
+
+    calls = [
+        call("CIFR", 18, "bearish"),
+        call("CIFR", 13, "bearish"),  # out of order: sorted by date per symbol
+        call("CIFR", 25, "bearish"),
+        call("CIFR", 27, "neutral"),
+        call("MSFT", 13, "bullish"),
+        call("MSFT", 18, "bullish"),
+    ]
+    (track,) = agent_tracks([("recommendation", c) for c in calls])
+    assert track.overall.calls == 6
+    assert track.decisions == 3  # CIFR bearish, CIFR neutral, MSFT bullish

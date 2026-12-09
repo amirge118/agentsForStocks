@@ -31,6 +31,16 @@ def test_daily_job_runs_weekdays_after_close() -> None:
 
 
 @pytest.mark.unit
+def test_a_job_missed_while_the_host_slept_still_runs_on_wake() -> None:
+    # A laptop asleep at 16:30 ET wakes hours later; the run should happen then, not be dropped
+    scheduler = create_scheduler(AsyncMock(), AsyncMock(), maintenance=AsyncMock())
+    for job_id in (DAILY_JOB_ID, MAINTENANCE_JOB_ID):
+        job = scheduler.get_job(job_id)
+        assert job.misfire_grace_time == 16 * 3600
+        assert job.coalesce is True  # several missed days run once, not once per day
+
+
+@pytest.mark.unit
 async def test_run_daily_pipeline_runs_watchlist(caplog) -> None:
     failed = RunOutcome("moat", "AAPL", "r1", "failed", error="x")
     orchestrator = AsyncMock()

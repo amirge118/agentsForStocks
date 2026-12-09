@@ -27,7 +27,7 @@ from app.core.symbols import validate_symbol
 from app.observability import metrics
 from app.providers.errors import ProviderError, QuotaExceededError
 from app.providers.http import HttpClient
-from app.providers.yahoo_statements import EARNINGS, HOLDERS
+from app.providers.yahoo_statements import EARNINGS, ESTIMATES, HOLDERS
 
 logger = logging.getLogger(__name__)
 
@@ -197,8 +197,12 @@ class FmpClient:
         return item
 
     async def get_analyst_estimates(self, symbol: str, limit: int = 8) -> list[dict]:
-        """Forward estimates: revenueAvg, epsAvg, numAnalystsRevenue, numAnalystsEps."""
-        return await self._get_list("analyst-estimates", symbol, limit=limit, period="annual")
+        """
+        Forward estimates: revenueAvg, epsAvg, numAnalystsRevenue, numAnalystsEps. FMP's free
+        plan covers few symbols; for the rest, Yahoo's consensus for this year and the next.
+        """
+        rows = await self._get_list(ESTIMATES, symbol, limit=limit, period="annual")
+        return (await self._or_statements(ESTIMATES, symbol, rows))[:limit]
 
     async def get_institutional_holders(self, symbol: str) -> list[dict]:
         """Top holders by shares: holder, shares, change. On the free plan, Yahoo's top ten."""

@@ -21,6 +21,9 @@ signal (planned in `docs/agent-journal.md`). Ships only with an eval report: cur
 configuration, `evals.run` + `evals.compare`, on the free chain. Done 2026-11-15: faithfulness
 50% → 90% (`docs/agent-journal.md`).
 
+**1c. Measure the evidence each agent actually used.** The [draft data quality work plan](agent-data-quality.md)
+starts with one complete `growth` path in `agent_card`, then measures and fixes gaps in financial history and institutional ownership.
+
 Not now: weights, the confidence ceilings, the valuation growth cap. They wait for step 3.
 
 ## 2. Portfolio weights (November, separate from 1)

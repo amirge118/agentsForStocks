@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
-from app.agents.base import Agent, AnalysisResult, quant_fallback
+from app.agents.base import Agent, AnalysisResult, Judgement, quant_fallback
 from app.agents.contracts import NO_DATA_MAX_CONFIDENCE
 from app.agents.formatting import billions, knowledge_block, pct
 from app.agents.registry import register_agent
@@ -15,6 +15,7 @@ from app.domain.valuation import (
     summarize,
     with_fmp_fallbacks,
 )
+from app.schemas.signals import LLMSignal
 
 IMPLAUSIBLE_MARGIN_OF_SAFETY = 1.0
 UNRELIABLE_MODEL_MAX_CONFIDENCE = 50.0
@@ -104,10 +105,22 @@ class ValuationAgent(Agent[ValuationData, ValuationResult]):
             with_fmp_fallbacks(data.info, data.fmp_cash_flow, data.fmp_profile),
             revenues=[row.get("revenue") for row in data.fmp_income],
         )
-        judgement = await self.judge(
-            _prompt(symbol, v, memory),
-            fallback=quant_fallback(v.signal, v.confidence, "margin-of-safety rule"),
-        )
+        if v.margin_of_safety > IMPLAUSIBLE_MARGIN_OF_SAFETY:
+            # The DCF doesn't fit this company (tiny or negative cash flow, a lender): no
+            # signal, and no model call to dress one up — the recommendation reads this text
+            judgement: Judgement = LLMSignal(
+                signal="neutral",
+                confidence=UNRELIABLE_MODEL_MAX_CONFIDENCE,
+                reasoning=(
+                    f"An implausibly wide margin of safety ({v.margin_of_safety:+.0%}): the "
+                    "valuation model doesn't fit this company, so it gives no signal."
+                ),
+            )
+        else:
+            judgement = await self.judge(
+                _prompt(symbol, v, memory),
+                fallback=quant_fallback(v.signal, v.confidence, "margin-of-safety rule"),
+            )
         return ValuationResult.from_judgement(
             "Valuation",
             judgement,

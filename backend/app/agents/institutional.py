@@ -117,7 +117,7 @@ def _format_holders(holders: list[dict]) -> str:
     lines = ["Holder | Shares | Change"]
     for h in holders[:10]:
         lines.append(
-            f"{_name(h.get('holder'))} | {h.get('shares') or 0:,.0f} | "
+            f"{_name(h.get('holder'))} | {num(h.get('shares'), ',.0f')} | "
             f"{num(h.get('change'), '+,.0f')}"
         )
     return "\n".join(lines)
@@ -135,6 +135,6 @@ def _format_trend(trend: list[dict]) -> str:
     for t in trend[:8]:
         lines.append(
             f"{iso_day(t.get('date'))} | {_name(t.get('investorName'))} | "
-            f"{t.get('sharesNumber') or 0:,.0f} | {t.get('changeInSharesNumber') or 0:+,.0f}"
+            f"{num(t.get('sharesNumber'), ',.0f')} | {num(t.get('changeInSharesNumber'), '+,.0f')}"
         )
     return "\n".join(lines)
