@@ -1,6 +1,8 @@
 """Prompt formatting helpers shared by agents. Presentation only — no calculations."""
 
+import math
 from collections.abc import Callable, Sequence
+from datetime import date
 
 from app.llm.untrusted import untrusted_items
 
@@ -19,6 +21,22 @@ def pct(value: float | None) -> str:
 def num(value: float | None, spec: str = ".2f") -> str:
     """A number, or N/A when the source didn't report it — never 0 for unknown."""
     return "N/A" if value is None else format(value, spec)
+
+
+def plain_number(value: object) -> int | float | None:
+    """A provider value as a number, or None: a string from a provider never reaches a prompt."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return value if math.isfinite(value) else None
+
+
+def iso_day(value: object) -> str:
+    """A provider date as YYYY-MM-DD, or '?' when it is anything else."""
+    text = str(value or "")[:10]
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        return "?"
 
 
 def knowledge_block(memory: list[str]) -> str:

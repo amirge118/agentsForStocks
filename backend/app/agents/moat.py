@@ -82,7 +82,8 @@ def _prompt(
 ) -> str:
     excerpt = relevant_excerpt(d.business_text, MOAT_KEYWORDS, _BUSINESS_CHARS)
     excerpt = untrusted("filing", excerpt, _BUSINESS_CHARS, multiline=True)
-    return f"""Symbol: {symbol} | Industry: {d.profile.get('industry') or 'Unknown'}
+    industry = untrusted("profile", d.profile.get("industry"), 80) or "Unknown"
+    return f"""Symbol: {symbol} | Industry: {industry}
 
 Moat keywords found in the 10-K: {', '.join(keywords) or 'none detected'}
 Gross margin (5-year average): {m.avg_gross_margin * 100:.1f}%

@@ -54,6 +54,8 @@ class BroadAnalysisAgent(Agent[BroadAnalysisData, BroadAnalysisResult]):
         name = p.get("companyName") or symbol
         sector = p.get("sector") or info.get("sector") or "Unknown"
         industry = p.get("industry") or info.get("industry") or "Unknown"
+        sector_text = untrusted("profile", sector, _SHORT_FIELD_CHARS) or "Unknown"
+        industry_text = untrusted("profile", industry, _SHORT_FIELD_CHARS) or "Unknown"
         cap = p.get("marketCap") or info.get("marketCap")
         market_cap_b = cap / 1e9 if isinstance(cap, int | float) and cap > 0 else None
         cap_text = "N/A" if market_cap_b is None else f"${market_cap_b:.1f}B"
@@ -63,7 +65,7 @@ class BroadAnalysisAgent(Agent[BroadAnalysisData, BroadAnalysisResult]):
         ceo = untrusted("profile", p.get("ceo"), _SHORT_FIELD_CHARS) or "Unknown"
         judgement = await self.judge(
             f"""Symbol: {symbol} | Company: {untrusted("profile", name, _SHORT_FIELD_CHARS)}
-Sector: {sector} | Industry: {industry}
+Sector: {sector_text} | Industry: {industry_text}
 Market cap: {cap_text} | CEO: {ceo} | \
 Employees: {p.get('fullTimeEmployees') or 'Unknown'} | IPO: {p.get('ipoDate') or 'Unknown'}
 

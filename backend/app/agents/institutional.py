@@ -6,7 +6,7 @@ from datetime import date
 
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.contracts import when_missing
-from app.agents.formatting import knowledge_block, num, pct
+from app.agents.formatting import iso_day, knowledge_block, num, pct
 from app.agents.registry import register_agent
 from app.domain.institutional import (
     FlowDirection,
@@ -134,7 +134,7 @@ def _format_trend(trend: list[dict]) -> str:
     lines = ["Date | Investor | Shares | Change"]
     for t in trend[:8]:
         lines.append(
-            f"{str(t.get('date') or '?')[:10]} | {_name(t.get('investorName'))} | "
+            f"{iso_day(t.get('date'))} | {_name(t.get('investorName'))} | "
             f"{t.get('sharesNumber') or 0:,.0f} | {t.get('changeInSharesNumber') or 0:+,.0f}"
         )
     return "\n".join(lines)
