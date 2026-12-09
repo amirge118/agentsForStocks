@@ -18,9 +18,10 @@ import pandas as pd
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import func, select, text
+from sqlalchemy import event, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.sql.dml import Insert
 
 from app.domain.portfolio import Entry, replay
 from app.models.daily_close import DailyClose
@@ -33,15 +34,17 @@ from app.repositories.decision_outcomes import DecisionOutcomeRepository
 from app.repositories.job_runs import JobRunRepository
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.sector_targets import SectorTargetRepository
+from tests.ci_guard import POSTGRES_SKIP_REASON
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(not POSTGRES_URL, reason="TEST_POSTGRES_URL not set"),
+    pytest.mark.skipif(not POSTGRES_URL, reason=POSTGRES_SKIP_REASON),
 ]
 
 D = Decimal
+WAIT = 10  # seconds: a coordination step that takes longer means the test is broken, not slow
 
 
 def _alembic(direction: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -228,23 +231,26 @@ async def test_two_sessions_saving_the_same_close_at_once_do_not_collide(
         async with pg_session_factory() as session:
             await DailyCloseRepository(session).save("MSFT", [(day, 523.0)])
             a_saved.set()
-            await b_read.wait()  # commit only after B has looked and found nothing
+            # Commit only once B has read (and found nothing) and is about to send its INSERT
+            await asyncio.wait_for(b_read.wait(), WAIT)
             await session.commit()
 
     async def writer_b() -> None:
         async with pg_session_factory() as session:
-            await a_saved.wait()  # A's row is flushed but uncommitted: B cannot see it
-            real_flush = session.flush
+            await asyncio.wait_for(a_saved.wait(), WAIT)  # A's row: flushed, not committed
+            conn = await session.connection()
 
-            async def flush(*args, **kwargs) -> None:
-                b_read.set()  # B's read is done; its insert follows
-                await real_flush(*args, **kwargs)
+            def before_insert(_conn, _cursor, statement, *_args) -> None:
+                # Fires for any INSERT on this connection: the ORM flush of a plain add and
+                # a statement INSERT ... ON CONFLICT alike, so a fix cannot hide from it
+                if statement.lstrip().upper().startswith("INSERT"):
+                    b_read.set()
 
-            session.flush = flush  # type: ignore[method-assign]
+            event.listen(conn.sync_connection, "before_cursor_execute", before_insert)
             await DailyCloseRepository(session).save("MSFT", [(day, 523.0)])
             await session.commit()
 
-    await asyncio.gather(writer_a(), writer_b())
+    await asyncio.wait_for(asyncio.gather(writer_a(), writer_b()), 3 * WAIT)
 
     async with pg_session_factory() as session:
         count = (await session.execute(select(func.count()).select_from(DailyClose))).scalar()
@@ -332,13 +338,24 @@ async def test_seeding_pending_rows_from_two_sessions_at_once_keeps_one_row_each
 ) -> None:
     await _judge(pg_session_factory, date(2026, 10, 5))
 
+    both_read = asyncio.Barrier(2)
+
     async def seed() -> None:
         async with pg_session_factory() as session:
+            real_execute = session.execute
+
+            async def execute(statement, *args, **kwargs):
+                if isinstance(statement, Insert):
+                    # Both sessions have read "nothing there yet" before either inserts
+                    await asyncio.wait_for(both_read.wait(), WAIT)
+                return await real_execute(statement, *args, **kwargs)
+
+            session.execute = execute  # type: ignore[method-assign]
             await DecisionOutcomeRepository(session).seed_pending((2, 5), "SPY")
             await session.commit()
 
-    # Both read "nothing there yet", both insert: ON CONFLICT DO NOTHING keeps the first
-    await asyncio.gather(seed(), seed(), seed())
+    # Both insert the same rows at once: ON CONFLICT DO NOTHING keeps the first
+    await asyncio.wait_for(asyncio.gather(seed(), seed()), 3 * WAIT)
     rows = await _outcomes(pg_session_factory)
     assert sorted(rows) == [(date(2026, 10, 5), 2), (date(2026, 10, 5), 5)]
     assert {r.status for r in rows.values()} == {"pending"}
@@ -396,8 +413,15 @@ async def test_job_runs_round_trip_on_postgres(pg_session_factory, monkeypatch) 
         "start2": t0 + timedelta(days=1),
         "end2": t0 + timedelta(days=1, minutes=1),
     }
-    clock = iter(stamps.values())
-    monkeypatch.setattr("app.repositories.job_runs.utcnow", lambda: next(clock))
+    times = list(stamps.values())
+    reads = 0
+
+    def fake_utcnow() -> datetime:
+        nonlocal reads
+        reads += 1
+        return times[reads - 1]  # a fifth read is an IndexError: the repo reads the clock 4 times
+
+    monkeypatch.setattr("app.repositories.job_runs.utcnow", fake_utcnow)
 
     async with pg_session_factory() as session:
         repo = JobRunRepository(session)
@@ -406,6 +430,7 @@ async def test_job_runs_round_trip_on_postgres(pg_session_factory, monkeypatch) 
         run2 = await repo.start("daily_pipeline")
         await repo.finish(run2.id, "completed")
         await session.commit()
+        assert reads == len(times)  # start, finish, start, finish: each stamped once
         ids = (run1.id, run2.id)
 
     async with pg_session_factory() as session:
