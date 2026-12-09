@@ -21,12 +21,13 @@ from app.repositories.agent_results import AgentResultRepository
 from app.repositories.llm_calls import LLMCallRepository
 from app.repositories.provider_calls import ProviderCallRepository
 from app.repositories.watchlist import WatchlistRepository
+from tests.ci_guard import POSTGRES_SKIP_REASON
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(not POSTGRES_URL, reason="TEST_POSTGRES_URL not set"),
+    pytest.mark.skipif(not POSTGRES_URL, reason=POSTGRES_SKIP_REASON),
 ]
 
 D1, D2 = date(2026, 10, 22), date(2026, 10, 23)

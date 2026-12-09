@@ -20,12 +20,13 @@ from sqlalchemy.ext.asyncio import (
 
 from app.pipeline import lock as lock_module
 from app.pipeline.lock import PipelineLock
+from tests.ci_guard import POSTGRES_SKIP_REASON
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(not POSTGRES_URL, reason="TEST_POSTGRES_URL not set"),
+    pytest.mark.skipif(not POSTGRES_URL, reason=POSTGRES_SKIP_REASON),
 ]
 
 # Upper bound for waiting on the server or another task; never reached when it works

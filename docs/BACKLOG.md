@@ -9,7 +9,10 @@ frontend only. The `https`, `observability` and `knowledge` profiles are not run
 SEC-03, SEC-05 and SEC-06 are not exposed today.
 
 ## Sprint 1 — protect the data, green gate (done 2026-12-09 except T-21)
-T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
+T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress. Summary: `docs/sprints/sprint-1.md`.
+
+## Sprint 2 — tests where SQLite hides production, prompt injection (done 2026-12-09)
+T-6, T-7, T-8, T-9, T-11 done. Summary: `docs/sprints/sprint-2.md`.
 
 ## Later
 
@@ -81,7 +84,7 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
   - 2026-12-09 team-lead: merged PR #120 (5 actions pinned to verified SHAs)
 ### T-6 · Treat external text in prompts as untrusted data
 - type: story
-- status: todo
+- status: done
 - owner: agent-backend
 - area: agents
 - priority: P1
@@ -92,10 +95,11 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
   - [ ] Control characters stripped and length capped per item
   - [ ] An eval case with an injected headline does not change the signal; prompt snapshots updated
   - [ ] Eval before/after per CLAUDE.md section 16
-
+- log:
+  - 2026-12-09 team-lead: merged PR #126 (security approved after two rounds). Live eval on the provider chain: the injected headline gave neutral both before and after T-6 (100% accuracy and stability, 0% fallback), so this attack does not separate the versions; T-6 is defense in depth
 ### T-7 · Pipeline lock: test the Postgres advisory-lock path
 - type: task
-- status: todo
+- status: done
 - owner: agent-qa
 - area: tests
 - priority: P1
@@ -103,10 +107,11 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
 - evidence: `backend/app/pipeline/lock.py:44-89` uncovered (59%) — unverified by lead
 - acceptance:
   - [ ] On Postgres: two engines contend; lock released when the connection drops; `acquire(wait_seconds)` times out; unlock failure logs and closes
-
+- log:
+  - 2026-12-09 team-lead: merged PR #123; lock.py coverage 59% → 100%
 ### T-8 · Scheduler catch-up: test behavior, not configuration
 - type: task
-- status: todo
+- status: done
 - owner: agent-qa
 - area: tests
 - priority: P1
@@ -114,10 +119,11 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
 - evidence: `backend/tests/unit/test_scheduler.py:20-31` asserts only `misfire_grace_time` and `coalesce` — unverified by lead
 - acceptance:
   - [ ] A job 3 h late runs; one 17 h late is dropped; three missed days coalesce into one run
-
+- log:
+  - 2026-12-09 team-lead: user's PR #113 (16 h grace, coalesce) merged after QA and a merge from main; tests merged as PR #127 (replaces #124)
 ### T-9 · Postgres round-trips for money columns and upserts
 - type: task
-- status: todo
+- status: done
 - owner: agent-qa
 - area: tests
 - priority: P1
@@ -126,7 +132,8 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
 - acceptance:
   - [ ] Ledger entries with fractional shares and fees round-trip as exact Decimals on Postgres
   - [ ] Re-settling outcomes and closes is idempotent on Postgres
-
+- log:
+  - 2026-12-09 team-lead: merged PR #122 (deterministic after QA round 2)
 ### T-10 · E2E must never reach the production API
 - type: bug
 - status: done
@@ -142,7 +149,7 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
   - 2026-12-09 team-lead: merged PR #118
 ### T-11 · CI fails when the Postgres tests are skipped
 - type: task
-- status: todo
+- status: done
 - owner: agent-devops
 - area: ci
 - priority: P1
@@ -150,7 +157,8 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
 - evidence: `backend/tests/integration/test_postgres.py:27-30` module-level skip; `.github/workflows/ci.yml:30-31` — unverified by lead
 - acceptance:
   - [ ] With `CI=true` and no `TEST_POSTGRES_URL` (or any skip in that module), the backend job fails
-
+- log:
+  - 2026-12-09 team-lead: merged PR #125; every Postgres test file now uses POSTGRES_SKIP_REASON from tests/ci_guard.py
 ### T-12 · Dashboard login hardening and anti-framing headers (before enabling `https`)
 - type: story
 - status: todo
@@ -310,3 +318,24 @@ T-1, T-2, T-3, T-4, T-5, T-10, T-20 done; T-21 in progress.
 - acceptance:
   - [ ] A check (preflight or a scheduled job) warns when the db container's filesystem passes 85%
   - [ ] Documented cleanup routine in `docs/deploy.md`
+
+### T-26 · Pipeline lock can stay held after a failed unlock
+- type: bug
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- evidence: `backend/app/pipeline/lock.py:46-47` closes the connection after a failed `pg_advisory_unlock`; with a pooled engine the connection returns to the pool still holding the session lock (QA reproduced on Postgres: after `close()` another engine is refused, after `invalidate()` it succeeds). Same gap in `acquire()` at `lock.py:81-83` — confirmed by QA on PR #123
+- acceptance:
+  - [ ] `invalidate()` before `close()` when the unlock failed, and in the `acquire()` exception path when the lock may have been taken
+  - [ ] A Postgres test takes the lock for real, makes the unlock fail, and shows another engine can take it afterwards
+
+### T-27 · Concurrent daily-close saves return a 500
+- type: bug
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- evidence: `backend/app/repositories/daily_closes.py:20-31` reads then inserts with no ON CONFLICT; reached from `backend/app/api/v1/endpoints/portfolio.py:285-287`. Strict xfail in `backend/tests/integration/test_postgres_money.py` reproduces the `IntegrityError` — confirmed by QA on PR #122
+- acceptance:
+  - [ ] Insert with `ON CONFLICT DO NOTHING`; the strict xfail flips to XPASS and its marker is removed

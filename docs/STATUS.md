@@ -4,7 +4,7 @@
 
 | Field | Value |
 |-------|-------|
-| Current stage | ספרינט 1 הושלם (חוץ מ-T-21); הבא: ספרינט 2 |
+| Current stage | ספרינט 2 הושלם; הבא: ספרינט 3 (T-26, T-27) |
 | Mode | lite |
 | Tracker | local · docs/BACKLOG.md |
 | Repo | https://github.com/amirge118/agentsForStocks |
@@ -22,6 +22,7 @@
 - 2026-12-08: אימוץ צוות הפיתוח. tracker מקומי, מצב lite, docs בעברית, ה-Docker במק הוא production.
 - 2026-12-08: אישורי git קבועים לפרויקט: commit ו-push של feature branches, פתיחת PR, ומיזוג ל-main של PR מאושר על ידי ה-team-lead. ההחרגה מהכלל הגלובלי ניתנה במודע.
 - 2026-12-08: הותקנו actionlint, hadolint ו-zizmor דרך brew.
+- 2026-12-09: ספרינט 2 הושלם: PRs #113, #122, #123, #125, #126, #127. סיכום אחרי כל ספרינט נשמר ב-`docs/sprints/`, לבקשת המשתמש.
 - 2026-12-09: ספרינט 1 אושר והושלם: PRs #118, #119, #120 מוזגו; הגנה על main; גיבוי יומי פעיל; Node 22.23 הותקן; נמחקו 21 containers עצורים (בלי volumes) באישור המשתמש.
 - 2026-12-08: Gate 0 אושר. הקבצים `.agents/`, `.codex/`, `AGENTS.md` ו-`frontend/AGENTS.md` נכנסים לריפו. הורץ `npm ci` ב-frontend.
 
@@ -59,6 +60,12 @@
 
 ## Handoff log
 <!-- newest first -->
+
+### 2026-12-09 · team-lead · sprint 2
+**Summary:** Sprint 2 done. Merged #126 (T-6 untrusted text, two security rounds), #123 (T-7), #122 (T-9, two QA rounds), #125 (T-11), the user's #113 after QA and a merge from main, and #127 (T-8, replaces #124). Live eval of T-6 on the provider chain: neutral before and after on the injected headline, 0% fallback; the first attempt had 100% fallback because the LLM env was loaded wrongly and was discarded. All Postgres test files now use the shared skip reason.
+**Tracker:** T-6, T-7, T-8, T-9, T-11 → done; T-26 and T-27 created (bugs found by the tests).
+**Checks run:** CI green on every merged PR; QA approved all; security approved #126; lead probes of the sanitizer.
+**Next:** sprint 3 — T-26, T-27; T-21 waits for the backup destination.
 
 ### 2026-12-09 · team-lead · sprint 1
 **Summary:** Sprint 1 done except T-21. Merged #118 (e2e isolated from production), #120 (actionlint, hadolint, zizmor green; actions pinned by SHA), #119 (auth fails closed; production DB name refused outside production; secrets hidden in startup errors). Protected main. Started daily backups and verified a restore. Fixed local build (stale .next cache; Node 22.23). Corrected the adoption claim: localhost:5432 is a local Homebrew Postgres, production is 127.0.0.1:5433.
