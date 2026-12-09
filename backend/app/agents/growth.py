@@ -12,9 +12,10 @@ from datetime import date
 
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.contracts import when_missing
-from app.agents.formatting import knowledge_block
+from app.agents.formatting import iso_day, knowledge_block, plain_number
 from app.agents.registry import register_agent
 from app.domain.financials import yearly_revenue_growth
+from app.llm.untrusted import untrusted
 
 _TRANSCRIPTS_IN_PROMPT = 2
 _TRANSCRIPT_CHARS = 5_000
@@ -104,7 +105,7 @@ def _format_estimates(estimates: list[dict]) -> str:
         rev, eps = e.get("revenueAvg"), e.get("epsAvg")
         analysts = e.get("numAnalystsRevenue") or e.get("numAnalystsEps") or 0
         lines.append(
-            f"{str(e.get('date') or '?')[:4]} | {f'${rev / 1e9:.2f}B' if rev else 'N/A'} | "
+            f"{iso_day(e.get('date'))[:4]} | {f'${rev / 1e9:.2f}B' if rev else 'N/A'} | "
             f"{f'${eps:.2f}' if eps else 'N/A'} | {analysts}"
         )
     return "\n".join(lines)
@@ -113,13 +114,16 @@ def _format_estimates(estimates: list[dict]) -> str:
 def _format_transcripts(transcripts: list[dict]) -> str:
     parts = []
     for t in transcripts[:_TRANSCRIPTS_IN_PROMPT]:
-        content = (t.get("content") or "")[:_TRANSCRIPT_CHARS]
+        content = untrusted("transcript", t.get("content"), _TRANSCRIPT_CHARS, multiline=True)
         if content:
-            day = str(t.get("date") or "")[:10]
+            day = iso_day(t.get("date"))
+            quarter = plain_number(t.get("quarter"))
+            year = plain_number(t.get("year"))
             label = (
                 f"Earnings release, {t['source']} ({day})"
                 if t.get("source")
-                else f"Q{t.get('quarter', '?')} {t.get('year', '?')} ({day})"
+                else f"Q{'?' if quarter is None else int(quarter)} "
+                f"{'?' if year is None else int(year)} ({day})"
             )
             parts.append(f"--- {label} ---\n{content}")
     return "\n\n".join(parts) or "No earnings call transcripts available."

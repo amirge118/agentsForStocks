@@ -1,6 +1,12 @@
 """Prompt formatting helpers shared by agents. Presentation only — no calculations."""
 
+import math
 from collections.abc import Callable, Sequence
+from datetime import date
+
+from app.llm.untrusted import untrusted_items
+
+MEMORY_ITEM_CHARS = 600
 
 
 def billions(value: float | None) -> str:
@@ -17,9 +23,28 @@ def num(value: float | None, spec: str = ".2f") -> str:
     return "N/A" if value is None else format(value, spec)
 
 
+def plain_number(value: object) -> int | float | None:
+    """A provider value as a number, or None: a string from a provider never reaches a prompt."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    if isinstance(value, int):
+        return value if abs(value) < 10**15 else None  # also keeps isfinite from overflowing
+    return value if math.isfinite(value) else None
+
+
+def iso_day(value: object) -> str:
+    """A provider date as YYYY-MM-DD, or '?' when it is anything else."""
+    text = str(value or "")[:10]
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        return "?"
+
+
 def knowledge_block(memory: list[str]) -> str:
     """The prompt section with what the knowledge base recalled for this symbol."""
-    items = "\n".join(f"- {item}" for item in memory) if memory else "None"
+    wrapped = untrusted_items("memory", memory, MEMORY_ITEM_CHARS)  # stored text: untrusted
+    items = "\n".join(f"- {item}" for item in wrapped) if wrapped else "None"
     return f"Knowledge base context:\n{items}"
 
 

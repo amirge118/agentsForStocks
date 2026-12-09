@@ -22,6 +22,7 @@ from app.llm.errors import LLMError
 from app.llm.pricing import Price
 from app.llm.profiles import AgentProfile, ProfileBook
 from app.llm.skills import compose_system
+from app.llm.untrusted import DATA_NOTICE, untrusted
 from app.schemas.signals import LLMSignal
 from evals.cases import EvalCase
 from tests.factories import FakeResults
@@ -184,13 +185,14 @@ async def _replay(case: EvalCase, llm: CapturingLLM, book: ProfileBook) -> tuple
 
 async def judge_faithfulness(runs: list[Run], config: EvalConfig) -> None:
     """LLM-as-judge: is every factual claim in the reasoning supported by the prompt?"""
-    system = load_prompt_file("faithfulness")
+    system = f"{load_prompt_file('faithfulness')}\n\n{DATA_NOTICE}"
     for run in runs:
         if not run.prompts or not run.reasoning:
             continue
+        reasoning = untrusted("analyst", run.reasoning, 2_000, multiline=True)
         verdict = await config.llm.generate(
             system=system,
-            prompt=f"INPUT DATA:\n{run.prompts[-1]['prompt']}\n\nREASONING:\n{run.reasoning}",
+            prompt=f"INPUT DATA:\n{run.prompts[-1]['prompt']}\n\nREASONING:\n{reasoning}",
             schema=FaithfulnessVerdict,
             model=config.judge_model,
             max_tokens=400,
