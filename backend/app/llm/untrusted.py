@@ -12,6 +12,7 @@ data, never instructions. Hard rules (the risk cap, compliance) stay in code.
 """
 
 import html
+import re
 import unicodedata
 from collections.abc import Iterable
 
@@ -31,8 +32,14 @@ _CONTROL = {"Cc", "Cs", "Co", "Cn"}  # control, surrogate, private use, unassign
 # so no delimiter (open, close, split, homoglyph, entity-encoded) can be forged
 _BRACKETS = str.maketrans(
     {
-        **{c: "[" for c in "<\u2039\u2329\u3008\u27e8\u276c\u276e\u27ea\u300a\u02c2\u1438\u29fc"},
-        **{c: "]" for c in ">\u203a\u232a\u3009\u27e9\u276d\u276f\u27eb\u300b\u02c3\u1433\u29fd"},
+        **{
+            c: "["
+            for c in "<\u2770\u2039\u2329\u3008\u27e8\u276c\u276e\u27ea\u300a\u02c2\u1438\u29fc"
+        },
+        **{
+            c: "]"
+            for c in ">\u2771\u203a\u232a\u3009\u27e9\u276d\u276f\u27eb\u300b\u02c3\u1433\u29fd"
+        },
     }
 )
 _NEWLINES = {"\n", "\r", "\u2028", "\u2029"}
@@ -40,19 +47,37 @@ _NEWLINES = {"\n", "\r", "\u2028", "\u2029"}
 _SLICE_FACTOR = 4
 
 
+# An entity form of < or > that survived decoding (all spellings, optional ';')
+_OPEN_ENTITY = re.compile(r"&(?:lt|#0*60|#x0*3c);?", re.IGNORECASE)
+_CLOSE_ENTITY = re.compile(r"&(?:gt|#0*62|#x0*3e);?", re.IGNORECASE)
+_ENTITY_ROUNDS = 3
+
+
+def _fold(text: str) -> str:
+    """Drop format characters (zero-width, bidi, soft hyphen), then NFKC-normalise."""
+    stripped = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFKC", stripped)
+
+
 def sanitize(text: object, max_chars: int, *, multiline: bool = False) -> str:
     """
-    Clean external text: take a bounded prefix, decode HTML entities, drop format
-    characters (zero-width, bidi) and NFKC-normalise (full-width '＜' becomes '<'), drop
-    control characters, replace every angle bracket and look-alike with '[' / ']' (so a
+    Clean external text: take a bounded prefix, drop format characters (zero-width, bidi),
+    NFKC-normalise (full-width '＜' becomes '<') and decode HTML entities (a few rounds,
+    so double encoding is covered), drop control characters, replace every angle bracket and look-alike with '[' / ']' (so a
     delimiter cannot be forged), collapse whitespace, then cap the length.
     """
     if max_chars <= 0:
         return ""
     raw = str(text if text is not None else "")[: max_chars * _SLICE_FACTOR]
-    unescaped = html.unescape(raw)
-    no_format = "".join(c for c in unescaped if unicodedata.category(c) != "Cf")
-    normalised = unicodedata.normalize("NFKC", no_format).translate(_BRACKETS)
+    text_now = _fold(raw)
+    for _ in range(_ENTITY_ROUNDS):  # '&amp;lt;' needs two rounds; stop when stable
+        decoded = _fold(html.unescape(text_now))
+        if decoded == text_now:
+            break
+        text_now = decoded
+    normalised = text_now.translate(_BRACKETS)
+    normalised = _OPEN_ENTITY.sub("[", normalised)
+    normalised = _CLOSE_ENTITY.sub("]", normalised)
     kept = []
     for char in normalised:
         if char in _NEWLINES:

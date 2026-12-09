@@ -27,6 +27,8 @@ def plain_number(value: object) -> int | float | None:
     """A provider value as a number, or None: a string from a provider never reaches a prompt."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
+    if isinstance(value, int):
+        return value if abs(value) < 10**15 else None  # also keeps isfinite from overflowing
     return value if math.isfinite(value) else None
 
 

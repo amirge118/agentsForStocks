@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
-from app.agents.formatting import knowledge_block
+from app.agents.formatting import iso_day, knowledge_block, plain_number
 from app.agents.registry import register_agent
 from app.llm.untrusted import untrusted
 
@@ -14,6 +14,14 @@ from app.llm.untrusted import untrusted
 _BUSINESS_CHARS = 4_000
 _DESCRIPTION_CHARS = 1_500
 _SHORT_FIELD_CHARS = 80
+
+
+def _employees(value: object) -> str:
+    """FMP sends the head count as a number or a digit string; anything else is unknown."""
+    if isinstance(value, str) and value.strip().isdecimal():
+        value = int(value.strip()[:12])
+    count = plain_number(value)
+    return str(int(count)) if count else "Unknown"
 
 
 class BroadAnalysisResult(AnalysisResult):
@@ -56,18 +64,20 @@ class BroadAnalysisAgent(Agent[BroadAnalysisData, BroadAnalysisResult]):
         industry = p.get("industry") or info.get("industry") or "Unknown"
         sector_text = untrusted("profile", sector, _SHORT_FIELD_CHARS) or "Unknown"
         industry_text = untrusted("profile", industry, _SHORT_FIELD_CHARS) or "Unknown"
-        cap = p.get("marketCap") or info.get("marketCap")
-        market_cap_b = cap / 1e9 if isinstance(cap, int | float) and cap > 0 else None
+        cap = plain_number(p.get("marketCap") or info.get("marketCap"))
+        market_cap_b = cap / 1e9 if cap is not None and cap > 0 else None
         cap_text = "N/A" if market_cap_b is None else f"${market_cap_b:.1f}B"
 
         description = untrusted("profile", p.get("description"), _DESCRIPTION_CHARS, multiline=True)
         business = untrusted("filing", data.business_text, _BUSINESS_CHARS, multiline=True)
         ceo = untrusted("profile", p.get("ceo"), _SHORT_FIELD_CHARS) or "Unknown"
+        employees = _employees(p.get("fullTimeEmployees"))
+        ipo = iso_day(p.get("ipoDate")).replace("?", "Unknown")
         judgement = await self.judge(
             f"""Symbol: {symbol} | Company: {untrusted("profile", name, _SHORT_FIELD_CHARS)}
 Sector: {sector_text} | Industry: {industry_text}
 Market cap: {cap_text} | CEO: {ceo} | \
-Employees: {p.get('fullTimeEmployees') or 'Unknown'} | IPO: {p.get('ipoDate') or 'Unknown'}
+Employees: {employees} | IPO: {ipo}
 
 Company description (FMP):
 {description}

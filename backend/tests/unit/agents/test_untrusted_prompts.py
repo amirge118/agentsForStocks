@@ -47,6 +47,8 @@ def _fmp() -> FakeFmp:
         "ceo": INJECTION,
         "sector": INJECTION,
         "industry": INJECTION,
+        "fullTimeEmployees": INJECTION,
+        "ipoDate": INJECTION,
     }
     fmp.data["transcripts"] = {
         (2026, 2): {
