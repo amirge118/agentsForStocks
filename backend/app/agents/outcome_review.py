@@ -25,6 +25,7 @@ from app.agents.registry import register_agent
 from app.domain.outcomes import REVIEW_HORIZON, Lesson, SettledCall, hold_band
 from app.domain.signals import SignalLabel
 from app.knowledge.store import Learning
+from app.llm.untrusted import untrusted
 from app.repositories.agent_results import AgentResultRepository
 from app.repositories.decision_outcomes import DecisionOutcomeRepository
 
@@ -34,6 +35,8 @@ REVIEWED_AGENT = "recommendation"
 REVIEW_LIMIT = 3
 # How far back to look for settled calls nobody reviewed yet
 LOOKBACK = 30
+# The recorded reasoning is earlier model output: capped and delimited in the prompt
+REASONING_CHARS = 600
 
 
 class LessonReply(BaseModel):
@@ -168,7 +171,7 @@ def _prompt(call: SettledCall) -> str:
     benchmark_return = call.raw_return - call.alpha
     return f"""Symbol: {call.symbol}
 Recommendation on {call.decision_date}: {call.signal} ({call.confidence:.0f}%)
-Reasoning at the time: {call.reasoning or 'not recorded'}
+Reasoning at the time: {untrusted('analyst', call.reasoning, REASONING_CHARS) or 'not recorded'}
 
 Outcome over {call.horizon} trading days (first close after {call.decision_date} to \
 {call.exit_date}):

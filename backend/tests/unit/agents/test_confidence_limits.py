@@ -112,7 +112,10 @@ def test_an_unknown_holder_change_is_not_shown_as_zero() -> None:
 @pytest.mark.unit
 def test_an_unreported_13f_figure_is_not_shown_as_zero() -> None:
     table = _format_trend([{"date": "2026-09-30", "investorName": "Vanguard"}])
-    assert table.splitlines()[-1] == "2026-09-30 | Vanguard | N/A | N/A"
+    row = table.splitlines()[-1]
+    assert row.startswith("2026-09-30 | ")
+    assert "Vanguard" in row  # the name is wrapped as untrusted text since T-6
+    assert row.endswith(" | N/A | N/A")
 
 
 @pytest.mark.unit

@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "project": {
+    "name": "agentsForStocks",
+    "summary": "Multi-agent stock analysis: 13 Claude-judged agents per watchlist symbol, weighted BUY/HOLD/SELL, FastAPI + PostgreSQL + Next.js dashboard"
+  },
+  "language": {
+    "user": "he",
+    "docs": "he"
+  },
+  "mode": {
+    "default": "lite"
+  },
+  "stack": {
+    "pack": "generic",
+    "layers": [
+      "python",
+      "node-typescript",
+      "postgres",
+      "docker",
+      "github-actions",
+      "shell"
+    ],
+    "package_manager": "pip + npm"
+  },
+  "commands": {
+    "install": "(cd backend && .venv/bin/python -m pip install -r requirements-dev.txt) && (cd frontend && npm ci)",
+    "lint": "(cd backend && .venv/bin/python -B -m ruff check --no-cache app tests scripts alembic evals && .venv/bin/python -B -m black --check app tests scripts alembic evals) && (cd frontend && npm run lint) && actionlint && hadolint backend/Dockerfile frontend/Dockerfile && shellcheck infra/backup/backup.sh infra/deploy/*.sh",
+    "typecheck": "cd frontend && npm run typecheck",
+    "test": "(cd backend && DATABASE_URL=sqlite+aiosqlite:///:memory: COVERAGE_FILE=/tmp/afs-baseline.coverage .venv/bin/python -B -m pytest -p no:cacheprovider) && (cd frontend && npm test)",
+    "e2e": "cd frontend && npm run test:e2e",
+    "build": "cd frontend && npm run build",
+    "security_scan": "(cd backend && .venv/bin/python -B -m bandit -q -r app && .venv/bin/python -B -m pip_audit -r requirements-dev.txt --progress-spinner off) && (cd frontend && npm audit --omit=dev --audit-level=moderate) && zizmor --offline .github/workflows"
+  },
+  "branches": {
+    "integration": "main",
+    "production": "main"
+  },
+  "environments": [
+    {
+      "name": "dev",
+      "kind": "local",
+      "production": false,
+      "access_patterns": [],
+      "notes": "Mac dev shell. backend/.env points at agentsforstocks_dev on the local Homebrew Postgres 14 (localhost:5432); unit tests use in-memory SQLite"
+    },
+    {
+      "name": "production",
+      "kind": "container",
+      "production": true,
+      "access_patterns": [
+        "docker\\s+compose\\s+(up|down|stop|restart|rm|kill|exec|run|pull)\\b",
+        "docker\\s+(exec|stop|restart|rm|kill)\\s+agentsforstocks",
+        "agentsforstocks[-_](db|api|worker|frontend|backup)",
+        "(localhost|127\\.0\\.0\\.1):5433",
+        "infra/deploy/(try|verify|init-env)\\.sh"
+      ],
+      "notes": "Docker Compose stack on the Mac (db, api, worker with scheduler, frontend, backup); the live data. The production DB is published on 127.0.0.1:5433 (DB_PORT)"
+    }
+  ],
+  "tracker": {
+    "type": "local",
+    "site": "",
+    "cloud_id": "",
+    "project_key": "",
+    "board_id": "",
+    "team": "",
+    "repo": ""
+  },
+  "integrations": {
+    "figma": {
+      "enabled": false,
+      "file_url": ""
+    },
+    "vercel": {
+      "enabled": false,
+      "team": "",
+      "project": ""
+    },
+    "supabase": {
+      "enabled": false,
+      "staging_project_ref": "",
+      "production_project_ref": ""
+    },
+    "github_mcp": {
+      "enabled": false
+    }
+  },
+  "modules": {
+    "design_intelligence": false,
+    "anti_generic_audit": false,
+    "security_review": true
+  },
+  "gates": {
+    "plan": true,
+    "design": true,
+    "release": true
+  },
+  "approvals": {
+    "agents_commit_feature_branches": true,
+    "agents_push_and_open_prs": true,
+    "lead_merges_to_integration": true
+  },
+  "guard": {
+    "extra_ask_patterns": []
+  }
+}

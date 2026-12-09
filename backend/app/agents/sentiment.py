@@ -11,6 +11,9 @@ from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
 from app.domain.sentiment import SentimentScore, blend, headlines, score_insider_trades
 from app.domain.signals import SignalLabel
+from app.llm.untrusted import untrusted_items
+
+HEADLINE_CHARS = 300
 
 
 class ComponentView(BaseModel):
@@ -67,7 +70,7 @@ Weighted composite (insider 30% / news 70%): {combined.signal} ({combined.confid
     async def _classify_news(self, symbol: str, titles: list[str]) -> SentimentScore:
         if not titles:
             return SentimentScore("neutral", 50.0, "No news available")
-        bullet_list = "\n".join(f"- {t}" for t in titles)
+        bullet_list = "\n".join(f"- {t}" for t in untrusted_items("news", titles, HEADLINE_CHARS))
         unavailable = NewsSentiment(signal="neutral", confidence=50.0, reasoning="unavailable")
         result = await self.ask(
             f"Company: {symbol}\nHeadlines:\n{bullet_list}",

@@ -1,0 +1,2 @@
+[mcp_servers.openviking]
+url = "http://localhost:2033/mcp"

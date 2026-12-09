@@ -10,6 +10,7 @@ from app.agents.registry import register_agent
 from app.domain.financials import HIGH_RISK_KEYWORDS, liquidity_trend
 from app.domain.stats import find_keywords, relevant_excerpt
 from app.knowledge.store import Learning
+from app.llm.untrusted import untrusted
 
 # The opening plus the sentences with high-risk phrases (was: the first 8,000 chars)
 _RISK_TEXT_CHARS = 4_500
@@ -72,6 +73,8 @@ class RiskAgent(Agent[RiskData, RiskResult]):
         beta = _first_number(data.info.get("beta"))
         short_ratio = _first_number(data.info.get("shortRatio"))
         keywords = find_keywords(data.risk_text, HIGH_RISK_KEYWORDS)
+        excerpt = relevant_excerpt(data.risk_text, HIGH_RISK_KEYWORDS, _RISK_TEXT_CHARS)
+        excerpt = untrusted("filing", excerpt, _RISK_TEXT_CHARS, multiline=True)
 
         judgement = await self.judge(
             f"""Symbol: {symbol}
@@ -86,7 +89,7 @@ Financial risk metrics:
 High-risk phrases in Risk Factors: {', '.join(keywords) or 'none'}
 
 10-K Risk Factors (Item 1A):
-{relevant_excerpt(data.risk_text, HIGH_RISK_KEYWORDS, _RISK_TEXT_CHARS) or 'Not available'}
+{excerpt or 'Not available'}
 
 {knowledge_block(memory)}
 

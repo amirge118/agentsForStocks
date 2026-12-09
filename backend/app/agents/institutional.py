@@ -6,7 +6,7 @@ from datetime import date
 
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.contracts import when_missing
-from app.agents.formatting import knowledge_block, num, pct
+from app.agents.formatting import iso_day, knowledge_block, num, pct
 from app.agents.registry import register_agent
 from app.domain.institutional import (
     FlowDirection,
@@ -15,6 +15,7 @@ from app.domain.institutional import (
     top5_concentration,
 )
 from app.knowledge.store import Learning
+from app.llm.untrusted import untrusted
 
 NO_TREND_MAX_CONFIDENCE = 50.0  # one quarter's change at ten holders, largely index funds
 
@@ -116,10 +117,15 @@ def _format_holders(holders: list[dict]) -> str:
     lines = ["Holder | Shares | Change"]
     for h in holders[:10]:
         lines.append(
-            f"{(h.get('holder') or 'Unknown')[:30]} | {num(h.get('shares'), ',.0f')} | "
+            f"{_name(h.get('holder'))} | {num(h.get('shares'), ',.0f')} | "
             f"{num(h.get('change'), '+,.0f')}"
         )
     return "\n".join(lines)
+
+
+def _name(value: object) -> str:
+    """An investor name from a provider: untrusted text, capped."""
+    return untrusted("profile", value, 30) or "Unknown"
 
 
 def _format_trend(trend: list[dict]) -> str:
@@ -128,7 +134,7 @@ def _format_trend(trend: list[dict]) -> str:
     lines = ["Date | Investor | Shares | Change"]
     for t in trend[:8]:
         lines.append(
-            f"{str(t.get('date') or '?')[:10]} | {(t.get('investorName') or 'Unknown')[:30]} | "
+            f"{iso_day(t.get('date'))} | {_name(t.get('investorName'))} | "
             f"{num(t.get('sharesNumber'), ',.0f')} | {num(t.get('changeInSharesNumber'), '+,.0f')}"
         )
     return "\n".join(lines)

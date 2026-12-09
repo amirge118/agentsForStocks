@@ -9,11 +9,12 @@ import pandas as pd
 from pydantic import BaseModel, Field
 
 from app.agents.base import Agent, AnalysisResult
-from app.agents.formatting import knowledge_block
+from app.agents.formatting import knowledge_block, plain_number
 from app.agents.registry import register_agent
 from app.domain.market_scan import ScanMetrics, scan_metrics
 from app.domain.signals import SignalLabel
 from app.knowledge.store import Learning
+from app.llm.untrusted import untrusted
 
 
 class ScanJudgement(BaseModel):
@@ -97,9 +98,10 @@ def _prompt(symbol: str, info: dict, m: ScanMetrics, memory: list[str]) -> str:
     change = f"{m.change_pct:+.2f}%" if m.change_pct is not None else "N/A"
     return f"""Symbol: {symbol}
 Price: {m.price} ({change} today)
-Sector: {info.get('sector') or 'N/A'}
-Market cap: {info.get('marketCap') or 'N/A'}
-Trailing P/E: {info.get('trailingPE') or 'N/A'} | Forward P/E: {info.get('forwardPE') or 'N/A'}
+Sector: {untrusted("profile", info.get('sector'), 80) or 'N/A'}
+Market cap: {plain_number(info.get('marketCap')) or 'N/A'}
+Trailing P/E: {plain_number(info.get('trailingPE')) or 'N/A'} | \
+Forward P/E: {plain_number(info.get('forwardPE')) or 'N/A'}
 SMA20: {m.sma_20} | Price vs SMA20: {m.price_vs_sma20_pct}% | SMA50: {m.sma_50}
 Volume vs average: {m.volume_ratio}x
 
