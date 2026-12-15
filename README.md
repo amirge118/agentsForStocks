@@ -264,10 +264,17 @@ Contributor conventions (layers, testing, commit format) are in
 
 Tracked in [`FUTURE_IMPROVEMENTS.md`](FUTURE_IMPROVEMENTS.md). Highlights:
 
-- First live run against Claude, FMP, Yahoo and SEC, then backtest the
-  recommendation weights and thresholds against historical prices.
+- Backtest the recommendation weights and thresholds once enough live
+  recommendations have settled; no accuracy claim is made until then.
 - Portfolio-level agents (portfolio health, portfolio manager) building on the
   existing position-sizing logic.
 - Licensed data sources (Daloopa, S&P Global, Morningstar) through the MCP connector.
 - Richer dashboard: per-agent panels, score and price history charts.
 - Deployment: publish images and add a release workflow.
+
+---
+
+## License
+
+[MIT](LICENSE). The vendored skills under `.claude/skills/` and `.agents/skills/` keep their own MIT
+licenses.
