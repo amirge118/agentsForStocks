@@ -11,9 +11,7 @@ import type {
   Horizon,
   PipelineRunRequest,
   PriceRange,
-  SectorTargetIn,
   SymbolOverview,
-  TransactionIn,
   UsageGroup,
 } from "@/types/api"
 
@@ -31,10 +29,6 @@ export const queryKeys = {
   symbolOutcomes: (symbol: string, horizon: Horizon) =>
     ["symbols", symbol, "outcomes", horizon] as const,
   trackRecord: (horizon: Horizon) => ["outcomes", "track-record", horizon] as const,
-  portfolio: ["portfolio"] as const,
-  transactions: ["portfolio", "transactions"] as const,
-  performance: ["portfolio", "performance"] as const,
-  exposure: ["portfolio", "exposure"] as const,
 }
 
 /** The newest stored result of each agent (rows arrive newest first). */
@@ -199,83 +193,4 @@ export function useTrackRecord(horizon: Horizon) {
     queryKey: queryKeys.trackRecord(horizon),
     queryFn: () => outcomes.getTrackRecord(horizon),
   })
-}
-
-/** The portfolio at today's prices; quotes refresh every minute while the page is open. */
-export function usePortfolio() {
-  const { portfolio } = useRepositories()
-  return useQuery({
-    queryKey: queryKeys.portfolio,
-    queryFn: () => portfolio.get(),
-    refetchInterval: 60_000,
-  })
-}
-
-/** Value over time, the week and its movers; the last point moves with the live prices. */
-export function usePerformance() {
-  const { portfolio } = useRepositories()
-  return useQuery({
-    queryKey: queryKeys.performance,
-    queryFn: () => portfolio.getPerformance(),
-    refetchInterval: 60_000,
-  })
-}
-
-/** Sectors against their targets, the risk readings and the agents' calls on the holdings. */
-export function useExposure() {
-  const { portfolio } = useRepositories()
-  return useQuery({
-    queryKey: queryKeys.exposure,
-    queryFn: () => portfolio.getExposure(),
-    refetchInterval: 60_000,
-  })
-}
-
-/** Replace the sector targets; a sector left out has none after. */
-export function useSectorTargets() {
-  const { portfolio } = useRepositories()
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (targets: SectorTargetIn[]) => portfolio.setSectorTargets(targets),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.exposure }),
-    onError: (error: Error) =>
-      toast({ variant: "destructive", title: "Could not save the targets", description: error.message }),
-  })
-}
-
-export function useTransactions() {
-  const { portfolio } = useRepositories()
-  return useQuery({ queryKey: queryKeys.transactions, queryFn: () => portfolio.getTransactions() })
-}
-
-/**
- * Record, change or remove a ledger entry. The API refuses one that breaks the ledger
- * (selling shares not held, spending cash not there) and says why; that reason is the
- * error shown. A symbol bought joins the watchlist, so the overview refreshes too.
- */
-export function usePortfolioMutations() {
-  const { portfolio } = useRepositories()
-  const queryClient = useQueryClient()
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.portfolio })
-    await queryClient.invalidateQueries({ queryKey: queryKeys.symbols })
-  }
-  const fail = (title: string) => (error: Error) => toast({ variant: "destructive", title, description: error.message })
-  return {
-    add: useMutation({
-      mutationFn: (body: TransactionIn) => portfolio.addTransaction(body),
-      onSuccess: refresh,
-      onError: fail("Could not record the transaction"),
-    }),
-    update: useMutation({
-      mutationFn: ({ id, body }: { id: number; body: TransactionIn }) => portfolio.updateTransaction(id, body),
-      onSuccess: refresh,
-      onError: fail("Could not change the transaction"),
-    }),
-    remove: useMutation({
-      mutationFn: (id: number) => portfolio.deleteTransaction(id),
-      onSuccess: refresh,
-      onError: fail("Could not delete the transaction"),
-    }),
-  }
 }

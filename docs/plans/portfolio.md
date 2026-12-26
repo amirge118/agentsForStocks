@@ -1,3 +1,5 @@
+> The UI was removed on 2026-12-26 (T-28: the site is information about stocks, not money management); the ledger and its API stay.
+
 # Portfolio page: a ledger of transactions, cash, and the agents' view of it
 
 **Goal:** see at any moment what I hold, what it is worth, how it does against the market, what the
