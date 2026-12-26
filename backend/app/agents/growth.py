@@ -10,16 +10,47 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import BaseModel, Field
+
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.contracts import when_missing
+from app.agents.evidence import Count, Day, Figure, Label
 from app.agents.formatting import iso_day, knowledge_block, num, plain_number
 from app.agents.registry import register_agent
 from app.domain.financials import yearly_revenue_growth
-from app.llm.untrusted import untrusted
+from app.llm.untrusted import sanitize, untrusted
 
 _TRANSCRIPTS_IN_PROMPT = 2
 _TRANSCRIPT_CHARS = 5_000
+_ESTIMATES_IN_PROMPT = 4
 NO_ESTIMATES_MAX_CONFIDENCE = 60.0  # the past and one quarter's account, no forward view
+
+
+class EstimateRow(BaseModel):
+    period: Label = None  # "current fiscal year" (Yahoo) or a fiscal year, "2027" (FMP)
+    revenue_avg: Figure = None
+    eps_avg: Figure = None
+    analysts: Count = None
+
+
+class RevenueGrowthRow(BaseModel):
+    year: Label = None
+    growth: Figure = None  # fraction, against the year before
+
+
+class SourceDocument(BaseModel):
+    """Which document the model read. Its text is not stored."""
+
+    source: Label = None
+    date: Day = None
+    quarter: Count = None
+    year: Count = None
+
+
+class GrowthEvidence(BaseModel):
+    estimates: list[EstimateRow] = Field(default_factory=list)
+    revenue_growth: list[RevenueGrowthRow] = Field(default_factory=list)  # most recent first
+    documents: list[SourceDocument] = Field(default_factory=list)
 
 
 class GrowthResult(AnalysisResult):
@@ -27,6 +58,7 @@ class GrowthResult(AnalysisResult):
     analyst_coverage: int
     # The SEC earnings release stood in for a transcript (not in FMP's free plan)
     earnings_release_used: bool = False
+    evidence: GrowthEvidence = Field(default_factory=GrowthEvidence)
 
 
 @dataclass(frozen=True)
@@ -89,7 +121,46 @@ Recent earnings call transcript(s):
             transcript_available=any("source" not in t for t in data.transcripts),
             analyst_coverage=len(data.estimates),
             earnings_release_used=any("source" in t for t in data.transcripts),
+            evidence=_evidence(data),
         )
+
+
+def _estimate_period(row: dict) -> str | None:
+    # Yahoo's rows name a period ("next fiscal year"), FMP's a fiscal year-end date
+    year = iso_day(row.get("date"))[:4]
+    return row.get("period") or (None if year == "?" else year)
+
+
+def _analysts(row: dict) -> object:
+    return row.get("numAnalystsRevenue") or row.get("numAnalystsEps")
+
+
+def _evidence(data: GrowthData) -> GrowthEvidence:
+    return GrowthEvidence(
+        estimates=[
+            EstimateRow(
+                period=_estimate_period(e),
+                revenue_avg=e.get("revenueAvg"),
+                eps_avg=e.get("epsAvg"),
+                analysts=_analysts(e),
+            )
+            for e in data.estimates[:_ESTIMATES_IN_PROMPT]
+        ],
+        revenue_growth=[
+            RevenueGrowthRow(year=year, growth=growth)
+            for year, growth in yearly_revenue_growth(data.income)
+        ],
+        documents=[
+            SourceDocument(
+                source=t.get("source") or "Earnings call transcript",
+                date=t.get("date"),
+                quarter=plain_number(t.get("quarter")),
+                year=plain_number(t.get("year")),
+            )
+            for t in data.transcripts[:_TRANSCRIPTS_IN_PROMPT]
+            if sanitize(t.get("content"), _TRANSCRIPT_CHARS)  # an empty one wasn't read
+        ],
+    )
 
 
 def _format_growth(income: list[dict]) -> str:
@@ -101,9 +172,9 @@ def _format_estimates(estimates: list[dict]) -> str:
     if not estimates:
         return "No analyst estimates available."
     lines = ["Year | Est. revenue | Est. EPS | # analysts"]
-    for e in estimates[:4]:
+    for e in estimates[:_ESTIMATES_IN_PROMPT]:
         rev, eps = e.get("revenueAvg"), e.get("epsAvg")
-        analysts = e.get("numAnalystsRevenue") or e.get("numAnalystsEps")
+        analysts = _analysts(e)
         # Yahoo's rows name a period ("next fiscal year"), FMP's a fiscal year-end date
         year = e.get("period") or iso_day(e.get("date"))[:4]
         lines.append(

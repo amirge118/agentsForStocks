@@ -2,9 +2,10 @@
 
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.agents.base import Agent, AnalysisResult, quant_fallback
+from app.agents.evidence import Count, Figure, Label
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
 from app.domain.fundamentals import FundamentalsVote, vote
@@ -17,8 +18,15 @@ class FactorView(BaseModel):
     detail: str
 
 
+class FundamentalsEvidence(BaseModel):
+    majority: Label = None  # the four-factor vote
+    agreeing: Count = None  # factors (of 4) behind the majority
+    base_confidence: Figure = None
+
+
 class FundamentalsResult(AnalysisResult):
     factors: list[FactorView]
+    evidence: FundamentalsEvidence = Field(default_factory=FundamentalsEvidence)
 
 
 def _signal_follows_the_vote(data: dict, result: "FundamentalsResult") -> str | None:
@@ -56,6 +64,11 @@ class FundamentalsAgent(Agent[dict, FundamentalsResult]):
                 FactorView(name=f.name, signal=f.signal, score=f.score, detail=f.detail)
                 for f in result.factors
             ],
+            evidence=FundamentalsEvidence(
+                majority=result.majority,
+                agreeing=result.agreeing,
+                base_confidence=result.confidence,
+            ),
         )
 
 

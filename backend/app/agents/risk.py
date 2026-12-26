@@ -4,7 +4,10 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import BaseModel, Field
+
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
+from app.agents.evidence import Figure, Label
 from app.agents.formatting import knowledge_block, num
 from app.agents.registry import register_agent
 from app.domain.financials import HIGH_RISK_KEYWORDS, liquidity_trend
@@ -16,12 +19,18 @@ from app.llm.untrusted import untrusted
 _RISK_TEXT_CHARS = 4_500
 
 
+class RiskEvidence(BaseModel):
+    short_ratio: Figure = None  # days to cover
+    liquidity_trend: Label = None  # "cash declining, debt rising", "stable"; None: one sheet
+
+
 class RiskResult(AnalysisResult):
     # None: not reported. A missing D/E is not "no debt", a missing current ratio not distress
     debt_to_equity: float | None
     current_ratio: float | None
     beta: float | None
     risk_keywords: list[str]
+    evidence: RiskEvidence = Field(default_factory=RiskEvidence)
 
 
 @dataclass(frozen=True)
@@ -72,6 +81,7 @@ class RiskAgent(Agent[RiskData, RiskResult]):
         current_ratio = _first_number(latest.get("currentRatio"), data.info.get("currentRatio"))
         beta = _first_number(data.info.get("beta"))
         short_ratio = _first_number(data.info.get("shortRatio"))
+        liquidity = liquidity_trend(data.balance)
         keywords = find_keywords(data.risk_text, HIGH_RISK_KEYWORDS)
         excerpt = relevant_excerpt(data.risk_text, HIGH_RISK_KEYWORDS, _RISK_TEXT_CHARS)
         excerpt = untrusted("filing", excerpt, _RISK_TEXT_CHARS, multiline=True)
@@ -84,7 +94,7 @@ Financial risk metrics:
   Current ratio: {num(current_ratio)} (> 1.5 healthy, < 1.0 stress)
   Beta:          {num(beta)}
   Short ratio:   {num(short_ratio, ".1f")} days
-  Liquidity:     {liquidity_trend(data.balance)}
+  Liquidity:     {liquidity}
 
 High-risk phrases in Risk Factors: {', '.join(keywords) or 'none'}
 
@@ -104,6 +114,10 @@ Bearish = high risk, bullish = low risk.""",
             current_ratio=current_ratio,
             beta=beta,
             risk_keywords=keywords,
+            evidence=RiskEvidence(
+                short_ratio=short_ratio,
+                liquidity_trend=None if liquidity == "insufficient data" else liquidity,
+            ),
         )
 
     def learnings(self, symbol: str, result: RiskResult) -> list[Learning]:

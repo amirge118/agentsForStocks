@@ -9,6 +9,7 @@ import pandas as pd
 from pydantic import BaseModel, Field
 
 from app.agents.base import Agent, AnalysisResult
+from app.agents.evidence import Figure, Label
 from app.agents.formatting import knowledge_block, plain_number
 from app.agents.registry import register_agent
 from app.domain.market_scan import ScanMetrics, scan_metrics
@@ -25,10 +26,18 @@ class ScanJudgement(BaseModel):
     risk_level: Literal["low", "medium", "high"]
 
 
+class MarketScanEvidence(BaseModel):
+    sector: Label = None
+    market_cap: Figure = None
+    trailing_pe: Figure = None
+    forward_pe: Figure = None
+
+
 class MarketScanResult(AnalysisResult):
     observations: list[str]
     risk_level: Literal["low", "medium", "high"]
     metrics: dict[str, float | None]
+    evidence: MarketScanEvidence = Field(default_factory=MarketScanEvidence)
 
 
 @dataclass(frozen=True)
@@ -78,6 +87,13 @@ class MarketScannerAgent(Agent[MarketScanData, MarketScanResult]):
                 "price_vs_sma20_pct": m.price_vs_sma20_pct,
                 "volume_ratio": m.volume_ratio,
             },
+            evidence=MarketScanEvidence(
+                sector=data.info.get("sector"),
+                # 0 is shown as N/A in the prompt: unknown, not a figure
+                market_cap=plain_number(data.info.get("marketCap")) or None,
+                trailing_pe=plain_number(data.info.get("trailingPE")) or None,
+                forward_pe=plain_number(data.info.get("forwardPE")) or None,
+            ),
         )
 
     def learnings(self, symbol: str, result: MarketScanResult) -> list[Learning]:

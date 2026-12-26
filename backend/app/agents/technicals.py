@@ -3,16 +3,23 @@
 from datetime import date
 
 import pandas as pd
+from pydantic import BaseModel, Field
 
 from app.agents.base import Agent, AnalysisResult, quant_fallback
+from app.agents.evidence import Label
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
 from app.domain.technicals import STRATEGY_WEIGHTS, TechnicalSnapshot, analyze_price_history
 
 
+class TechnicalsEvidence(BaseModel):
+    rule_signal: Label = None  # the label of the weighted composite
+
+
 class TechnicalsResult(AnalysisResult):
     strategies: dict[str, float]
     composite: float
+    evidence: TechnicalsEvidence = Field(default_factory=TechnicalsEvidence)
 
 
 # Twice the label threshold (±0.2): a composite this strong leaves no room for the
@@ -61,6 +68,7 @@ class TechnicalsAgent(Agent[pd.DataFrame, TechnicalsResult]):
             judgement,
             strategies={k: float(v) for k, v in snapshot.strategies.items()},
             composite=float(snapshot.composite),
+            evidence=TechnicalsEvidence(rule_signal=snapshot.label),
         )
 
 
