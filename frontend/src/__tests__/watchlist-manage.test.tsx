@@ -16,6 +16,7 @@ function symbols(over: Partial<SymbolRepository> = {}): SymbolRepository {
     getResults: async () => [],
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),
+    getFilingNews: jest.fn(),
     ...over,
   }
 }

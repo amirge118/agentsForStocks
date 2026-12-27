@@ -3,6 +3,7 @@ import { AgentErrorBoundary } from "@/components/features/agents/agent-error-bou
 import { AgentRunsTable } from "@/components/features/agents/agent-runs-table"
 import { RunPipelineButton } from "@/components/features/dashboard/run-pipeline-button"
 import { AgentPanels } from "@/components/features/stocks/agent-panels"
+import { FilingNewsCard } from "@/components/features/stocks/filing-news-card"
 import { PriceChart } from "@/components/features/stocks/price-chart"
 import { RecommendationCard } from "@/components/features/stocks/recommendation-card"
 import { ScoreHistoryChart } from "@/components/features/stocks/score-history-chart"
@@ -35,6 +36,9 @@ export default async function SymbolPage({ params }: { params: Promise<{ symbol:
           </AgentErrorBoundary>
         </CardContent>
       </Card>
+      <AgentErrorBoundary label="The filing news">
+        <FilingNewsCard symbol={symbol} />
+      </AgentErrorBoundary>
       <AgentErrorBoundary label="The agent panels">
         <AgentPanels symbol={symbol} />
       </AgentErrorBoundary>

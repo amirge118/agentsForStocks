@@ -6,6 +6,7 @@ Symbol endpoints:
   GET /symbols/{symbol}/results         — stored agent results (filter by agent / date)
   GET /symbols/{symbol}/prices          — daily OHLCV + SMA20/50 + RSI14 for the price chart
   GET /symbols/{symbol}/outcomes        — how past recommendations turned out (track record)
+  GET /symbols/{symbol}/filing-news     — what the company filed since its annual report (ragy)
 """
 
 from datetime import date
@@ -33,6 +34,7 @@ from app.schemas.api import (
     PriceBarOut,
     PriceHistory,
     Recommendation,
+    SymbolFilingNews,
     SymbolOverview,
     SymbolTrackRecord,
     TrackStatsOut,
@@ -149,3 +151,22 @@ async def get_outcomes(
             for c in calls[:limit]
         ],
     )
+
+
+@router.get(
+    "/{symbol}/filing-news",
+    response_model=SymbolFilingNews,
+    responses={502: {"description": "The local ragy service is unavailable"}},
+)
+async def get_filing_news(
+    symbol: str = Depends(symbol_param), container: Container = Depends(get_container)
+) -> SymbolFilingNews:
+    if container.filing_news is None:
+        return SymbolFilingNews.from_news(symbol, None)
+    try:
+        news = await container.filing_news.get(symbol)
+    except ProviderError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, "The filing news service is not available now"
+        ) from exc
+    return SymbolFilingNews.from_news(symbol, news)

@@ -35,20 +35,29 @@ export function CallWithReasoning({
  * so it opens by click, tap or keyboard. Renders nothing for "rule".
  */
 export function CallMarker({
+  symbol,
   explanation,
   reasoning,
+  heldByCap = false,
 }: {
+  symbol: string
   explanation: CallExplanation | null
   reasoning: string
+  /** A HOLD with the risk cap on: under "model" it may still be the cap's doing */
+  heldByCap?: boolean
 }) {
   if (!explanation || explanation.code === "rule") return null
 
+  const label = explanation.code === "model" && heldByCap ? "Why? Risk cap or model" : MARKER_LABEL[explanation.code]
+
+  // w-0 min-w-full: the marker takes the cell's width and never widens the table
   return (
-    <details className="mt-1 text-start text-xs">
-      <summary className="w-24 cursor-pointer rounded-chip border border-rule-2 px-1.5 py-0.5 text-ink-2 sm:w-fit sm:whitespace-nowrap">
-        {MARKER_LABEL[explanation.code]}
+    <details className="mt-1 w-0 min-w-full text-start text-xs xl:w-auto">
+      <summary className="min-h-6 w-fit max-w-full cursor-pointer rounded-chip border border-rule-2 px-1.5 py-1 text-ink-2 xl:whitespace-nowrap">
+        {label}
+        <span className="sr-only"> for {symbol}</span>
       </summary>
-      <div className="mt-1 w-24 space-y-1 whitespace-normal break-words sm:w-64">
+      <div className="mt-1 space-y-1 whitespace-normal break-words xl:w-64">
         <p className="text-ink">{explanation.text}</p>
         {explanation.code === "model" && <p className="text-ink-2">{reasoning}</p>}
       </div>

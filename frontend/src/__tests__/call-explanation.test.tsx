@@ -6,8 +6,8 @@ import { CallMarker, CallWithReasoning, NO_EXPLANATION } from "@/components/feat
 import { AnalysisStory } from "@/components/features/stocks/analysis-story"
 import { RecommendationCard } from "@/components/features/stocks/recommendation-card"
 import type { SymbolRepository } from "@/lib/api/repositories"
-import { recommendation } from "@/test/fixtures"
-import { renderWithProviders } from "@/test/render"
+import { agentResults, recommendation } from "@/test/fixtures"
+import { fakeSymbolRepository, renderWithProviders } from "@/test/render"
 import { RecommendationSchema, type CallExplanation, type ReasonCode, type Recommendation } from "@/types/api"
 
 function why(code: ReasonCode, text = `sentence for ${code}`): CallExplanation {
@@ -15,13 +15,11 @@ function why(code: ReasonCode, text = `sentence for ${code}`): CallExplanation {
 }
 
 function symbols(rec: Recommendation): SymbolRepository {
-  return {
+  return fakeSymbolRepository({
     getAll: async () => [{ symbol: rec.symbol, recommendation: rec }],
     getRecommendation: async () => rec,
     getResults: async () => [],
-    getPrices: jest.fn(),
-    getOutcomes: jest.fn(),
-  }
+  })
 }
 
 const broken: Recommendation = { ...recommendation, action: null, weighted_score: null, explanation: null }
@@ -50,7 +48,7 @@ describe("CallMarker", () => {
     ["risk_cap", "Why? Risk cap"],
     ["model", "Why? Model’s call"],
   ] as const)("opens the %s sentence on click", async (code, label) => {
-    render(<CallMarker explanation={why(code)} reasoning="Because." />)
+    render(<CallMarker symbol="AAPL" explanation={why(code)} reasoning="Because." />)
     expect(screen.getByText(`sentence for ${code}`)).not.toBeVisible()
 
     await userEvent.click(screen.getByText(label))
@@ -61,8 +59,21 @@ describe("CallMarker", () => {
   })
 
   it.each([why("rule"), null])("marks nothing for %o", (explanation) => {
-    const { container } = render(<CallMarker explanation={explanation} reasoning="Because." />)
+    const { container } = render(<CallMarker symbol="AAPL" explanation={explanation} reasoning="Because." />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe("a marker's name", () => {
+  it("includes the symbol", () => {
+    const { container } = render(<CallMarker symbol="JPM" explanation={why("risk_cap")} reasoning="r" />)
+    expect(container.querySelector("summary")).toHaveTextContent("Why? Risk cap for JPM")
+  })
+
+  it("names no chooser for a model code held by the cap", () => {
+    render(<CallMarker symbol="JPM" explanation={why("model")} reasoning="r" heldByCap />)
+    expect(screen.getByText("Why? Risk cap or model")).toBeInTheDocument()
+    expect(screen.queryByText("Why? Model’s call")).not.toBeInTheDocument()
   })
 })
 
@@ -107,6 +118,22 @@ describe("a call on the dashboard", () => {
     expect(screen.getByText(recommendation.reasoning)).toBeInTheDocument()
     expect(screen.getByRole("table", { name: "Agent breakdown" })).toBeInTheDocument()
     expect(screen.queryByRole("meter", { name: "Weighted score" })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [null, false],
+    [42.5, true],
+  ])("with a score of %s, the story shows a running total: %s", async (weighted_score, shown) => {
+    const rec = { ...recommendation, weighted_score }
+    const repository = fakeSymbolRepository({
+      getRecommendation: async () => rec,
+      getResults: async () => agentResults,
+    })
+    renderWithProviders(<AnalysisStory symbol="AAPL" />, { symbols: repository })
+    const moat = await screen.findByRole("region", { name: /^moat, analyst/ })
+    expect(moat).toHaveTextContent("Counts +12.0")
+    expect(moat.textContent?.includes("the score is now")).toBe(shown)
+    expect(screen.queryByRole("complementary", { name: "Running score" }) !== null).toBe(shown)
   })
 
   it("keeps the watchlist row without a score or a known action", async () => {

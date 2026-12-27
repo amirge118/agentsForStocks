@@ -76,7 +76,14 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
           </section>
 
           {rows.map((row, i) => (
-            <AnalystAct key={row.agent_type} row={row} index={i + 1} total={rows.length} step={steps[i]!} />
+            <AnalystAct
+              key={row.agent_type}
+              row={row}
+              index={i + 1}
+              total={rows.length}
+              step={steps[i]!}
+              showTotal={v.weighted_score !== null}
+            />
           ))}
 
           {counts.bullish > 0 && counts.bearish > 0 && (
@@ -118,7 +125,8 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
           </section>
         </div>
 
-        <RunningScoreAside steps={steps} active={active ?? rows.length} />
+        {/* Without a stored score there is no total to show: a recomputed one would stand in for it */}
+        {v.weighted_score !== null && <RunningScoreAside steps={steps} active={active ?? rows.length} />}
       </div>
 
       <footer className="space-y-4 border-t border-rule py-10">
@@ -134,7 +142,9 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
   )
 }
 
-function AnalystAct({ row, index, total, step }: { row: AgentResult; index: number; total: number; step: RunningStep }) {
+type AnalystActProps = { row: AgentResult; index: number; total: number; step: RunningStep; showTotal: boolean }
+
+function AnalystAct({ row, index, total, step, showTotal }: AnalystActProps) {
   const base = BaseAgentResultSchema.safeParse(row.result)
   const name = row.agent_type.replace(/_/g, " ")
   return (
@@ -151,7 +161,7 @@ function AnalystAct({ row, index, total, step }: { row: AgentResult; index: numb
               <span className="font-mono">{formatConfidence(base.data.confidence)}</span> sure
             </span>
           </p>
-          <ScoreLine step={step} />
+          <ScoreLine step={step} showTotal={showTotal} />
           <div className="flex max-w-xl flex-col gap-4 rounded-card border border-rule bg-paper-2 p-5 empty:hidden">
             <AgentDetail agent={row.agent_type} result={row.result} />
           </div>
@@ -168,7 +178,7 @@ function AnalystAct({ row, index, total, step }: { row: AgentResult; index: numb
 }
 
 /** What this analyst did to the score, and where it stands after them. */
-function ScoreLine({ step }: { step: RunningStep }) {
+function ScoreLine({ step, showTotal }: { step: RunningStep; showTotal: boolean }) {
   if (step.contribution === null) return <p className="text-sm text-muted">Not counted in the score.</p>
   return (
     <p className="text-sm text-ink-2">
@@ -176,7 +186,12 @@ function ScoreLine({ step }: { step: RunningStep }) {
       <span className={cn("rounded-chip px-1 font-mono", toneClasses(step.contribution))}>
         {formatScore(step.contribution)}
       </span>
-      ; the score is now <span className="font-mono text-ink">{formatScore(step.total)}</span>.
+      {showTotal && (
+        <>
+          ; the score is now <span className="font-mono text-ink">{formatScore(step.total)}</span>
+        </>
+      )}
+      .
     </p>
   )
 }
