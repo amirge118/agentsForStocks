@@ -4,7 +4,7 @@
 
 | Field | Value |
 |-------|-------|
-| Current stage | אתר מידע, אבן דרך M1. בעבודה: T-28 ו-T-50. התוכנית ב-`docs/ROADMAP.md` |
+| Current stage | אתר מידע, אבני דרך M1, F1 ו-M2. הושלמו: T-28, T-29, T-31, T-32, T-33, T-50, T-52. בבדיקה: T-34. בעבודה: T-30, T-35, T-36. התוכנית ב-`docs/ROADMAP.md` |
 | Mode | lite |
 | Tracker | local · docs/BACKLOG.md |
 | Repo | https://github.com/amirge118/agentsForStocks |
@@ -38,10 +38,11 @@
 ## Open questions
 - האם לסמן באתר אילו מניות מוחזקות, בלי סכומים? ברירת המחדל: לא. (addressed to: user)
 - האם המודל רשאי לתת קריאה הפוכה מכיוון הציון, למשל SELL עם ציון חיובי? ברירת המחדל: כן, עם הסבר גלוי, ולמדוד ב-M7. (addressed to: user)
-- האם הספים של ההנחות הנבדקות ב-`docs/plans/verification-lab.md` סבירים? צריך תשובה לפני T-34; ברירת המחדל: כפי שנכתבו. (addressed to: user)
+- האם הספים של ההנחות הנבדקות ב-`docs/plans/verification-lab.md` סבירים? T-34 נבנה עם ברירת המחדל, כפי שנכתבו; שינוי יחול על הנחות חדשות בלבד. (addressed to: user)
 - האם להשקיע יום בניסוי מבודד של stratgen? ברירת המחדל: לא לפני ש-M7 עומד. (addressed to: user)
 - מתי מתקנים את T-26 ו-T-27, שתוכננו לספרינט 3? אחרי T-28 הדף שמגיע ל-T-27 כבר לא יוצג, אבל T-26 נוגע לריצה היומית. (addressed to: team-lead)
-- החלטות טכניות על שמירת הנחות, סידור הדף, סקטורים ונתונים רבעוניים: מרוכזות ב-T-33. (addressed to: architect)
+- האם לפרוס ל-production ולהריץ ריצה יזומה אחת לכל מניה אחרי מיזוג T-34? בלעדיה לא יירשמו הנחות לפני דוחות ינואר. (addressed to: user)
+- האם להסיר גם את עלות הרצת המודל בדולרים מדפי השימוש? ברירת המחדל: היא נשארת, כי היא לא כסף של התיק. (addressed to: user)
 - לעדכן את Node המקומי ל-22.12 ומעלה (או 26, כמו ב-Dockerfile), כדי ש-`next build` יעבוד מקומית? (addressed to: user)
 
 ## Risks
@@ -50,7 +51,7 @@
 | הגיבויים לא מוצפנים ונמצאים רק על המק | אובדן המק מאבד גם את הגיבויים | devops | T-21: הצפנה ועותק מחוץ למק |
 | דיסק ה-Docker מתמלא | ה-DB של production מפסיק לכתוב | devops | T-25: התראה ב-85% |
 | מדגם קטן וחוזר על עצמו | אחוזי הצלחה נראים מבוססים יותר ממה שהם | product | T-32: ספירת קריאות בלתי תלויות, בלי אחוז מתחת ל-30 קריאות ו-8 תקופות |
-| הנחות לא נרשמות לפני עונת הדוחות של ינואר | אי אפשר לבדוק אותן אחר כך | backend | T-33 ו-T-34 במקביל ל-M2 |
+| הנחות לא נרשמות לפני עונת הדוחות של ינואר | אי אפשר לבדוק אותן אחר כך | backend | T-34 ב-PR #141; אחריו פריסה וריצה יזומה באישור המשתמש |
 | שדות חדשים לא מתמלאים בסוכנים שרצים רק אחרי דוח | הדף המורחב נראה ריק עד 90 יום | team-lead | ריצה יזומה אחת אחרי מיזוג T-50 |
 | main הוא גם production והמיזוגים מאושרים מראש | שינוי שגוי מגיע ישר ל-main | team-lead | מיזוג רק עם CI ירוק ואישור QA; בלי force push |
 
@@ -78,6 +79,13 @@
 
 ## Handoff log
 <!-- newest first -->
+
+### 2026-12-27 · team-lead · M1 and F1
+**Summary:** Money is off the site and `/` is the watchlist (#134). Margin of safety hidden when the model doesn't fit (#138). Hit rates count independent calls and stay hidden on a small sample (#140). The evidence the agents fetch is stored (#135). Data decisions recorded (#137). npm advisories fixed (#136).
+**Tracker:** T-28, T-29, T-31, T-32, T-33, T-50, T-52 → done; T-34 → in-review; T-30, T-35, T-36 → in-progress; T-53 and T-54 created (bugs found while planning).
+**Checks run:** CI green and QA approved on every merged code PR; security approved #135.
+**Blockers / questions:** user: approve the deployment and one forced run per symbol after T-34, before mid-January.
+**Next:** T-37 after T-30; T-38 after T-35, T-36 and T-37.
 
 ### 2026-12-09 · team-lead · sprint 2
 **Summary:** Sprint 2 done. Merged #126 (T-6 untrusted text, two security rounds), #123 (T-7), #122 (T-9, two QA rounds), #125 (T-11), the user's #113 after QA and a merge from main, and #127 (T-8, replaces #124). Live eval of T-6 on the provider chain: neutral before and after on the injected headline, 0% fallback; the first attempt had 100% fallback because the LLM env was loaded wrongly and was discarded. All Postgres test files now use the shared skip reason.
