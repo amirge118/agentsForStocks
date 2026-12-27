@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.daily_close import DailyClose
@@ -19,15 +20,16 @@ class DailyCloseRepository:
         rows = dict(closes)
         if not rows:
             return 0
-        stmt = select(DailyClose.day).where(
-            DailyClose.symbol == symbol, DailyClose.day.in_(list(rows))
+        # One statement, so a concurrent save of the same day is skipped, not a collision
+        dialect = self._session.get_bind().dialect.name
+        insert = sqlite.insert if dialect == "sqlite" else postgresql.insert
+        stmt = (
+            insert(DailyClose)
+            .values([{"symbol": symbol, "day": d, "close": _money(v)} for d, v in rows.items()])
+            .on_conflict_do_nothing(index_elements=["symbol", "day"])
+            .returning(DailyClose.day)
         )
-        known = set((await self._session.execute(stmt)).scalars())
-        new = [day for day in rows if day not in known]
-        for day in new:
-            self._session.add(DailyClose(symbol=symbol, day=day, close=_money(rows[day])))
-        await self._session.flush()
-        return len(new)
+        return len((await self._session.execute(stmt)).all())
 
     async def between(
         self, symbols: Iterable[str], start: date, end: date
