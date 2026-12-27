@@ -1,7 +1,8 @@
 """
-GET /api/v1/outcomes/track-record — how each agent's past calls turned out: hit rate,
-alpha captured vs the benchmark, per signal and per confidence bucket, at 5 / 20 / 60
-trading sessions (settled by app/pipeline/settlement.py).
+GET /api/v1/outcomes/track-record — how each agent's past calls turned out: independent
+calls and, with enough of them, hit rate and alpha captured vs the benchmark, per signal
+and per confidence bucket, at 5 / 20 / 60 trading sessions (settled by
+app/pipeline/settlement.py).
 """
 
 from datetime import date
@@ -11,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.outcome_review import AGENT as OUTCOME_REVIEW
 from app.api.deps import get_session
-from app.domain.outcomes import HORIZONS, REVIEW_HORIZON, agent_tracks
+from app.domain.outcomes import HORIZONS, REVIEW_HORIZON, agent_evidence
 from app.repositories.decision_outcomes import DecisionOutcomeRepository
 from app.schemas.api import AgentTrackRecord, TrackRecordReport
 
@@ -46,5 +47,5 @@ async def track_record(
         settled=counts.get("settled", 0),
         pending=counts.get("pending", 0),
         unavailable=counts.get("unavailable", 0),
-        agents=[AgentTrackRecord.from_track(t) for t in agent_tracks(calls)],
+        agents=[AgentTrackRecord.from_evidence(a) for a in agent_evidence(calls)],
     )

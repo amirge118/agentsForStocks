@@ -3,16 +3,22 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
+from app.domain.market_calendar import session_number
 from app.domain.outcomes import (
+    MARKET_PERIODS_START,
     SettledCall,
     TrackRecord,
     TrackStats,
+    agent_evidence,
     agent_tracks,
     captured_alpha,
     confidence_bucket,
     daily_closes,
+    evidence,
     hold_band,
+    independent_calls,
     is_hit,
+    market_period,
     score,
     window_end,
 )
@@ -211,3 +217,129 @@ def test_a_repeated_call_is_not_a_new_decision() -> None:
     (track,) = agent_tracks([("recommendation", c) for c in calls])
     assert track.overall.calls == 6
     assert track.decisions == 3  # CIFR bearish, CIFR neutral, MSFT bullish
+
+
+# 70 weekdays with the NYSE holidays taken out, from the first market period on
+SESSIONS = [
+    d.date()
+    for d in pd.bdate_range(MARKET_PERIODS_START, periods=90)
+    if session_number(d.date(), MARKET_PERIODS_START)
+    != session_number(d.date() - timedelta(days=1), MARKET_PERIODS_START)
+]
+
+
+def settled(
+    session: int,
+    *,
+    symbol: str = "AAPL",
+    horizon: int = 20,
+    signal: str = "bullish",
+    confidence: float = 70,
+    alpha: float = 0.01,
+) -> SettledCall:
+    """A call decided on the given session: entry the next one, exit `horizon` later."""
+    return SettledCall(
+        symbol=symbol,
+        decision_date=SESSIONS[session],
+        exit_date=SESSIONS[session + horizon + 1],
+        horizon=horizon,
+        benchmark="SPY",
+        signal=signal,
+        confidence=confidence,
+        reasoning="",
+        raw_return=alpha,
+        alpha=alpha,
+    )
+
+
+@pytest.mark.unit
+def test_sixty_identical_daily_rows_are_three_independent_calls() -> None:
+    rows = [settled(n) for n in range(60)]
+    counted = independent_calls(rows[::-1])
+
+    assert [c.decision_date for c in counted] == [SESSIONS[0], SESSIONS[21], SESSIONS[42]]
+    found = evidence(rows, counted)
+    assert (found.daily_rows, found.calls, found.hits, found.periods) == (60, 3, 3, 3)
+    assert found.hit_rate is None and found.mean_alpha_captured is None
+
+
+@pytest.mark.unit
+def test_a_call_decided_on_the_exit_date_is_counted() -> None:
+    rows = [settled(0), settled(20), settled(21)]
+    assert [c.decision_date for c in independent_calls(rows)] == [SESSIONS[0], SESSIONS[21]]
+
+
+@pytest.mark.unit
+def test_symbols_have_their_own_windows() -> None:
+    assert len(independent_calls([settled(0), settled(1, symbol="MSFT")])) == 2
+
+
+def spread(calls: int, periods: int) -> list[SettledCall]:
+    """Independent calls (one per symbol) spread over `periods` blocks of 5 sessions."""
+    return [
+        settled(
+            5 * (n % periods),
+            symbol=f"S{n}",
+            horizon=5,
+            alpha=0.01 if n % 3 else -0.01,
+        )
+        for n in range(calls)
+    ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("calls", "periods", "enough"),
+    [(29, 8, False), (30, 8, True), (30, 7, False), (31, 9, True)],
+)
+def test_rates_need_thirty_calls_over_eight_periods(calls: int, periods: int, enough: bool) -> None:
+    rows = spread(calls, periods)
+    found = evidence(rows, independent_calls(rows))
+
+    assert (found.calls, found.periods) == (calls, periods)
+    assert (found.hit_rate is not None) is enough
+    assert (found.mean_alpha_captured is not None) is enough
+
+
+@pytest.mark.unit
+def test_rates_are_computed_on_the_independent_calls_only() -> None:
+    rows = spread(30, 8)
+    # Wrong repeats inside the open windows must not move the rate
+    repeats = [settled(1, symbol=f"S{n}", horizon=5, alpha=-0.5) for n in range(0, 30, 8)]
+    found = evidence([*rows, *repeats], independent_calls([*rows, *repeats]))
+
+    assert (found.daily_rows, found.calls, found.hits) == (34, 30, 20)
+    assert found.hit_rate == pytest.approx(20 / 30)
+    assert found.mean_alpha_captured == pytest.approx((20 - 10) * 0.01 / 30)
+
+
+@pytest.mark.unit
+def test_market_periods_are_blocks_of_sessions() -> None:
+    assert [market_period(SESSIONS[n], 20) for n in (0, 19, 20)] == [0, 0, 1]
+    assert market_period(date(2026, 11, 2), 20) == -1
+
+
+@pytest.mark.unit
+def test_a_signal_flip_inside_an_open_window_is_not_counted_in_any_group() -> None:
+    rows = [
+        settled(0, signal="bullish", confidence=85),
+        settled(5, signal="bearish", confidence=50),
+        settled(21, signal="bearish", confidence=85),
+    ]
+    (found,) = agent_evidence([("recommendation", c) for c in rows])
+
+    assert (found.overall.daily_rows, found.overall.calls) == (3, 2)
+    assert {k: (e.daily_rows, e.calls) for k, e in found.by_signal.items()} == {
+        "bullish": (1, 1),
+        "bearish": (2, 1),
+    }
+    assert {k: (e.daily_rows, e.calls) for k, e in found.by_confidence.items()} == {
+        "40-60": (1, 0),
+        "80-100": (2, 2),
+    }
+
+
+@pytest.mark.unit
+def test_evidence_lists_the_recommendation_first() -> None:
+    found = agent_evidence([("moat", settled(0)), ("recommendation", settled(0))])
+    assert [a.agent for a in found] == ["recommendation", "moat"]

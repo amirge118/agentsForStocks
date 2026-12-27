@@ -1022,6 +1022,11 @@
             "title": "Confidence",
             "type": "number"
           },
+          "counted": {
+            "description": "One of the independent calls behind `overall`",
+            "title": "Counted",
+            "type": "boolean"
+          },
           "decision_date": {
             "format": "date",
             "title": "Decision Date",
@@ -1059,7 +1064,8 @@
           "benchmark_return",
           "alpha",
           "hit",
-          "benchmark"
+          "benchmark",
+          "counted"
         ],
         "title": "OutcomeCallOut",
         "type": "object"
@@ -2061,7 +2067,13 @@
       "TrackGroupOut": {
         "properties": {
           "calls": {
+            "description": "Independent calls",
             "title": "Calls",
+            "type": "integer"
+          },
+          "daily_rows": {
+            "description": "Every settled daily call in the group",
+            "title": "Daily Rows",
             "type": "integer"
           },
           "hit_rate": {
@@ -2073,10 +2085,11 @@
                 "type": "null"
               }
             ],
-            "description": "hits / calls (0-1); None without calls",
+            "description": "hits / calls (0-1); None without enough calls",
             "title": "Hit Rate"
           },
           "hits": {
+            "description": "Independent calls that were right",
             "title": "Hits",
             "type": "integer"
           },
@@ -2094,13 +2107,20 @@
                 "type": "null"
               }
             ],
-            "description": "Mean alpha earned by following each call (long, short or out), as a fraction",
+            "description": "Mean alpha earned by following each independent call (long, short or out), as a fraction; None without enough calls",
             "title": "Mean Alpha Captured"
+          },
+          "periods": {
+            "description": "Blocks of `horizon` trading sessions that the independent calls cover",
+            "title": "Periods",
+            "type": "integer"
           }
         },
         "required": [
+          "daily_rows",
           "calls",
           "hits",
+          "periods",
           "hit_rate",
           "mean_alpha_captured",
           "key"
@@ -2162,10 +2182,16 @@
         "type": "object"
       },
       "TrackStatsOut": {
-        "description": "Settled calls, how many were right, and what following them earned vs the benchmark.",
+        "description": "The evidence behind a group of settled calls. A call is independent when its window\ndoesn't overlap the last counted one on that symbol; the rates use only those, and\nare None below 30 independent calls over 8 market periods.",
         "properties": {
           "calls": {
+            "description": "Independent calls",
             "title": "Calls",
+            "type": "integer"
+          },
+          "daily_rows": {
+            "description": "Every settled daily call in the group",
+            "title": "Daily Rows",
             "type": "integer"
           },
           "hit_rate": {
@@ -2177,10 +2203,11 @@
                 "type": "null"
               }
             ],
-            "description": "hits / calls (0-1); None without calls",
+            "description": "hits / calls (0-1); None without enough calls",
             "title": "Hit Rate"
           },
           "hits": {
+            "description": "Independent calls that were right",
             "title": "Hits",
             "type": "integer"
           },
@@ -2193,13 +2220,20 @@
                 "type": "null"
               }
             ],
-            "description": "Mean alpha earned by following each call (long, short or out), as a fraction",
+            "description": "Mean alpha earned by following each independent call (long, short or out), as a fraction; None without enough calls",
             "title": "Mean Alpha Captured"
+          },
+          "periods": {
+            "description": "Blocks of `horizon` trading sessions that the independent calls cover",
+            "title": "Periods",
+            "type": "integer"
           }
         },
         "required": [
+          "daily_rows",
           "calls",
           "hits",
+          "periods",
           "hit_rate",
           "mean_alpha_captured"
         ],
@@ -3405,17 +3439,23 @@
             }
           },
           {
-            "description": "Most recent settled calls",
+            "description": "Only the most recent settled calls",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 30,
-              "description": "Most recent settled calls",
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the most recent settled calls",
+              "title": "Limit"
             }
           },
           {
