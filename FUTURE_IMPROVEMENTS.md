@@ -133,6 +133,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Unpin aiosqlite (held at 0.20.0, test-only): with SQLAlchemy 2.1.6, 0.22.1 hangs the event loop at teardown after a session is cancelled mid-query. Retry when either library fixes it — check with `pytest tests/integration/test_api.py`, and drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] Dependabot `cooldown` (≥7 days before a new release gets a PR), then consider auto-merging patch updates of dev dependencies once CI is green [PRIORITY: LOW]
 - [ ] Watchlist table at 390px is about 13px wider than its card, so it scrolls sideways slightly (seen before T-30's marker, which adds no width) [LOW]
+- [ ] Hebrew shell follow-ups (T-36): in the story, text fading in on scroll is below WCAG contrast until it settles (the axe check runs with reduced motion); at 390px a negative value in the contribution chart sits on the zero line; DESIGN.md section 7 terms beyond the required ten have no English beside them [LOW]
+- [ ] Parallel worktrees collide on the e2e port 3100 (hard-coded in `frontend/playwright.config.ts`); read it from an `E2E_PORT` env variable [LOW]
 
 ## 6. Parked — new capabilities (not now)
 Revisit once sections 1–4 are done. Priorities are relative within this section.
