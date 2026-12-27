@@ -49,7 +49,7 @@ export function AgentsTable() {
             <TableCell>
               {he.names.agent(agent.name)}
               {/* The id is what AGENT_PROFILES and the logs use */}
-              <English className="block font-mono text-xs text-muted">{agent.name}</English>
+              <English className="block text-end font-mono text-xs text-muted">{agent.name}</English>
             </TableCell>
             <TableCell className="hidden text-muted md:table-cell">
               <AgentDescription agent={agent.name} english={agent.description} />

@@ -95,7 +95,7 @@ describe("RecommendationCard", () => {
     renderWithProviders(<RecommendationCard symbol="AAPL" />, {
       symbols: symbols(async () => recommendation),
     })
-    expect(await screen.findByText(/ואינו ייעוץ השקעות/)).toBeInTheDocument()
+    expect(await screen.findByText(/ולא ייעוץ השקעות/)).toBeInTheDocument()
     expect(screen.queryByLabelText("בדיקת ניסוח")).not.toBeInTheDocument()
   })
 

@@ -155,7 +155,7 @@ function Fundamentals({ result }: { result: unknown }) {
           </span>
           <span className="text-ink-2">{he.names.factor(f.name)}</span>
           {/* The figures behind the mark, as the backend wrote them */}
-          <span lang="en" dir="ltr" className="ms-auto min-w-0 truncate text-muted">
+          <span lang="en" dir="ltr" className="me-auto min-w-0 truncate text-muted">
             {f.detail}
           </span>
         </li>
@@ -462,7 +462,7 @@ function Chips({ label, items }: { label: string; items: string[] }) {
   return (
     <div className="space-y-1">
       <OriginalMark by="provider" />
-      <ul aria-label={label} lang="en" dir="ltr" className="flex flex-wrap gap-1.5">
+      <ul aria-label={label} lang="en" dir="ltr" className="flex w-fit max-w-full flex-wrap gap-1.5">
         {items.map((item) => (
           <li key={item} className="rounded-chip bg-paper-3 px-1.5 py-0.5 text-xs text-ink-2">
             {item}

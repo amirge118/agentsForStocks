@@ -48,6 +48,31 @@ describe("CallWithReasoning", () => {
   })
 })
 
+describe("the backend's sentence", () => {
+  const hebrew = "הציון לבדו אומר קנייה (BUY)."
+  const english = "The score alone says BUY."
+
+  it.each([
+    ["on a page", () => <CallWithReasoning explanation={why("risk_cap", hebrew)} reasoning="Because." />],
+    ["in the watchlist marker", () => <CallMarker symbol="AAPL" explanation={why("risk_cap", hebrew)} reasoning="Because." />],
+  ])("in Hebrew %s is right to left, with no original English mark", (_, view) => {
+    render(view())
+    expect(screen.getByText(hebrew)).toHaveAttribute("lang", "he")
+    expect(screen.getByText(hebrew)).toHaveAttribute("dir", "rtl")
+    expect(screen.queryByText(he.common.original)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["on a page", () => <CallWithReasoning explanation={why("risk_cap", english)} reasoning="Because." />],
+    ["in the watchlist marker", () => <CallMarker symbol="AAPL" explanation={why("risk_cap", english)} reasoning="Because." />],
+  ])("in English %s is left to right and marked", (_, view) => {
+    render(view())
+    expect(screen.getByText(english)).toHaveAttribute("lang", "en")
+    expect(screen.getByText(english)).toHaveAttribute("dir", "ltr")
+    expect(screen.getByText(he.common.original)).toBeInTheDocument()
+  })
+})
+
 describe("CallMarker", () => {
   it.each([
     ["thin_evidence", "למה? מעט נתונים"],

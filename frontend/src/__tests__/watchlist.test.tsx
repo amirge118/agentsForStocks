@@ -53,7 +53,7 @@ describe("WatchlistTable", () => {
   it("shows the disclaimer once and no compliance marker when the review passed", async () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols(async () => overview) })
 
-    expect(await screen.findByText(/ואינו ייעוץ השקעות/)).toBeInTheDocument()
+    expect(await screen.findByText(/ולא ייעוץ השקעות/)).toBeInTheDocument()
     expect(screen.queryByLabelText(/^בדיקת ניסוח:/)).not.toBeInTheDocument()
   })
 
@@ -78,7 +78,7 @@ describe("WatchlistTable", () => {
 
     expect(await screen.findByLabelText("בדיקת ניסוח: הנימוק המקורי הוחלף")).toHaveTextContent("הוחלף")
     expect(screen.getByLabelText("בדיקת ניסוח: סומן")).toHaveTextContent("סומן")
-    expect(screen.getAllByText(/ואינו ייעוץ השקעות/)).toHaveLength(1)
+    expect(screen.getAllByText(/ולא ייעוץ השקעות/)).toHaveLength(1)
   })
 
   it("shows no disclaimer when nothing has been analysed", async () => {
@@ -87,7 +87,7 @@ describe("WatchlistTable", () => {
     })
 
     expect(await screen.findByText("עוד לא נותח")).toBeInTheDocument()
-    expect(screen.queryByText(/ואינו ייעוץ השקעות/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ולא ייעוץ השקעות/)).not.toBeInTheDocument()
   })
 })
 

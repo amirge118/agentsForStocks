@@ -57,9 +57,9 @@ const DATA_GAPS: Record<string, string> = {
 const FACTORS: Record<string, string> = {
   profitability: "רווחיות",
   growth: "צמיחה",
-  health: "איתנות פיננסית",
-  financial_health: "איתנות פיננסית",
-  valuation: "תמחור",
+  health: "חוסן פיננסי",
+  financial_health: "חוסן פיננסי",
+  valuation: "מחיר",
 }
 
 const STRATEGIES: Record<string, string> = {
@@ -98,7 +98,7 @@ const COMPLIANCE_RULES: Record<string, string> = {
 /** The backend's fixed disclaimer (domain/compliance.py); another wording shows as it came. */
 const DISCLAIMERS: Record<string, string> = {
   "This is an automated analysis for informational purposes only and is not investment advice. All investing involves risk, including possible loss of principal. Past performance is not a guarantee of future results.":
-    "זהו ניתוח אוטומטי לצורכי מידע בלבד, ואינו ייעוץ השקעות. כל השקעה כרוכה בסיכון, כולל אובדן הקרן. ביצועי העבר אינם מבטיחים תוצאות בעתיד.",
+    "זהו ניתוח אוטומטי למידע בלבד, ולא ייעוץ השקעות. בכל השקעה יש סיכון, כולל הפסד של הכסף שהושקע. תוצאות העבר לא מלמדות בוודאות על העתיד.",
 }
 
 export function disclaimerHebrew(text: string): string | undefined {
@@ -355,7 +355,7 @@ export const he = {
     unfit: "מודל הערכת השווי לא מתאים לחברה הזו, ולכן אין ממנו סימן",
     showRaw: "להציג את המספרים הגולמיים",
     weakFit: "התאמה חלשה: מודל שמבוסס על תזרים מזומנים מתאים פחות לבנקים ולחברות ביטוח",
-    marginHint: "כמה שווי השוק נמוך מההערכה שלנו לשווי החברה. מספר חיובי פירושו שהמניה זולה מדי.",
+    marginHint: "כמה שווי השוק נמוך מההערכה שלנו לשווי החברה. מספר חיובי פירושו שהמחיר בשוק נמוך מההערכה שלנו.",
     intrinsic: "שווי מוערך",
     intrinsicHint: "הממוצע של שיטות ההערכה שהניבו מספר.",
     priced: "צמיחה שהמחיר מניח",
@@ -408,7 +408,7 @@ export const he = {
     call: "שיחת משקיעים",
     release: "הודעה על הדוחות",
     industry: "ענף",
-    sector: "מגזר",
+    sector: "סקטור",
     marketCap: "שווי שוק",
     marketCapHint: "השווי שהשוק נותן לחברה כולה.",
     shortRisk: "סיכון לטווח קצר",

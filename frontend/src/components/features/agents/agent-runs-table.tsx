@@ -132,7 +132,7 @@ function RunRows({ filters }: { filters: RunFilters }) {
               {run.llm_calls > 0 ? <Ltr>{formatCost(run.cost_usd)}</Ltr> : ""}
             </TableCell>
             <TableCell className="hidden max-w-md text-bad md:table-cell">
-              <div lang="en" dir="ltr" className="truncate">
+              <div lang="en" dir="ltr" className="truncate text-end">
                 {run.error}
               </div>
             </TableCell>

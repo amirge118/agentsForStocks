@@ -69,7 +69,7 @@ describe("AnalysisStory", () => {
     expect(verdict).toHaveTextContent("+42.5")
     expect(verdict).toHaveTextContent(recommendation.explanation!.text)
     expect(verdict).toHaveTextContent(recommendation.reasoning)
-    expect(screen.getByText(/ואינו ייעוץ השקעות/)).toBeInTheDocument()
+    expect(screen.getByText(/ולא ייעוץ השקעות/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "כל הנתונים על AAPL" })).toHaveAttribute("href", "/symbols/AAPL")
   })
 

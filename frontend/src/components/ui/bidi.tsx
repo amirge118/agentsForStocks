@@ -46,7 +46,7 @@ export function Original({ children, by, className }: { children: ReactNode; by?
   return (
     <div className="space-y-1">
       <OriginalMark by={by} />
-      <div lang="en" dir="ltr" className={cn("max-w-[70ch] text-sm text-ink-2", className)}>
+      <div lang="en" dir="ltr" className={cn("w-fit max-w-[70ch] text-sm text-ink-2", className)}>
         {children}
       </div>
     </div>

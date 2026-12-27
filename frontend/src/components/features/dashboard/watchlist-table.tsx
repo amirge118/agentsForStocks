@@ -174,7 +174,7 @@ export function WatchlistTable() {
                       </TableCell>
                       <TableCell className="hidden max-w-0 text-muted md:table-cell">
                         {/* The block keeps the ellipsis on the English sentence's own end */}
-                        <div lang="en" dir="ltr" className="truncate">
+                        <div lang="en" dir="ltr" className="truncate text-end">
                           {rec.reasoning}
                         </div>
                       </TableCell>

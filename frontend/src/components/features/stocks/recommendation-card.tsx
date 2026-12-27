@@ -113,7 +113,7 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
             <p className="text-ink">
               {he.recommendation.needsReview} <OriginalMark />
             </p>
-            <ul lang="en" dir="ltr" className="mt-1 list-disc ps-5">
+            <ul lang="en" dir="ltr" className="mt-1 w-fit max-w-full list-disc ps-5">
               {rec.needs_review!.map((reason) => (
                 <li key={reason}>{reason}</li>
               ))}

@@ -54,7 +54,7 @@ function CallCard({ call }: { call: LLMCall }) {
         <Field label={he.llm.latency} value={`${call.latency_ms} ms`} />
       </dl>
       {call.error && (
-        <p lang="en" dir="ltr" className="mt-2 text-bad">
+        <p lang="en" dir="ltr" className="mt-2 w-fit max-w-full text-bad">
           {call.error}
         </p>
       )}

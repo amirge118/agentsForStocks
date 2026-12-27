@@ -3,6 +3,18 @@ import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 import type { CallExplanation, ReasonCode } from "@/types/api"
 
+/** The backend's sentence: Hebrew as it is, anything else marked as original English. */
+function ExplanationText({ text, className }: { text: string; className?: string }) {
+  // Decided by the text itself, so it holds whichever language the backend sends
+  return /\p{Script=Hebrew}/u.test(text) ? (
+    <p lang="he" dir="rtl" className={cn("max-w-[70ch]", className)}>
+      {text}
+    </p>
+  ) : (
+    <Original className={className}>{text}</Original>
+  )
+}
+
 /**
  * Why the call matches or differs from the score, then the model's reasoning (for the
  * "model" code the sentence introduces it). Both are plain text: the reasoning is untrusted.
@@ -18,9 +30,8 @@ export function CallWithReasoning({
 }) {
   return (
     <div className="space-y-2 text-start">
-      {/* The backend's sentence is English until T-37 */}
       {explanation ? (
-        <Original className={cn("text-ink", className)}>{explanation.text}</Original>
+        <ExplanationText text={explanation.text} className={cn("text-ink", className)} />
       ) : (
         <p className="text-ink">{he.why.none}</p>
       )}
@@ -62,7 +73,7 @@ export function CallMarker({
         </span>
       </summary>
       <div className="mt-1 space-y-1 whitespace-normal break-words xl:w-64">
-        <Original className="text-xs text-ink">{explanation.text}</Original>
+        <ExplanationText text={explanation.text} className="text-xs text-ink" />
         {explanation.code === "model" && (
           <Original by="model" className="text-xs">
             {reasoning}

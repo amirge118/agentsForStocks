@@ -53,7 +53,7 @@ export function AgentBreakdownTable({ breakdown }: { breakdown: readonly Contrib
               </span>
             </TableCell>
             <TableCell className="hidden max-w-sm text-muted lg:table-cell">
-              <div lang="en" dir="ltr" className="truncate">
+              <div lang="en" dir="ltr" className="truncate text-end">
                 {c.reasoning}
               </div>
             </TableCell>
