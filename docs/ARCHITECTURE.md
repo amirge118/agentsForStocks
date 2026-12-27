@@ -7,7 +7,7 @@
 | סוג המסמך | תיעוד המערכת כפי שהיא, לא תכנון מחדש (אימוץ פרויקט קיים) |
 | נכון ל- | 2026-12-08, ענף `feat/agents-health-fixes`, HEAD `0742bdd` |
 | שיטה | קריאת קוד ומסמכים בלבד. לא הורצו docker, alembic, psql או סקריפטים של ה-backend |
-| החלטות שנבחרו | `docs/adr/0000-existing-stack.md` |
+| החלטות שנבחרו | `docs/adr/0000-existing-stack.md`, ולאתר המידע [`docs/adr/0001-information-site-data.md`](adr/0001-information-site-data.md) |
 
 **סימון:** כל טענה משמעותית מצוטטת לקובץ (ושורה כשזה חשוב). מה שמסומן **[הסקה]** נגזר מהקוד ולא כתוב במפורש בשום מקום.
 
@@ -387,6 +387,19 @@ erDiagram
 | `portfolio_transactions` | `GET /portfolio*` | `POST`/`PUT`/`DELETE /portfolio/transactions` |
 | `sector_targets` | `GET /portfolio/exposure` | `PUT /portfolio/sector-targets` |
 | `daily_closes`, `provider_calls`, `job_runs`, `llm_replies` | עקיף בלבד (`/health`, חישובי פורטפוליו) | אין |
+
+### 7.4 טבלאות מתוכננות (עוד לא קיימות)
+
+ההחלטות, הטיפוסים והנימוקים נמצאים ב-[ADR-0001](adr/0001-information-site-data.md). כל טבלה נוספת במיגרציה משלה עם המשימה שבונה אותה, בלי לשנות נתונים קיימים. הטבלאות ייכנסו ל-7.1 עד 7.3 כשהן ייבנו.
+
+| טבלה | מטרה | מפתח / ייחודיות | נכתבת על ידי | קריאה ב-API | כתיבה ב-API | משימה |
+|---|---|---|---|---|---|---|
+| `claims` | הנחה אחת שאפשר לבדוק, נכתבת פעם אחת ומוכרעת פעם אחת (trigger ב-Postgres) | (`symbol`, `agent`, `claim_type`, `run_date`) | `AgentRunner` אחרי שמירת התוצאה, ו-`ClaimResolver` בהכרעה | דפי הנכונות | אין | T-34, T-46 |
+| `page_layouts` | סדר הבלוקים של הדף הרגיל. אין שורה: ברירת המחדל מהקוד | `page` | API | `GET /layouts/stock` | `PUT`, `DELETE /layouts/stock` | T-43 |
+| `symbol_classifications` | תיקוני סקטור ונישה של המשתמש, לתצוגה בלבד | `symbol` | API | `GET /classifications` | `PUT`, `DELETE /symbols/{s}/classification` | T-45 |
+| `experiments` | רישום ניסוי מראש ותוצאת התקופה השמורה, שנפתחת פעם אחת (trigger ב-Postgres) | `id` | פקודת CLI | מספר הקריאות בלבד עד הפתיחה | אין | T-47 |
+
+כללי הגישה זהים לשאר הטבלאות: כל נתיב דורש `X-API-Key`, ואין RLS (סעיף 7.3).
 
 ---
 
