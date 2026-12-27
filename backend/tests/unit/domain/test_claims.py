@@ -95,7 +95,7 @@ def test_the_baseline_is_never_dated_after_the_run_date() -> None:
         (_row("2026-10-24", epsActual=6.1), True),  # after the run date
         (_row("2026-10-20", epsActual=None, revenueActual=None), True),  # not out yet
         (_row("not a date", epsActual=6.1), True),
-        (None, True),  # no earnings rows: the due date is the only guard
+        (None, False),  # no earnings rows: a failed read looks the same as not announced
     ],
 )
 def test_an_annual_claim_is_refused_once_the_years_result_is_out(

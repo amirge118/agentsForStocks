@@ -430,13 +430,14 @@ async def test_a_gross_margin_of_zero_is_not_reported_and_claims_nothing(session
 
 
 @pytest.mark.unit
-async def test_without_a_consensus_reader_the_other_claims_are_still_recorded(
+async def test_without_an_earnings_rows_reader_nothing_is_recorded(
     session_factory,
 ) -> None:
     harness = _Harness(session_factory, reader=False)
     await harness.run(EarningsAgent)
     await harness.run(MoatAgent)
-    assert [c.claim_type for c in await harness.claims()] == ["gross_margin"]
+    # The quarterly claim needs a consensus, the annual one the rows that show it is still ahead
+    assert await harness.claims() == []
 
 
 @pytest.mark.unit
@@ -473,3 +474,49 @@ async def test_a_claim_failure_leaves_the_result_and_the_outcome(
     (record,) = [r for r in caplog.records if r.msg == "Could not record claims"]
     assert (record.symbol, record.run_id) == ("AAPL", outcome.run_id)
     assert counted == [{"agent": agent_cls.name}]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("agent_cls", [ValuationAgent, RiskAgent, MoatAgent])
+async def test_without_earnings_rows_there_is_no_annual_claim(
+    session_factory, caplog, agent_cls
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.agents.runner")
+    harness = _Harness(session_factory, _fmp(surprises=[]))  # what a failed Yahoo read returns
+
+    await harness.run(agent_cls)
+
+    assert await harness.claims() == []
+    reasons = [r.reason for r in caplog.records if r.msg == "No claim recorded"]
+    assert reasons and all("no earnings rows" in reason for reason in reasons)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("latest", [0.0, -0.1])
+async def test_a_latest_gross_margin_of_zero_or_less_claims_nothing(
+    session_factory, latest
+) -> None:
+    ratios = [dict(row) for row in _fmp().data["ratios"]]
+    ratios[0]["grossProfitMargin"] = latest  # the five-year average stays positive
+    harness = _Harness(session_factory, _fmp(ratios=ratios))
+
+    outcome = await harness.run(MoatAgent)
+
+    assert outcome.result.avg_gross_margin > 0
+    assert await harness.claims() == []
+
+
+@pytest.mark.unit
+async def test_without_a_market_cap_there_is_no_growth_claim(session_factory, caplog) -> None:
+    caplog.set_level(logging.INFO, logger="app.agents.runner")
+    dropped = {"marketCap", "sharesOutstanding"}
+    info = {k: v for k, v in INFO.items() if k not in dropped}
+    profile = {k: v for k, v in _fmp().data["profile"].items() if k not in dropped}
+    harness = _Harness(session_factory, _fmp(profile=profile))
+
+    outcome = await harness.run(ValuationAgent, yfinance=FakeYFinance(info=info))
+
+    assert outcome.result.margin_of_safety is None and outcome.result.dcf["base"] > 0
+    assert await harness.claims() == []
+    (record,) = [r for r in caplog.records if r.msg == "No claim recorded"]
+    assert "no market cap" in record.reason

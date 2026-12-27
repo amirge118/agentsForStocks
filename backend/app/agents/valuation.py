@@ -112,6 +112,8 @@ def _growth_the_dcf_assumes(
     unfit = _no_intrinsic_value(result) or _model_doesnt_hold(result)
     if unfit is not None:
         return NoClaim("revenue_growth", unfit[1])
+    if result.margin_of_safety is None:
+        return NoClaim("revenue_growth", "no market cap: whether the model fits can't be checked")
     if result.dcf.get("base", 0.0) <= 0:
         return NoClaim("revenue_growth", "no cash-flow DCF: it assumed no growth")
     latest, previous = [*data.fmp_income[:2], {}, {}][:2]

@@ -41,7 +41,8 @@ is the API key on `/api/v1` (`docs/ARCHITECTURE.md` 7.3).
   Agents declare claims as pure functions of `(data, result, consensus)`, beside their `invariants`.
 - **Not written:** on `reused` or `skipped`; when `as_of` is set (a past date must never create a live claim); when the result has
   `needs_review`; when an input is missing, with the reason logged. An annual claim is also refused when the earnings rows hold an actual
-  dated after the next fiscal year end and up to `run_date`: statements lag the announcement, and a claim can't be corrected.
+  dated after the next fiscal year end and up to `run_date`, or when no earnings rows came back (a failed read returns none too):
+  statements lag the announcement, and a claim can't be corrected.
 - **Reruns.** The first claim of a day stands, also under `--force`. A claim equal to the latest open one (same symbol, agent, type,
   version, direction, threshold to 6 decimals, and `baseline_period`, null equal to null) is not repeated; without this the daily
   valuation agent would write about 250 identical rows a year per symbol. Why the period and not `due_by`: the same figure expected of the
