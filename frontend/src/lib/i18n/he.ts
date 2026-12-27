@@ -246,6 +246,7 @@ export const he = {
   },
   recommendation: {
     loading: "טוען את הקריאה",
+    noCall: "קריאה: אין נתון",
     what: "הקריאה",
     notYet: (symbol: string) => `עדיין אין קריאה למניה ${symbol}. אפשר להריץ ניתוח כדי לקבל אחת.`,
     label: (action: Action) => `קריאה: ${ACTIONS[action]} (${action})`,
@@ -256,6 +257,15 @@ export const he = {
     breakdown: "פירוט לפי סוכן",
     contribution: "תרומה לציון",
     reasoning: "נימוק",
+  },
+  /** Why a call matches or differs from the score: the watchlist marker and its panel. */
+  why: {
+    none: "אין הסבר לקריאה הזאת",
+    thin_evidence: "למה? מעט נתונים",
+    risk_cap: "למה? תקרת סיכון",
+    model: "למה? החלטת המודל",
+    capOrModel: "למה? תקרת סיכון או המודל",
+    for: "עבור",
   },
   consensus: {
     label: "התפלגות האנליסטים",

@@ -24,6 +24,7 @@ import Link from "next/link"
 import { useState, type ReactNode } from "react"
 
 import { ActionBadge } from "@/components/features/stocks/action-badge"
+import { CallMarker } from "@/components/features/stocks/call-explanation"
 import { ComplianceMarker } from "@/components/features/stocks/compliance-marker"
 import { Disclaimer } from "@/components/features/stocks/disclaimer"
 import { ReviewMarker } from "@/components/features/stocks/review-marker"
@@ -146,14 +147,20 @@ export function WatchlistTable() {
                           <ComplianceMarker status={rec.compliance.status} findings={rec.compliance.findings} />
                           <ReviewMarker reasons={rec.needs_review} />
                         </div>
+                        <CallMarker
+                          symbol={symbol}
+                          explanation={rec.explanation}
+                          reasoning={rec.reasoning}
+                          heldByCap={rec.risk_override_applied && rec.action === "HOLD"}
+                        />
                         {/* Their own columns are hidden on a phone */}
                         <div className="mt-1 whitespace-normal font-mono text-xs text-muted sm:hidden">
                           <Ltr>{formatConfidence(rec.confidence)}</Ltr> · <Ltr>{formatDate(rec.run_date)}</Ltr>
                         </div>
                       </TableCell>
                       <TableCell className="text-end font-mono">
-                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(rec.weighted_score))}>
-                          <Ltr>{formatScore(rec.weighted_score)}</Ltr>
+                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(rec.weighted_score ?? 0))}>
+                          {rec.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(rec.weighted_score)}</Ltr>}
                         </span>
                       </TableCell>
                       <TableCell className="hidden text-end font-mono sm:table-cell">

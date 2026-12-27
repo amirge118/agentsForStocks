@@ -40,14 +40,24 @@ export const ComplianceSchema = z.object({
   original_reasoning: z.string().nullish(),
 })
 
+export const ReasonCodeSchema = z.enum(["thin_evidence", "rule", "risk_cap", "model"])
+
+export const CallExplanationSchema = z.object({
+  code: ReasonCodeSchema,
+  score_action: ActionSchema,
+  against_score: z.boolean(),
+  analysts_reported: z.number().int(),
+  text: z.string(),
+})
+
 export const RecommendationSchema = z.object({
   symbol: z.string().min(1).max(10),
   run_date: z.string(),
   updated_at: z.string(),
-  action: ActionSchema,
+  action: ActionSchema.nullable(),
   signal: SignalSchema,
   confidence: z.number().min(0).max(100),
-  weighted_score: z.number(),
+  weighted_score: z.number().nullable(),
   reasoning: z.string(),
   summary: z.string(),
   agents_available: z.number().int(),
@@ -57,6 +67,7 @@ export const RecommendationSchema = z.object({
   disclaimer: z.string(),
   agent_breakdown: z.array(ContributionSchema),
   needs_review: z.array(z.string()).optional(),
+  explanation: CallExplanationSchema.nullable(),
 })
 
 export const SymbolOverviewSchema = z.object({
@@ -397,6 +408,8 @@ export type Compliance = z.infer<typeof ComplianceSchema>
 export type ComplianceStatus = z.infer<typeof ComplianceStatusSchema>
 export type ComplianceFinding = z.infer<typeof ComplianceFindingSchema>
 export type Recommendation = z.infer<typeof RecommendationSchema>
+export type CallExplanation = z.infer<typeof CallExplanationSchema>
+export type ReasonCode = z.infer<typeof ReasonCodeSchema>
 export type SymbolOverview = z.infer<typeof SymbolOverviewSchema>
 export type AgentInfo = z.infer<typeof AgentInfoSchema>
 export type AgentResult = z.infer<typeof AgentResultSchema>
@@ -439,6 +452,7 @@ export type ContractChecks = [
   Assert<Exact<Compliance, Schemas["ComplianceView"]>>,
   Assert<Exact<ComplianceFinding, Schemas["ComplianceFindingView"]>>,
   Assert<Exact<Recommendation, Schemas["Recommendation"]>>,
+  Assert<Exact<CallExplanation, Schemas["CallExplanation"]>>,
   Assert<Exact<SymbolOverview, Schemas["SymbolOverview"]>>,
   Assert<Exact<AgentInfo, Schemas["AgentInfo"]>>,
   Assert<Exact<AgentResult, Schemas["AgentResultOut"]>>,

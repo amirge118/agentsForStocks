@@ -14,6 +14,7 @@ import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 
 import { AgentBreakdownTable } from "./agent-breakdown-table"
+import { CallWithReasoning } from "./call-explanation"
 import { ComplianceNotice } from "./compliance-notice"
 import { ConsensusBar } from "./consensus-bar"
 import { ContributionWaterfall } from "./contribution-waterfall"
@@ -57,10 +58,10 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
           {/* role="img" lets the label replace the two words with one reading */}
           <p
             role="img"
-            className={cn("text-5xl leading-none font-medium", ACTION_TONE[rec.action])}
-            aria-label={he.recommendation.label(rec.action)}
+            className={cn("text-5xl leading-none font-medium", ACTION_TONE[rec.action ?? "HOLD"])}
+            aria-label={rec.action ? he.recommendation.label(rec.action) : he.recommendation.noCall}
           >
-            <ActionWord action={rec.action} englishClassName="font-mono text-xl opacity-80" />
+            {rec.action ? <ActionWord action={rec.action} englishClassName="font-mono text-xl opacity-80" /> : he.common.notAvailable}
           </p>
           <CardDescription className="flex items-center gap-2">
             <span>
@@ -78,8 +79,8 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
           <dl className="grid grid-cols-3 gap-6 text-end text-sm">
             <div>
               <dt className="text-muted">{he.common.score}</dt>
-              <dd className={cn("font-mono text-lg", toneClasses(rec.weighted_score).split(" ")[0])}>
-                <Ltr>{formatScore(rec.weighted_score)}</Ltr>
+              <dd className={cn("font-mono text-lg", toneClasses(rec.weighted_score ?? 0).split(" ")[0])}>
+                {rec.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(rec.weighted_score)}</Ltr>}
               </dd>
             </div>
             <div>
@@ -97,12 +98,12 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
               </dd>
             </div>
           </dl>
-          <ScoreScale score={rec.weighted_score} />
+          {rec.weighted_score !== null && <ScoreScale score={rec.weighted_score} />}
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        <Original by="model">{rec.reasoning}</Original>
-        {rec.risk_override_applied && (
+        <CallWithReasoning explanation={rec.explanation} reasoning={rec.reasoning} />
+        {rec.risk_override_applied && rec.explanation?.code !== "risk_cap" && (
           <p className="rounded-control border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad">
             {he.recommendation.riskOverride}
           </p>
@@ -120,7 +121,9 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
           </div>
         )}
         <ConsensusBar breakdown={rec.agent_breakdown} />
-        <ContributionWaterfall breakdown={rec.agent_breakdown} score={rec.weighted_score} />
+        {rec.weighted_score !== null && (
+          <ContributionWaterfall breakdown={rec.agent_breakdown} score={rec.weighted_score} />
+        )}
         {rec.agents_missing.length > 0 && (
           <p className="text-sm text-muted">
             {he.recommendation.missingAnalysts} {rec.agents_missing.map(he.names.agent).join(", ")}

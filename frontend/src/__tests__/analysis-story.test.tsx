@@ -67,6 +67,7 @@ describe("AnalysisStory", () => {
     const verdict = screen.getByRole("region", { name: "ההחלטה" })
     expect(verdict).toHaveTextContent("קנייה BUY")
     expect(verdict).toHaveTextContent("+42.5")
+    expect(verdict).toHaveTextContent(recommendation.explanation!.text)
     expect(verdict).toHaveTextContent(recommendation.reasoning)
     expect(screen.getByText(/ואינו ייעוץ השקעות/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "כל הנתונים על AAPL" })).toHaveAttribute("href", "/symbols/AAPL")

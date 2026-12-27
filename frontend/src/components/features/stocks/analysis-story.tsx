@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { BaseAgentResultSchema, type AgentResult } from "@/types/api"
 
 import { AgentDetail } from "./agent-panels/variants"
+import { CallWithReasoning } from "./call-explanation"
 import { ScoreScale } from "./score-scale"
 
 const TONE: Record<string, string> = { bullish: "text-ok", bearish: "text-bad", neutral: "text-ink-2" }
@@ -81,7 +82,14 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
           </section>
 
           {rows.map((row, i) => (
-            <AnalystAct key={row.agent_type} row={row} index={i + 1} total={rows.length} step={steps[i]!} />
+            <AnalystAct
+              key={row.agent_type}
+              row={row}
+              index={i + 1}
+              total={rows.length}
+              step={steps[i]!}
+              showTotal={v.weighted_score !== null}
+            />
           ))}
 
           {counts.bullish > 0 && counts.bearish > 0 && (
@@ -97,15 +105,15 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
 
           <section data-act={rows.length} aria-label={he.story.verdict} className="story-act story-peak flex min-h-[90vh] flex-col justify-center gap-8">
             <p className="text-sm text-muted">{he.story.verdict}</p>
-            <p className={cn("text-7xl leading-none font-medium sm:text-9xl", ACTION_TONE[v.action])}>
-              <ActionWord action={v.action} englishClassName="font-mono text-2xl opacity-80 sm:text-4xl" />
+            <p className={cn("text-7xl leading-none font-medium sm:text-9xl", ACTION_TONE[v.action ?? "HOLD"])}>
+              {v.action ? <ActionWord action={v.action} englishClassName="font-mono text-2xl opacity-80 sm:text-4xl" /> : he.common.notAvailable}
             </p>
             <div className="grid max-w-xl gap-6 sm:grid-cols-[auto_1fr] sm:items-end">
               <dl className="flex gap-8">
                 <div>
                   <dt className="text-xs text-muted">{he.common.score}</dt>
                   <dd className="font-mono text-2xl">
-                    <Ltr>{formatScore(v.weighted_score)}</Ltr>
+                    {v.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(v.weighted_score)}</Ltr>}
                   </dd>
                 </div>
                 <div>
@@ -117,16 +125,17 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
                   </dd>
                 </div>
               </dl>
-              <ScoreScale score={v.weighted_score} />
+              {v.weighted_score !== null && <ScoreScale score={v.weighted_score} />}
             </div>
-            <Original by="model" className="text-base">{v.reasoning}</Original>
-            {v.risk_override_applied && (
+            <CallWithReasoning explanation={v.explanation} reasoning={v.reasoning} className="text-base" />
+            {v.risk_override_applied && v.explanation?.code !== "risk_cap" && (
               <p className="max-w-prose text-sm text-bad">{he.recommendation.riskOverride}</p>
             )}
           </section>
         </div>
 
-        <RunningScoreAside steps={steps} active={active ?? rows.length} />
+        {/* Without a stored score there is no total to show: a recomputed one would stand in for it */}
+        {v.weighted_score !== null && <RunningScoreAside steps={steps} active={active ?? rows.length} />}
       </div>
 
       <footer className="space-y-4 border-t border-rule py-10">
@@ -144,7 +153,9 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
   )
 }
 
-function AnalystAct({ row, index, total, step }: { row: AgentResult; index: number; total: number; step: RunningStep }) {
+type AnalystActProps = { row: AgentResult; index: number; total: number; step: RunningStep; showTotal: boolean }
+
+function AnalystAct({ row, index, total, step, showTotal }: AnalystActProps) {
   const base = BaseAgentResultSchema.safeParse(row.result)
   const name = he.names.agent(row.agent_type)
   return (
@@ -161,7 +172,7 @@ function AnalystAct({ row, index, total, step }: { row: AgentResult; index: numb
               {he.panels.sure} <Ltr className="font-mono">{formatConfidence(base.data.confidence)}</Ltr>
             </span>
           </p>
-          <ScoreLine step={step} />
+          <ScoreLine step={step} showTotal={showTotal} />
           <div className="flex max-w-xl flex-col gap-4 rounded-card border border-rule bg-paper-2 p-5 empty:hidden">
             <AgentDetail agent={row.agent_type} result={row.result} />
           </div>
@@ -180,7 +191,7 @@ function AnalystAct({ row, index, total, step }: { row: AgentResult; index: numb
 }
 
 /** What this analyst did to the score, and where it stands after them. */
-function ScoreLine({ step }: { step: RunningStep }) {
+function ScoreLine({ step, showTotal }: { step: RunningStep; showTotal: boolean }) {
   if (step.contribution === null) return <p className="text-sm text-muted">{he.story.notCounted}</p>
   return (
     <p className="text-sm text-ink-2">
@@ -188,7 +199,12 @@ function ScoreLine({ step }: { step: RunningStep }) {
       <Ltr className={cn("rounded-chip px-1 font-mono", toneClasses(step.contribution))}>
         {formatScore(step.contribution)}
       </Ltr>
-      , {he.story.scoreNow} <Ltr className="font-mono text-ink">{formatScore(step.total)}</Ltr>.
+      {showTotal && (
+        <>
+          , {he.story.scoreNow} <Ltr className="font-mono text-ink">{formatScore(step.total)}</Ltr>
+        </>
+      )}
+      .
     </p>
   )
 }

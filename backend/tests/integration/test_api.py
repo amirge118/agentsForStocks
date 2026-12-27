@@ -132,6 +132,48 @@ async def test_symbol_recommendation_and_errors(api: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.integration
+async def test_recommendation_is_explained_when_read(
+    api: httpx.AsyncClient, concurrent_session_factory
+) -> None:
+    """Both endpoints explain stored rows; a broken row loses only the explanation."""
+    rows = {
+        "AAPL": _recommendation("SELL", "bearish", 9.75),
+        "MSFT": {
+            k: v
+            for k, v in _recommendation("WAIT", "neutral", 0.0).items()
+            if k != "weighted_score"
+        },
+    }
+    async with concurrent_session_factory() as session:
+        repo = AgentResultRepository(session)
+        for symbol, result in rows.items():
+            await repo.upsert(
+                agent_type="recommendation",
+                symbol=symbol,
+                run_date=date(2026, 10, 26),
+                run_id="x",
+                result=result,
+            )
+        await session.commit()
+
+    one = (await api.get("/api/v1/symbols/AAPL/recommendation")).json()
+    assert one["explanation"] == {
+        "code": "model",
+        "score_action": "HOLD",
+        "against_score": True,
+        "analysts_reported": 8,
+        "text": "The score alone says HOLD (+9.8). The call goes against the direction of the "
+        "score. The model chose SELL; the reason it gave:",
+    }
+    overview = {s["symbol"]: s["recommendation"] for s in (await api.get("/api/v1/symbols")).json()}
+    assert overview["AAPL"]["explanation"] == one["explanation"]
+    broken = overview["MSFT"]
+    assert (broken["action"], broken["weighted_score"], broken["explanation"]) == (None, None, None)
+    assert broken["reasoning"] == "r"
+    assert (await api.get("/api/v1/symbols/MSFT/recommendation")).json() == broken
+
+
+@pytest.mark.integration
 async def test_symbol_results_filters(api: httpx.AsyncClient) -> None:
     all_rows = (await api.get("/api/v1/symbols/AAPL/results")).json()
     assert [(r["agent_type"], r["run_date"]) for r in all_rows] == [
