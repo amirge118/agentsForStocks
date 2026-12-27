@@ -8,7 +8,7 @@ import type { z } from "zod"
 
 import { formatDate, formatPercent } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { valuationFit } from "@/lib/valuation"
+import { marginOfSafety, valuationFit } from "@/lib/valuation"
 import {
   BroadAnalysisResultSchema,
   EarningsResultSchema,
@@ -63,15 +63,17 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
   const scenarios = (["bear", "base", "bull"] as const).filter((k) => typeof v.dcf[k] === "number" && v.dcf[k]! > 0)
   const values = [...scenarios.map((k) => v.dcf[k]!), v.market_cap].filter((n) => n > 0)
   const max = Math.max(...values)
-  const tone = (good: boolean) => (toned ? (good ? "ok" : "bad") : undefined)
+  const margin = marginOfSafety(v)
+  const priced = v.market_cap > 0 // without it there is nothing to colour against
+  const tone = (good: boolean) => (toned && priced ? (good ? "ok" : "bad") : undefined)
   return (
     <>
       <dl className="grid grid-cols-2 gap-3">
         <Metric
           label="Margin of safety"
           hint="How far the market value sits below our estimate of what the company is worth. Positive means undervalued."
-          value={formatPercent(v.margin_of_safety * 100)}
-          tone={tone(v.margin_of_safety >= 0)}
+          value={margin === null ? "N/A" : formatPercent(margin * 100)}
+          tone={margin === null ? undefined : tone(margin >= 0)}
         />
         <Metric label="Intrinsic value" hint="The average of the valuation methods that produced a figure." value={billions(v.avg_intrinsic_value)} />
         {typeof v.implied_growth === "number" && typeof v.growth_rate === "number" && (
@@ -90,7 +92,7 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
               <span className="text-muted capitalize">{k}</span>
               <div className="h-1.5 rounded-full bg-paper-3" aria-hidden>
                 <div
-                  className={cn("h-full rounded-full", !toned ? "bg-muted" : v.dcf[k]! >= v.market_cap ? "bg-ok" : "bg-bad")}
+                  className={cn("h-full rounded-full", !toned || !priced ? "bg-muted" : v.dcf[k]! >= v.market_cap ? "bg-ok" : "bg-bad")}
                   style={{ width: `${(v.dcf[k]! / max) * 100}%` }}
                 />
               </div>
@@ -102,7 +104,7 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
             <div className="h-1.5 rounded-full bg-paper-3" aria-hidden>
               <div className="h-full rounded-full bg-ink-2" style={{ width: `${(v.market_cap / max) * 100}%` }} />
             </div>
-            <span className="text-right font-mono">{billions(v.market_cap)}</span>
+            <span className="text-right font-mono">{priced ? billions(v.market_cap) : "N/A"}</span>
           </div>
         </div>
       )}

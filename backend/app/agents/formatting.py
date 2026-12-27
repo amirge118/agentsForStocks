@@ -18,6 +18,11 @@ def pct(value: float | None) -> str:
     return "N/A" if value is None else f"{value * 100:.1f}%"
 
 
+def signed_pct(value: float | None) -> str:
+    """A fraction as a signed percent (0.123 → +12.3%), for a change or a gap."""
+    return "N/A" if value is None else f"{value:+.1%}"
+
+
 def num(value: float | None, spec: str = ".2f") -> str:
     """A number, or N/A when the source didn't report it — never 0 for unknown."""
     return "N/A" if value is None else format(value, spec)

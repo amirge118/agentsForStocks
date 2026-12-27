@@ -37,6 +37,25 @@ def _value(info: dict, key: str) -> float | None:
     return float(value) if isinstance(value, int | float) else None
 
 
+def _meaningful(info: dict) -> dict:
+    """
+    info without the ratios that mean nothing: a price multiple of 0 or less (losses,
+    negative equity) is not "cheap", and over negative equity neither debt/equity nor
+    return on equity says what its sign suggests. Each one counts as missing.
+    """
+    multiples = ("trailingPE", "priceToBook", "priceToSalesTrailing12Months")
+    dropped = {key for key in multiples if (v := _value(info, key)) is not None and v <= 0}
+    book, price_to_book, debt = (
+        _value(info, key) for key in ("bookValue", "priceToBook", "debtToEquity")
+    )
+    no_equity = (book is not None and book <= 0) or (price_to_book or 0) < 0
+    if no_equity:
+        dropped |= {"returnOnEquity", "debtToEquity"}
+    if debt is not None and debt < 0:  # 0 is real: no debt
+        dropped.add("debtToEquity")
+    return {key: value for key, value in info.items() if key not in dropped}
+
+
 def _fmt_pct(info: dict, key: str) -> str:
     value = info.get(key)
     return f"{value:.1%}" if isinstance(value, int | float) else "N/A"
@@ -66,6 +85,7 @@ def _passes_to_factor(name: str, passed: int, known: int, detail: str) -> Factor
 
 def score_profitability(info: dict) -> FactorScore:
     """ROE > 15%, net margin > 20%, operating margin > 15%."""
+    info = _meaningful(info)
     passed, known = _run_checks(
         info,
         [
@@ -97,6 +117,7 @@ def score_growth(info: dict) -> FactorScore:
 
 def score_financial_health(info: dict) -> FactorScore:
     """Current ratio > 1.5, debt/equity < 50% (yfinance reports %), positive FCF."""
+    info = _meaningful(info)
     passed, known = _run_checks(
         info,
         [
@@ -121,6 +142,7 @@ def _multiple(info: dict, key: str) -> float | str:
 
 def score_valuation(info: dict) -> FactorScore:
     """Expensive when 2+ of P/E > 25, P/B > 3, P/S > 5 (bearish); none of the known → bullish."""
+    info = _meaningful(info)
     expensive, known = _run_checks(
         info,
         [

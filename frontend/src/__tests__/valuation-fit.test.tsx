@@ -47,6 +47,10 @@ describe("valuationFit", () => {
     expect(valuationFit({ avg_intrinsic_value: 1, margin_of_safety: margin, cash_flow_dcf_fits: fits })).toBe(expected)
   })
 
+  it("has no margin to call implausible when it is unknown", () => {
+    expect(valuationFit({ avg_intrinsic_value: 1, margin_of_safety: null })).toBe("fits")
+  })
+
   it.each([0, -5])("an intrinsic value of %p wins over every other rule", (intrinsic) => {
     expect(valuationFit({ avg_intrinsic_value: intrinsic, margin_of_safety: 31.53, cash_flow_dcf_fits: false })).toBe(
       "no-value",
@@ -93,6 +97,15 @@ describe("Valuation panel", () => {
       expect(details).toContainElement(hidden)
       expect(hidden).not.toBeVisible()
     }
+    expect(toned(container)).toHaveLength(0)
+  })
+
+  // 0 is what results stored before the margin could be null hold
+  it.each([null, 0])("shows a stored margin of %p without a market cap as N/A, untoned", (margin) => {
+    const { container } = show({ ...stored(0), margin_of_safety: margin, market_cap: 0, implied_growth: null })
+    expect(screen.getByText("Margin of safety").closest("div")).toHaveTextContent("N/A")
+    expect(screen.queryByText("+0.00%")).not.toBeInTheDocument()
+    expect(screen.getByText("Market").parentElement).toHaveTextContent("N/A")
     expect(toned(container)).toHaveLength(0)
   })
 

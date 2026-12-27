@@ -86,3 +86,61 @@ def test_missing_fields_are_no_evidence_not_a_failure() -> None:
     # Financial health judges the fields that exist and shows the rest as N/A
     health = score_financial_health({"currentRatio": 2.0, "freeCashflow": 5e9})
     assert health.signal == "bullish" and "D/E=N/A" in health.detail
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("key", ["trailingPE", "priceToBook", "priceToSalesTrailing12Months"])
+@pytest.mark.parametrize(
+    ("value", "signal", "shown"),
+    [
+        (-5.0, "neutral", "N/A"),  # meaningless: no vote, not "cheap"
+        (0.0, "neutral", "N/A"),
+        (1.0, "bullish", "1.0"),
+        (100.0, "neutral", "100.0"),
+    ],
+)
+def test_a_multiple_of_zero_or_less_is_a_missing_figure(
+    key: str, value: float, signal: str, shown: str
+) -> None:
+    factor = score_valuation({key: value})
+    assert factor.signal == signal
+    assert factor.has_data is (value > 0)
+    assert f"={shown}" in factor.detail
+
+
+@pytest.mark.unit
+def test_no_meaningful_multiple_gives_no_valuation_vote() -> None:
+    info = {"trailingPE": -8.0, "priceToBook": -2.0}
+    factor = score_valuation(info)
+    assert (factor.signal, factor.has_data) == ("neutral", False)
+    assert factor.detail.endswith("(no data)")
+    assert vote(info).agreeing == 0
+    # The multiples that do mean something still vote
+    assert score_valuation({**info, "priceToSalesTrailing12Months": 2.0}).signal == "bullish"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("value", "signal", "shown"),
+    [
+        (-200.0, "neutral", "D/E=N/A"),  # negative equity, not "little debt"
+        (0.0, "bullish", "D/E=0%"),  # no debt is a real figure
+        (30.0, "bullish", "D/E=30%"),
+        (200.0, "neutral", "D/E=200%"),
+    ],
+)
+def test_negative_debt_to_equity_is_a_missing_figure(value: float, signal: str, shown: str) -> None:
+    factor = score_financial_health({"currentRatio": 2.0, "debtToEquity": value})
+    assert factor.signal == signal
+    assert shown in factor.detail
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("equity", [{"bookValue": -3.0}, {"bookValue": 0}, {"priceToBook": -4.0}])
+def test_return_on_negative_equity_is_a_missing_figure(equity: dict) -> None:
+    # A loss over a negative equity reads as a high positive ROE
+    info = {"returnOnEquity": 0.9, "profitMargins": 0.25, **equity}
+    factor = score_profitability(info)
+    assert factor.signal == "neutral"  # one known check passes, not two
+    assert "ROE=N/A" in factor.detail
+    assert score_financial_health({**equity, "debtToEquity": 10}).has_data is False
