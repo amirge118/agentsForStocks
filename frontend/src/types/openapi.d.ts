@@ -801,6 +801,11 @@ export interface components {
             /** Confidence */
             confidence: number;
             /**
+             * Counted
+             * @description One of the independent calls behind `overall`
+             */
+            counted: boolean;
+            /**
              * Decision Date
              * Format: date
              */
@@ -1212,14 +1217,25 @@ export interface components {
         };
         /** TrackGroupOut */
         TrackGroupOut: {
-            /** Calls */
+            /**
+             * Calls
+             * @description Independent calls
+             */
             calls: number;
             /**
+             * Daily Rows
+             * @description Every settled daily call in the group
+             */
+            daily_rows: number;
+            /**
              * Hit Rate
-             * @description hits / calls (0-1); None without calls
+             * @description hits / calls (0-1); None without enough calls
              */
             hit_rate: number | null;
-            /** Hits */
+            /**
+             * Hits
+             * @description Independent calls that were right
+             */
             hits: number;
             /**
              * Key
@@ -1228,9 +1244,14 @@ export interface components {
             key: string;
             /**
              * Mean Alpha Captured
-             * @description Mean alpha earned by following each call (long, short or out), as a fraction
+             * @description Mean alpha earned by following each independent call (long, short or out), as a fraction; None without enough calls
              */
             mean_alpha_captured: number | null;
+            /**
+             * Periods
+             * @description Blocks of `horizon` trading sessions that the independent calls cover
+             */
+            periods: number;
         };
         /** TrackRecordReport */
         TrackRecordReport: {
@@ -1261,23 +1282,41 @@ export interface components {
         };
         /**
          * TrackStatsOut
-         * @description Settled calls, how many were right, and what following them earned vs the benchmark.
+         * @description The evidence behind a group of settled calls. A call is independent when its window
+         *     doesn't overlap the last counted one on that symbol; the rates use only those, and
+         *     are None below 30 independent calls over 8 market periods.
          */
         TrackStatsOut: {
-            /** Calls */
+            /**
+             * Calls
+             * @description Independent calls
+             */
             calls: number;
             /**
+             * Daily Rows
+             * @description Every settled daily call in the group
+             */
+            daily_rows: number;
+            /**
              * Hit Rate
-             * @description hits / calls (0-1); None without calls
+             * @description hits / calls (0-1); None without enough calls
              */
             hit_rate: number | null;
-            /** Hits */
+            /**
+             * Hits
+             * @description Independent calls that were right
+             */
             hits: number;
             /**
              * Mean Alpha Captured
-             * @description Mean alpha earned by following each call (long, short or out), as a fraction
+             * @description Mean alpha earned by following each independent call (long, short or out), as a fraction; None without enough calls
              */
             mean_alpha_captured: number | null;
+            /**
+             * Periods
+             * @description Blocks of `horizon` trading sessions that the independent calls cover
+             */
+            periods: number;
         };
         /** TransactionIn */
         TransactionIn: {
@@ -1887,8 +1926,8 @@ export interface operations {
     get_outcomes_api_v1_symbols__symbol__outcomes_get: {
         parameters: {
             query?: {
-                /** @description Most recent settled calls */
-                limit?: number;
+                /** @description Only the most recent settled calls */
+                limit?: number | null;
                 /** @description Trading sessions: 5, 20 or 60 */
                 horizon?: number;
             };

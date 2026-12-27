@@ -167,8 +167,10 @@ export const LLMProviderSchema = z.object({
 })
 
 export const TrackStatsSchema = z.object({
-  calls: z.number(),
+  daily_rows: z.number(),
+  calls: z.number(), // independent: windows that don't overlap
   hits: z.number(),
+  periods: z.number(),
   hit_rate: z.number().nullable(),
   mean_alpha_captured: z.number().nullable(),
 })
@@ -197,6 +199,7 @@ export const OutcomeCallSchema = z.object({
   alpha: z.number(),
   hit: z.boolean(),
   benchmark: z.string(),
+  counted: z.boolean(),
 })
 export const SymbolTrackRecordSchema = z.object({
   symbol: z.string(),

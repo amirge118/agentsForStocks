@@ -12,10 +12,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatHitRate, formatReturn } from "@/lib/format"
+import {
+  formatCalls,
+  formatDailyRows,
+  formatHitRate,
+  formatReturn,
+  formatTooFew,
+} from "@/lib/format"
 import { useTrackRecord } from "@/lib/hooks/queries"
 import { cn } from "@/lib/utils"
-import type { AgentTrackRecord, Horizon, TrackGroup } from "@/types/api"
+import type { AgentTrackRecord, Horizon, TrackGroup, TrackStats } from "@/types/api"
 
 const SIGNALS = ["bullish", "neutral", "bearish"] as const
 const BUCKETS = ["0-40", "40-60", "60-80", "80-100"] as const
@@ -50,7 +56,6 @@ export function TrackRecordTable() {
             <TableHeader>
               <TableRow>
                 <TableHead>Agent</TableHead>
-                <TableHead className="text-right">Calls</TableHead>
                 <TableHead className="text-right">Right</TableHead>
                 <TableHead className="text-right">Alpha captured</TableHead>
                 {SIGNALS.map((s) => (
@@ -64,9 +69,7 @@ export function TrackRecordTable() {
               {data.agents.map((a) => (
                 <TableRow key={a.agent}>
                   <TableCell className="font-mono">{a.agent.replaceAll("_", " ")}</TableCell>
-                  <TableCell className="text-right">{a.overall.calls}</TableCell>
-                  <TableCell className="text-right">{formatHitRate(a.overall.hit_rate)}</TableCell>
-                  <AlphaCell value={a.overall.mean_alpha_captured} />
+                  <OverallCells stats={a.overall} />
                   {SIGNALS.map((s) => (
                     <TableCell key={s} className="hidden text-right md:table-cell">
                       <GroupCell group={a.by_signal.find((g) => g.key === s)} />
@@ -80,6 +83,26 @@ export function TrackRecordTable() {
         </>
       )}
     </div>
+  )
+}
+
+/** Right and alpha captured, or one sentence over both when there are too few calls. */
+function OverallCells({ stats }: { stats: TrackStats }) {
+  if (stats.hit_rate === null) {
+    return (
+      <TableCell colSpan={2} className="min-w-40 text-right text-ink-2">
+        {formatTooFew(stats)}
+      </TableCell>
+    )
+  }
+  return (
+    <>
+      <TableCell className="text-right">
+        {formatHitRate(stats.hit_rate)} of {formatCalls(stats.calls)}
+        <span className="block text-xs text-muted">{formatDailyRows(stats.daily_rows)}</span>
+      </TableCell>
+      <AlphaCell value={stats.mean_alpha_captured} />
+    </>
   )
 }
 
@@ -116,10 +139,14 @@ function Calibration({ agents }: { agents: AgentTrackRecord[] }) {
 function GroupCell({ group }: { group: TrackGroup | undefined }) {
   if (!group) return <span className="text-muted">none</span>
   return (
-    <span className="whitespace-nowrap">
-      {formatHitRate(group.hit_rate)}
-      <span className="hidden text-muted sm:inline"> of {group.calls}</span>
-    </span>
+    <>
+      <span className="whitespace-nowrap">
+        {group.hit_rate === null
+          ? `${group.hits} right of ${group.calls}`
+          : `${formatHitRate(group.hit_rate)} of ${group.calls}`}
+      </span>
+      <span className="block text-xs text-muted">{formatDailyRows(group.daily_rows)}</span>
+    </>
   )
 }
 
