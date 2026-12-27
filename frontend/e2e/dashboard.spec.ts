@@ -186,6 +186,8 @@ test("a row can be dragged into place with the keyboard", async ({ page }) => {
   // Each key waits for the drag to take it (the handle is pressed, then the screen reader hears the move)
   await page.keyboard.press("Space")
   await expect(handle).toHaveAttribute("aria-pressed", "true")
+  // The rows are measured once this is announced; an arrow before that is lost
+  await expect(announced).toContainText("מעל מקום 1 מתוך 2: AAPL.")
   await page.keyboard.press("ArrowDown")
   await expect(announced).toContainText("מעל מקום 2 מתוך 2: AAPL.")
   await page.keyboard.press("Space")
