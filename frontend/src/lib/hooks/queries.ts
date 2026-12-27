@@ -35,6 +35,7 @@ export const queryKeys = {
   prices: (symbol: string, range: PriceRange) => ["symbols", symbol, "prices", range] as const,
   symbolOutcomes: (symbol: string, horizon: Horizon) =>
     ["symbols", symbol, "outcomes", horizon] as const,
+  filingNews: (symbol: string) => ["symbols", symbol, "filing-news"] as const,
   trackRecord: (horizon: Horizon) => ["outcomes", "track-record", horizon] as const,
 }
 
@@ -191,6 +192,15 @@ export function useSymbolOutcomes(symbol: string, horizon: Horizon) {
   return useQuery({
     queryKey: queryKeys.symbolOutcomes(symbol, horizon),
     queryFn: () => symbols.getOutcomes(symbol, horizon),
+  })
+}
+
+export function useSymbolFilingNews(symbol: string) {
+  const { symbols } = useRepositories()
+  return useQuery({
+    queryKey: queryKeys.filingNews(symbol),
+    queryFn: () => symbols.getFilingNews(symbol),
+    retry: false, // a local service that is off stays off: say so at once
   })
 }
 

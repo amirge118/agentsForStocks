@@ -16,6 +16,7 @@ function symbols(getRecommendation: SymbolRepository["getRecommendation"]): Symb
     getResults: jest.fn(),
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),
+    getFilingNews: jest.fn(),
   }
 }
 
