@@ -18,6 +18,7 @@ function symbols(getOutcomes: SymbolRepository["getOutcomes"]): SymbolRepository
     getResults: jest.fn(),
     getPrices: jest.fn(),
     getOutcomes,
+    getFilingNews: jest.fn(),
   }
 }
 

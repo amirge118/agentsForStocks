@@ -12,17 +12,13 @@ import {
   LLMProviderSchema,
   LLMUsageReportSchema,
   PipelineRunAcceptedSchema,
-  ExposureSchema,
-  PerformanceSchema,
-  SectorTargetSchema,
-  PortfolioSchema,
   PriceHistorySchema,
   RecommendationSchema,
   SymbolOverviewSchema,
   WatchlistItemSchema,
+  SymbolFilingNewsSchema,
   SymbolTrackRecordSchema,
   TrackRecordReportSchema,
-  TransactionSchema,
   type AgentInfo,
   type AgentResult,
   type AgentRun,
@@ -31,21 +27,15 @@ import {
   type LLMUsageReport,
   type PipelineRunAccepted,
   type PipelineRunRequest,
-  type Exposure,
-  type Performance,
-  type SectorTarget,
-  type SectorTargetIn,
-  type Portfolio,
   type PriceHistory,
   type PriceRange,
   type Recommendation,
   type RunStatus,
   type Horizon,
   type SymbolOverview,
+  type SymbolFilingNews,
   type SymbolTrackRecord,
   type TrackRecordReport,
-  type Transaction,
-  type TransactionIn,
   type UsageGroup,
   type WatchlistItem,
 } from "@/types/api"
@@ -58,6 +48,7 @@ export interface SymbolRepository {
   getResults(symbol: string, filters?: { agent?: string; runDate?: string; limit?: number }): Promise<AgentResult[]>
   getPrices(symbol: string, range: PriceRange): Promise<PriceHistory>
   getOutcomes(symbol: string, horizon: Horizon): Promise<SymbolTrackRecord>
+  getFilingNews(symbol: string): Promise<SymbolFilingNews>
 }
 
 export interface OutcomeRepository {
@@ -69,17 +60,6 @@ export interface WatchlistRepository {
   add(symbol: string): Promise<WatchlistItem>
   remove(symbol: string): Promise<void>
   reorder(symbols: string[]): Promise<WatchlistItem[]>
-}
-
-export interface PortfolioRepository {
-  get(): Promise<Portfolio>
-  getPerformance(): Promise<Performance>
-  getExposure(): Promise<Exposure>
-  setSectorTargets(targets: SectorTargetIn[]): Promise<SectorTarget[]>
-  getTransactions(): Promise<Transaction[]>
-  addTransaction(body: TransactionIn): Promise<Transaction>
-  updateTransaction(id: number, body: TransactionIn): Promise<Transaction>
-  deleteTransaction(id: number): Promise<void>
 }
 
 export interface AgentRepository {
@@ -119,6 +99,8 @@ export const symbolRepository: SymbolRepository = {
     get(`/symbols/${encodeURIComponent(symbol)}/prices`, PriceHistorySchema, { range }),
   getOutcomes: (symbol, horizon) =>
     get(`/symbols/${encodeURIComponent(symbol)}/outcomes`, SymbolTrackRecordSchema, { horizon }),
+  getFilingNews: (symbol) =>
+    get(`/symbols/${encodeURIComponent(symbol)}/filing-news`, SymbolFilingNewsSchema),
 }
 
 export const outcomeRepository: OutcomeRepository = {
@@ -154,15 +136,4 @@ export const llmRepository: LLMRepository = {
   getRunCalls: (runId) =>
     get(`/runs/${encodeURIComponent(runId)}/llm-calls`, z.array(LLMCallSchema)),
   getProviders: () => get("/llm/providers", z.array(LLMProviderSchema)),
-}
-
-export const portfolioRepository: PortfolioRepository = {
-  get: () => get("/portfolio", PortfolioSchema),
-  getPerformance: () => get("/portfolio/performance", PerformanceSchema),
-  getExposure: () => get("/portfolio/exposure", ExposureSchema),
-  setSectorTargets: (targets) => put("/portfolio/sector-targets", z.array(SectorTargetSchema), targets),
-  getTransactions: () => get("/portfolio/transactions", z.array(TransactionSchema)),
-  addTransaction: (body) => post("/portfolio/transactions", TransactionSchema, body),
-  updateTransaction: (id, body) => put(`/portfolio/transactions/${id}`, TransactionSchema, body),
-  deleteTransaction: (id) => del(`/portfolio/transactions/${id}`, z.undefined()),
 }

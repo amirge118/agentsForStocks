@@ -208,6 +208,22 @@ export const SymbolTrackRecordSchema = z.object({
   pending: z.number(),
   calls: z.array(OutcomeCallSchema),
 })
+export const FilingNewsLineSchema = z.object({
+  date: z.string(),
+  form: z.string(),
+  text: z.string(),
+  quotes: z.array(z.string()),
+  url: z.string().nullable(),
+})
+/** What a company filed since its annual report ("off": the service isn't set up). */
+export const SymbolFilingNewsSchema = z.object({
+  symbol: z.string(),
+  status: z.enum(["off", "ready", "out_of_date", "not_prepared", "not_covered"]),
+  since: z.string().nullable(),
+  checked_at: z.string().nullable(),
+  unconfirmed: z.number(),
+  lines: z.array(FilingNewsLineSchema),
+})
 /** Trading sessions after a call that the track record judges it on. */
 export const HORIZONS = [5, 20, 60] as const
 export type Horizon = (typeof HORIZONS)[number]
@@ -244,136 +260,6 @@ export const WatchlistItemSchema = z.object({
   symbol: z.string(),
   position: z.number().int(),
   added_at: z.string(),
-})
-
-// ---------------------------------------------------------------------------
-// Portfolio ledger. The API replays the ledger in exact decimals and answers numbers.
-// A position without any price has null price, value and P/L: never shown as 0.
-// ---------------------------------------------------------------------------
-export const TransactionKindSchema = z.enum(["DEPOSIT", "WITHDRAW", "BUY", "SELL", "DIVIDEND", "TRANSFER_IN"])
-
-export const TransactionSchema = z.object({
-  id: z.number().int(),
-  trade_date: z.string(),
-  kind: TransactionKindSchema,
-  symbol: z.string().nullable(),
-  shares: z.number().nullable(),
-  price: z.number().nullable(),
-  fee: z.number(),
-  amount: z.number().nullable(),
-  note: z.string().nullable(),
-  created_at: z.string(),
-})
-
-export const PositionSchema = z.object({
-  symbol: z.string(),
-  shares: z.number(),
-  avg_cost: z.number(),
-  cost_basis: z.number(),
-  realised_pnl: z.number(),
-  dividends: z.number(),
-  price: z.number().nullable(),
-  price_as_of: z.string().nullable(),
-  price_stale: z.boolean(),
-  value: z.number().nullable(),
-  unrealised_pnl: z.number().nullable(),
-  unrealised_pct: z.number().nullable(),
-  day_change: z.number().nullable(),
-  weight: z.number().nullable(),
-})
-
-export const PortfolioSchema = z.object({
-  cash: z.number(),
-  holdings_value: z.number(),
-  total_value: z.number(),
-  unrealised_pnl: z.number(),
-  day_change: z.number(),
-  day_change_pct: z.number().nullable(),
-  cost_basis: z.number(),
-  deposited: z.number(),
-  transferred_in: z.number(),
-  realised_pnl: z.number(),
-  dividends: z.number(),
-  fees: z.number(),
-  unpriced: z.array(z.string()),
-  positions: z.array(PositionSchema),
-})
-
-// Performance: each session's value and time-weighted growth of 1, against the benchmark.
-export const PerformancePointSchema = z.object({
-  day: z.string(),
-  value: z.number(),
-  flow: z.number(),
-  index: z.number(),
-  benchmark: z.number().nullable(),
-})
-
-export const MoverSchema = z.object({
-  symbol: z.string(),
-  change: z.number(),
-  change_pct: z.number(),
-})
-
-// Exposure: sectors against targets, risk readings, and the agents' calls on the holdings.
-export const SectorShareSchema = z.object({
-  sector: z.string(),
-  value: z.number(),
-  weight: z.number(),
-  target: z.number().nullable(),
-  drift: z.number().nullable(),
-  symbols: z.array(z.string()),
-})
-
-export const PairSchema = z.object({
-  first: z.string(),
-  second: z.string(),
-  correlation: z.number(),
-  sessions: z.number().int(),
-})
-
-export const RiskSchema = z.object({
-  largest_symbol: z.string().nullable(),
-  largest_weight: z.number().nullable(),
-  cash_weight: z.number().nullable(),
-  beta: z.number().nullable(),
-  beta_coverage: z.number().nullable(),
-  together: z.array(PairSchema),
-})
-
-export const ActionShareSchema = z.object({
-  action: z.string(),
-  value: z.number(),
-  weight: z.number(),
-  symbols: z.array(z.string()),
-})
-
-export const CallChangeSchema = z.object({
-  symbol: z.string(),
-  action: ActionSchema,
-  previous: ActionSchema,
-  run_date: z.string(),
-})
-
-export const ExposureSchema = z.object({
-  sectors: z.array(SectorShareSchema),
-  risk: RiskSchema,
-  actions: z.array(ActionShareSchema),
-  changed: z.array(CallChangeSchema),
-})
-
-export const SectorTargetSchema = z.object({ sector: z.string(), target_pct: z.number() })
-
-export const PerformanceSchema = z.object({
-  benchmark: z.string(),
-  since: z.string().nullable(),
-  total_return_pct: z.number().nullable(),
-  benchmark_return_pct: z.number().nullable(),
-  week_start: z.string().nullable(),
-  week_change: z.number().nullable(),
-  week_change_pct: z.number().nullable(),
-  gainers: z.array(MoverSchema),
-  losers: z.array(MoverSchema),
-  series: z.array(PerformancePointSchema),
 })
 
 // ---------------------------------------------------------------------------
@@ -528,26 +414,12 @@ export type AgentTrackRecord = z.infer<typeof AgentTrackRecordSchema>
 export type TrackRecordReport = z.infer<typeof TrackRecordReportSchema>
 export type OutcomeCall = z.infer<typeof OutcomeCallSchema>
 export type SymbolTrackRecord = z.infer<typeof SymbolTrackRecordSchema>
+export type FilingNewsLine = z.infer<typeof FilingNewsLineSchema>
+export type SymbolFilingNews = z.infer<typeof SymbolFilingNewsSchema>
 export type PriceRange = z.infer<typeof PriceRangeSchema>
 export type WatchlistItem = z.infer<typeof WatchlistItemSchema>
 export type PriceBar = z.infer<typeof PriceBarSchema>
 export type PriceHistory = z.infer<typeof PriceHistorySchema>
-export type TransactionKind = z.infer<typeof TransactionKindSchema>
-export type Transaction = z.infer<typeof TransactionSchema>
-export type TransactionIn = Schemas["TransactionIn"]
-export type Position = z.infer<typeof PositionSchema>
-export type Portfolio = z.infer<typeof PortfolioSchema>
-export type PerformancePoint = z.infer<typeof PerformancePointSchema>
-export type Mover = z.infer<typeof MoverSchema>
-export type Performance = z.infer<typeof PerformanceSchema>
-export type SectorShare = z.infer<typeof SectorShareSchema>
-export type Pair = z.infer<typeof PairSchema>
-export type Risk = z.infer<typeof RiskSchema>
-export type ActionShare = z.infer<typeof ActionShareSchema>
-export type CallChange = z.infer<typeof CallChangeSchema>
-export type Exposure = z.infer<typeof ExposureSchema>
-export type SectorTarget = z.infer<typeof SectorTargetSchema>
-export type SectorTargetIn = Schemas["SectorTargetIn"]
 export type BaseAgentResult = z.infer<typeof BaseAgentResultSchema>
 export type ValuationResult = z.infer<typeof ValuationResultSchema>
 export type TechnicalsResult = z.infer<typeof TechnicalsResultSchema>
@@ -582,20 +454,9 @@ export type ContractChecks = [
   Assert<Exact<TrackRecordReport, Schemas["TrackRecordReport"]>>,
   Assert<Exact<OutcomeCall, Schemas["OutcomeCallOut"]>>,
   Assert<Exact<SymbolTrackRecord, Schemas["SymbolTrackRecord"]>>,
+  Assert<Exact<FilingNewsLine, Schemas["FilingNewsLineOut"]>>,
+  Assert<Exact<SymbolFilingNews, Schemas["SymbolFilingNews"]>>,
   Assert<Exact<PriceBar, Schemas["PriceBarOut"]>>,
   Assert<Exact<PriceHistory, Schemas["PriceHistory"]>>,
   Assert<Exact<WatchlistItem, Schemas["WatchlistItemOut"]>>,
-  Assert<Exact<Transaction, Schemas["TransactionOut"]>>,
-  Assert<Exact<Position, Schemas["PositionOut"]>>,
-  Assert<Exact<Portfolio, Schemas["PortfolioOut"]>>,
-  Assert<Exact<PerformancePoint, Schemas["PerformancePointOut"]>>,
-  Assert<Exact<Mover, Schemas["MoverOut"]>>,
-  Assert<Exact<Performance, Schemas["PerformanceOut"]>>,
-  Assert<Exact<SectorShare, Schemas["SectorShareOut"]>>,
-  Assert<Exact<Pair, Schemas["PairOut"]>>,
-  Assert<Exact<Risk, Schemas["RiskOut"]>>,
-  Assert<Exact<ActionShare, Schemas["ActionShareOut"]>>,
-  Assert<Exact<CallChange, Schemas["CallChangeOut"]>>,
-  Assert<Exact<Exposure, Schemas["ExposureOut"]>>,
-  Assert<Exact<SectorTarget, Schemas["SectorTargetOut"]>>,
 ]

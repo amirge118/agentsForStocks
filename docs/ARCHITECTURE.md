@@ -242,7 +242,8 @@ flowchart LR
 ## 6. ה-frontend
 
 - Next.js 16.4 (App Router), React 19.3, TypeScript 6 strict, TanStack Query 5, Zod 4, Tailwind 4 (`frontend/package.json`).
-- דפים: `/` (פורטפוליו), `/watchlist`, `/symbols/[symbol]`, `/symbols/[symbol]/story`, `/agents`, `/runs`, `/runs/[runId]`, `/track-record`, `/usage` (`frontend/src/app/`).
+- דפים: `/` (רשימת המעקב; `/watchlist` מפנה אליו), `/symbols/[symbol]`, `/symbols/[symbol]/story`, `/agents`, `/runs`, `/runs/[runId]`, `/track-record`, `/usage` (`frontend/src/app/`).
+- אין דף שמציג או קולט כסף: דף הפורטפוליו הוסר ב-2026-12-26. ספר העסקאות וה-API שלו נשארו ב-backend (`docs/plans/portfolio.md`).
 - זרימת נתונים: page → hook (`lib/hooks/queries.ts`) → repository → `lib/api/client.ts` → `/api/backend/<path>` → `${BACKEND_URL}/api/v1/<path>`. כל תשובה עוברת אימות Zod (`frontend/src/lib/api/client.ts:1-8`).
 - חוזה ה-API: `scripts.export_openapi` כותב `frontend/openapi.json`, `npm run generate:api` מייצר `openapi.d.ts`, ו-`npm run typecheck` נכשל כש-Zod לא תואם (`CLAUDE.md:131-132`).
 - ה-proxy מקבל רק path segments בטוחים, ומעביר כתיבה רק מאותו origin ועם `application/json` (`frontend/src/app/api/backend/[...path]/route.ts:17-54`).

@@ -199,6 +199,7 @@ A fund has no 10-K, statements, earnings or moat. `@register_agent(company_only=
 | Testable assumptions behind results (version 1 rules, ADR-0001 §1), table `claims` | `backend/app/domain/claims.py`, `backend/app/repositories/claims.py`, the claim functions beside each agent's invariants |
 | Lessons from settled calls + track record (point-in-time) | `backend/app/agents/outcome_review.py` → `AgentContext.outcomes` → recommendation prompt |
 | Track record read side (API, page, card) | `backend/app/api/v1/endpoints/outcomes.py`, `GET /symbols/{symbol}/outcomes`, `frontend/src/components/features/outcomes/`, `stocks/track-record-card.tsx` |
+| "New since the annual report" on the stock page: read from the local ragy service (off unless `RAGY_URL` is set). For a person only: it leans to bad news, so it must never enter `AgentContext` or a prompt | `backend/app/providers/filing_news.py`, `GET /symbols/{symbol}/filing-news`, `stocks/filing-news-card.tsx` |
 | Point-in-time providers (runs of a past date: no data from after it) | `backend/app/providers/point_in_time.py`, applied by `AgentRunner(as_of=)` when the orchestrator runs a date before today |
 | Plans for larger features | `docs/plans/` |
 | Improving one agent: the loop, the agent card, the journal | `docs/agent-improvement-loop.md`, `backend/app/ops/agent_card.py` (`scripts.agent_card`), `docs/agent-journal.md` |
@@ -211,7 +212,7 @@ A fund has no 10-K, statements, earnings or moat. `@register_agent(company_only=
 | Remote MCP data sources (FactSet, S&P, ...) | `backend/app/llm/mcp.py` → `Agent.judge(mcp_servers=...)` |
 | DB access | `backend/app/repositories/` |
 | Watchlist (DB table; `WATCHLIST` env only seeds it once, migration 0005) | `backend/app/repositories/watchlist.py`, `backend/app/api/v1/endpoints/watchlist.py` |
-| Portfolio ledger (transactions → cash, holdings, P/L; amounts never in a prompt, a log or the repo) | `backend/app/domain/portfolio.py`, `backend/app/repositories/portfolio.py`, `backend/app/api/v1/endpoints/portfolio.py`, `docs/plans/portfolio.md` |
+| Portfolio ledger, API only — no screen shows or takes the user's money (UI removed 2026-12-26) (transactions → cash, holdings, P/L; amounts never in a prompt, a log or the repo) | `backend/app/domain/portfolio.py`, `backend/app/repositories/portfolio.py`, `backend/app/api/v1/endpoints/portfolio.py`, `docs/plans/portfolio.md` |
 | Dependency wiring | `backend/app/container.py` |
 | Migrations | `backend/alembic/` (`alembic upgrade head`) |
 | Server deployment (runbook, Caddy, backups, `.env` generator) | `docs/deploy.md`, `infra/caddy/`, `infra/backup/`, `infra/deploy/init-env.sh` |

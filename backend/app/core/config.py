@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     fmp_earnings_limit: int = 5
     # SEC requires a descriptive User-Agent with contact info
     edgar_user_agent: str = "agentsForStocks research@agentsforstocks.com"
+    # Local ragy service (app/providers/filing_news.py): "new since the annual report" on
+    # the stock page. Empty URL = off, and the page has no such card. No agent reads it
+    ragy_url: str = ""
+    ragy_api_key: str = ""
     # Same-day reruns and agents sharing a data point hit the cache instead of the API
     provider_cache_ttl_seconds: int = 6 * 60 * 60
 

@@ -1,9 +1,4 @@
 import type {
-  Exposure,
-  Performance,
-  Portfolio,
-  Position,
-  Transaction,
   AgentResult,
   AgentRun,
   LLMCall,
@@ -11,6 +6,7 @@ import type {
   LLMUsageReport,
   PriceHistory,
   Recommendation,
+  SymbolFilingNews,
   SymbolOverview,
   SymbolTrackRecord,
   TrackRecordReport,
@@ -225,98 +221,10 @@ export const agentResults: AgentResult[] = [
   resultRow("recommendation", { ...recommendation, weighted_score: -20, action: "SELL" }, "2026-10-21"),
 ]
 
-export const msftPosition: Position = {
-  symbol: "MSFT",
-  shares: 10,
-  avg_cost: 500.1,
-  cost_basis: 5001,
-  realised_pnl: 0,
-  dividends: 0,
-  price: 520,
-  price_as_of: "2026-11-13",
-  price_stale: false,
-  value: 5200,
-  unrealised_pnl: 199,
-  unrealised_pct: 3.979,
-  day_change: 100,
-  weight: 52,
-}
-
-export const portfolio: Portfolio = {
-  cash: 4999,
-  holdings_value: 5200,
-  total_value: 10199,
-  unrealised_pnl: 199,
-  day_change: 100,
-  day_change_pct: 0.99,
-  cost_basis: 5001,
-  deposited: 10000,
-  transferred_in: 0,
-  realised_pnl: 0,
-  dividends: 0,
-  fees: 1,
-  unpriced: [],
-  positions: [msftPosition],
-}
-
-export const transactions: Transaction[] = [
-  {
-    id: 2,
-    trade_date: "2026-11-03",
-    kind: "BUY",
-    symbol: "MSFT",
-    shares: 10,
-    price: 500,
-    fee: 1,
-    amount: null,
-    note: null,
-    created_at: "2026-11-03T10:00:00Z",
-  },
-  {
-    id: 1,
-    trade_date: "2026-11-02",
-    kind: "DEPOSIT",
-    symbol: null,
-    shares: null,
-    price: null,
-    fee: 0,
-    amount: 10000,
-    note: "opening cash",
-    created_at: "2026-11-02T10:00:00Z",
-  },
-]
-
-export const performance: Performance = {
-  benchmark: "SPY",
-  since: "2026-11-02",
-  total_return_pct: 1.99,
-  benchmark_return_pct: 1,
-  week_start: null,
-  week_change: 150,
-  week_change_pct: 1.5,
-  gainers: [{ symbol: "MSFT", change: 99, change_pct: 1.94 }],
-  losers: [],
-  series: [
-    { day: "2026-11-02", value: 10000, flow: 10000, index: 1, benchmark: 1.002 },
-    { day: "2026-11-03", value: 10050, flow: 0, index: 1.005, benchmark: 1.006 },
-    { day: "2026-11-04", value: 10199, flow: 0, index: 1.0199, benchmark: 1.01 },
-  ],
-}
-
-export const exposure: Exposure = {
-  sectors: [
-    { sector: "Technology", value: 5200, weight: 50.99, target: 40, drift: 10.99, symbols: ["MSFT"] },
-    { sector: "Energy", value: 0, weight: 0, target: 10, drift: -10, symbols: [] },
-    { sector: "Cash", value: 4999, weight: 49.01, target: null, drift: null, symbols: [] },
-  ],
-  risk: {
-    largest_symbol: "MSFT",
-    largest_weight: 50.99,
-    cash_weight: 49.01,
-    beta: 0.91,
-    beta_coverage: 100,
-    together: [{ first: "MSFT", second: "QQQ", correlation: 0.87, sessions: 60 }],
-  },
-  actions: [{ action: "SELL", value: 5200, weight: 50.99, symbols: ["MSFT"] }],
-  changed: [{ symbol: "MSFT", action: "SELL", previous: "HOLD", run_date: "2026-11-13" }],
+export const filingNews: SymbolFilingNews = {
+  symbol: "AAPL", status: "ready", since: "2026-02-23", checked_at: "2026-10-23T12:00:00Z", unconfirmed: 1,
+  lines: [1, 2, 3, 4, 5, 6].map((n) => ({
+    date: `2026-09-0${n}`, form: "8-K", text: `New fact number ${n}.`, quotes: [`words of the filing ${n}`],
+    url: `https://www.sec.gov/Archives/${n}.htm`,
+  })),
 }

@@ -7,12 +7,7 @@ import { isAgentsPath } from "@/components/features/common/agents-tabs"
 import { cn } from "@/lib/utils"
 
 const LINKS = [
-  { href: "/", label: "Portfolio", match: (path: string) => path === "/" },
-  {
-    href: "/watchlist",
-    label: "Watchlist",
-    match: (path: string) => path.startsWith("/watchlist") || path.startsWith("/symbols"),
-  },
+  { href: "/", label: "My stocks", match: (path: string) => path === "/" || path.startsWith("/symbols") },
   { href: "/agents", label: "Agents", match: isAgentsPath },
 ] as const
 
