@@ -46,7 +46,7 @@ Route: `/symbols/[symbol]`. Built by T-38, with sentences from T-37 and T-39.
 
 | Element | Source | Notes |
 |---|---|---|
-| Company name | `broad_analysis.company_name` | As the provider writes it, in `<bdi dir="ltr">`. Missing: the symbol alone is the `h1` |
+| Company name | `broad_analysis.company_name` | As the provider writes it, in `<bdi dir="ltr">`. Missing, or equal to the symbol: the symbol alone is the `h1` |
 | Symbol | Route | `muted`, after the name |
 | Price, day change | `market_scanner.metrics.price`, `.change_pct` | Stored values, so only the chart calls a provider on load |
 | Call | `recommendation.action` | 40px, weight 600, arrow, then the English word. The page's largest text |
@@ -70,22 +70,36 @@ Each block has, in order: the title (`h2`), all sentences in the order the API g
 | 1 | מה החברה עושה? | `broad_analysis`: `company_name`, `industry`, `sector`, `market_cap_b` | Market cap; employees (`evidence.employees`) if the API returns it | `broad_analysis.evidence.description`, original English |
 | 2 | האם העסק טוב? | `moat`: `avg_gross_margin`, `gross_margin_variance` (swing is its square root). `financial_history.fcf_cagr`. `fundamentals.factors` | Gross margin; free cash flow growth | |
 | 3 | האם היא צומחת? | `growth.evidence.revenue_growth`, `financial_history.revenue_cagr`. `earnings`: `beat_rate`, `quarters_analyzed` | Revenue growth; reports above estimates as `3/4` | |
-| 4 | האם היא יקרה? | `valuation`: `margin_of_safety`, `avg_intrinsic_value`, `implied_growth`, `growth_rate`, `cash_flow_dcf_fits` | Margin of safety; growth priced in | Raw figures when the model doesn't fit |
+| 4 | האם היא יקרה? | `valuation`: `margin_of_safety`, `avg_intrinsic_value`, `implied_growth`, `growth_rate`, `growth_source`, `cash_flow_dcf_fits`. `fundamentals.factors` (`valuation`) | Margin of safety; growth priced in | Raw figures when the model doesn't fit |
 | 5 | מה יכול להשתבש? | `risk`: `debt_to_equity`, `current_ratio`, `beta` | Debt/equity; current ratio; beta | "סוכנים עם סימן שלילי", highest weight first; when none, say so |
 | 6 | מה קורה עכשיו? | `technicals.composite`, `sentiment.insider`, `sentiment.news`, `market_scanner.metrics.price_vs_sma20_pct`, `institutional.direction`, `earnings.next_earnings` | Price against the 20-day average; next report | |
 | 7 | מה ישנה את דעתנו? | T-39: distance to the nearest limit, analysts that decide alone, days to the report | Distance; days to the report | Latest `outcome_review.lessons[].text`, original English |
 
-**"מי אמר את זה"** lists the agents of the question by weight. Each row has the Hebrew agent name, its signal in words, confidence, weight and own data date, then its reasoning as original English. An agent with weight 0 shows "לא משפיע על הציון" instead of a weight. Today those are `fundamentals`, `technicals`, `sentiment`, `market_scanner` and `outcome_review`. Read the weight from `/agents`; don't hard-code this list.
+**"מי אמר את זה"** is on every question and shows who fed it, by weight. Each row has the Hebrew agent name, its signal in words, confidence, weight and own data date, then its reasoning as original English. An agent that feeds several questions appears under each, with the same row.
 
-| Agent | Question | Hebrew name |
-|---|---|---|
-| `broad_analysis` | 1 | סקירת החברה |
-| `financial_history`, `moat`, `fundamentals` | 2 | היסטוריה פיננסית, יתרון תחרותי, מדדים פיננסיים |
-| `growth`, `earnings` | 3 | צמיחה, דוחות מול תחזיות |
-| `valuation` | 4 | הערכת שווי |
-| `risk` | 5 | סיכונים |
-| `institutional`, `technicals`, `sentiment`, `market_scanner` | 6 | גופים מוסדיים, ניתוח טכני, חדשות ומנהלים, סורק שוק |
-| `recommendation`, `outcome_review` | 7 | המלצה, בדיקת תוצאות |
+| # | Agents, as in the PRD |
+|---|---|
+| 1 | `broad_analysis` |
+| 2 | `financial_history`, `moat`, `fundamentals` |
+| 3 | `financial_history`, `growth`, `earnings` |
+| 4 | `valuation`, `fundamentals` |
+| 5 | `risk`. Agents with a negative signal are in the list above it, not repeated here |
+| 6 | `earnings`, `institutional`, `sentiment`, `technicals`, `market_scanner` |
+| 7 | `recommendation`, `outcome_review` |
+
+An analyst with weight 0 shows "לא משפיע על הציון" instead of a weight: today `fundamentals`, `technicals`, `sentiment`, `market_scanner` and `outcome_review`. **`recommendation` also has weight 0 but must not get that label:** it is the agent that makes the call. It shows "מסכם את הסוכנים וקובע את הקריאה". Read the weights from `/agents`; only the exception for `recommendation` is by name.
+
+| Agent | Hebrew name | Agent | Hebrew name |
+|---|---|---|---|
+| `broad_analysis` | סקירת החברה | `risk` | סיכונים |
+| `financial_history` | היסטוריה פיננסית | `institutional` | גופים מוסדיים |
+| `moat` | יתרון תחרותי | `sentiment` | חדשות ומנהלים |
+| `fundamentals` | מדדים פיננסיים | `technicals` | ניתוח טכני |
+| `growth` | צמיחה | `market_scanner` | סורק שוק |
+| `earnings` | דוחות מול תחזיות | `recommendation` | המלצה |
+| `valuation` | הערכת שווי | `outcome_review` | בדיקת תוצאות |
+
+**The card "New since the annual report"** (`FilingNewsCard`, off by default) keeps its place as its own section after the seven questions, since no agent reads it. It is absent when its status is `off`.
 
 ### 2.4 States
 
@@ -109,8 +123,21 @@ The mock shows each one at both widths.
 Priority when several hold: load failed, fund, no analysis, then stale together with any other.
 
 **Notes for T-37 and T-38 (read before building):**
-- **Zeros that mean "unknown".** `moat.avg_gross_margin` is 0 when no margin was reported (`stats.mean` of an empty list), which is expected for some banks and insurers. `earnings.beat_rate` is 0 when `quarters_analyzed` is 0. Both must become "אין נתון". `financial_history.evidence.years[].gross_margin` tells a real margin from none, when it is stored.
-- **`next_earnings` is a string** and can be `Unknown`.
+- **Zeros that mean "unknown".** The agents store 0 for these when there was nothing to measure. Each must become "אין נתון", never a sentence. "Evidence" below exists only in results stored since T-50.
+
+| Field | 0 is stored when | Would wrongly read as | Telling it from a real 0 |
+|---|---|---|---|
+| `moat.avg_gross_margin` | No year has a gross margin | "low" | Not certain from `moat` alone. In evidence, `financial_history.evidence.years[].gross_margin` is `null` for every year. Treat exactly 0 as no data always: a five-year average of exactly 0 isn't a real margin |
+| `moat.gross_margin_variance` | Fewer than two years have a gross margin | "steady" | Not possible from `moat`, which doesn't store the count. In evidence, count the years with a `gross_margin`: a real 0 needs two or more. Without evidence, treat exactly 0 as no data |
+| `earnings.beat_rate`, `avg_surprise_pct` | No reported quarter has an estimate | "rarely beats" | Certain: `quarters_analyzed` is 0 |
+| `earnings.avg_1d_return` (extended page) | No report could be matched to prices | "no reaction" | In evidence, `evidence.avg_3d_return_pct` is `null`. Without evidence it can't be told: show "אין נתון" for exactly 0 |
+| `technicals.composite` | Under 30 days of prices | "flat" | Certain: `strategies` is `{}`. A real composite of 0 has five strategies |
+| `valuation.margin_of_safety` | No market cap, or no intrinsic value | "near our estimate" | Certain: `market_cap` or `avg_intrinsic_value` is 0 or less. New results store `null` once `fix/T-53-negative-ratios` merges; handle both |
+| `moat.intangibles_pct` (extended page) | No balance sheet, or the row lacks the field | "no intangibles" | `balance` in `data_gaps` proves the first case only. Otherwise a real 0 can't be told from a missing field: show "אין נתון" for exactly 0 |
+
+  The financial years come from the same provider rows as `moat`, but the two agents can have run on different days. When their data dates differ, use the "without evidence" rule.
+- **Text that means "missing".** `broad_analysis.company_name` falls back to the symbol: when it equals the symbol, show the symbol once and no name. `sector` and `industry` fall back to `"Unknown"`, and `earnings.next_earnings` can be `"Unknown"`: all three are "אין נתון", never shown as a value or put in a sentence.
+- **Whose growth is it.** When `valuation.growth_source` is `"no revenue history: default"`, `growth_rate` is the model's 4% assumption. Question 4 must not call it the company's own growth or compare the growth priced in with it. Say: "אין היסטוריית הכנסות, ולכן המודל הניח צמיחה של 4.0%."
 - **A fund can't be recognised from the API today.** It has no recommendation, like a stock never analysed. Proposal inside the ADR's contract: `/explanations` answers 200 with `call.id = "call.fund"`, and each question that doesn't apply holds one `no_data` sentence with an id starting `fund.`. The page then hides those six and shows the reason once.
 
 ## 3. The other pages
@@ -123,7 +150,7 @@ Structure for the later cards. **Open** marks what the card must still settle.
 1. Same header, without the call panel and chart.
 2. **Status filter:** four buttons, each with a count, the status and one line on what it means. One active at a time; pressing it again clears it.
 3. The seven questions in the same order, and under each its blocks: two columns from 1024px, one below. Cards keep their own height; the prototype stretched them and left large holes.
-4. **Block card:** title with English, status tag, one Hebrew line, figures as label and value rows, then agent, signal, confidence and data date, data gaps, a disclosure with the English reasoning, and the add button at the bottom.
+4. **Block card:** title with English, status tag, one Hebrew line, figures as label and value rows, then agent, signal, confidence and data date, data gaps, rule violations, and a disclosure with the English reasoning. Violations (`contract_violations`) sit under "חריגות מהכללים" as original English with a count, and are absent when there are none. The add button is at the bottom, **only on blocks with status "קיים ומוצג" or "שמור ולא מוצג"**. The other two have no button, not a disabled one.
 
 | Status | Tag text | Look besides the words |
 |---|---|---|
@@ -133,6 +160,7 @@ Structure for the later cards. **Open** marks what the card must still settle.
 | Missing | חסר, with the reason in the card | No fill, dashed border |
 
 - **Evidence tables (T-42):** real tables with a caption, one small chart above. A gap stays a gap. Years run left to right, oldest to newest, in the table as in its chart (section 4). The stored list is newest first, so reverse it.
+- **Outside links (T-42):** only `http` or `https`, checked again in the frontend; anything else shows as plain text. `target="_blank" rel="noopener noreferrer"`. The host name is visible beside the title (`<bdi dir="ltr">`), taken from the parsed URL and never from the provider's text. The accessible name says that it opens in a new tab.
 - **Choosing blocks (T-43):** the button reads "הוסף לדף הרגיל" or "הסר". Moving uses two buttons, "הזזה למעלה" and "הזזה למטה"; dragging is optional and never the only way. Focus stays on the button pressed, and a polite live region says what happened. "חזרה לברירת המחדל" opens a confirmation dialog. Blocks added to the regular page span the full width under their question.
 - **Open:** the page is long (over 7,000px in the prototype). Default: everything open, with links to the seven questions at the top.
 
@@ -140,17 +168,20 @@ Structure for the later cards. **Open** marks what the card must still settle.
 1. **Run status,** first and only when the last run failed, was partial or is old.
 2. `h1` and one sentence: how many calls changed since the previous run. A day without change says so.
 3. **What changed:** call before and after, with the reason. Then reports due within 14 days.
-4. **The list,** one row per stock: name and symbol, one Hebrew line, call, score, change in call, next report, day change with a 60-day sparkline. At 390px a row stacks in that order. The name's link covers the row; there are no other links in it.
+4. **The list,** one row per stock: name and symbol, one Hebrew line, call, score, change in call, next report, day change. All of it is stored. At 390px a row stacks in that order. The name's link covers the row; there are no other links in it.
 5. **Weak or missing data:** the stocks and what is missing.
 - Order: "דורש תשומת לב" (call changed, call differs from the rule, large price move, no usable valuation), with the rule for the order in a disclosure. "לפי סקטור" joins with T-45.
+- **Open: the 60-day sparkline** of the prototype. It is out of the row for now: `/symbols/{symbol}/prices` asks the provider, so it would cost a call per stock. The `daily_closes` table holds only what the hidden portfolio pages saved, so it isn't a source for every stock. T-44 can bring it back with a stored series.
 - **Open:** the size of a "large" move; the prototype used 5% since the previous run. The one line per stock has no source yet: default, the `call` sentence.
 
 ### 3.3 Sectors: `/sectors`, `/sectors/[sector]`
 - **List:** each sector is a row with its Hebrew name, count and niches; each niche lists its stocks. Funds and unclassified come last. Below, a table of corrections: company, what the provider says, what we use.
 - **Sector page:** niches as a filter, then a comparison table with the questions as rows and companies as columns: tone icon, short text, one figure with its label. The header row and the question column stay visible while scrolling.
 - **At 390px** the table turns into a list per question, with one line per company. No sideways scroll.
+- **Above the table:** the spread of calls as counts in words ("קנייה 2, החזקה 1, מכירה 0, בלי קריאה 1"), never as a percent; and upcoming reports, nearest first, with company, date and days left. An unknown date is listed last as "אין נתון".
+- **Comparing 2 to 4 companies:** `/sectors/compare?symbols=AAPL,JPM`. Checkboxes on the sector page, then "השוואה", which is off below two and says why; after four the remaining boxes are off. The same table and figures as the sector page, with the T-37 sentences in the cells, at any mix of sectors. Each column can be removed. A figure that doesn't fit a company says so in its own cell.
 - Medians only from three companies up. A single company is shown alone, and the page says there is nothing to compare it with.
-- **Open:** the control for editing a classification (default: a dialog with a sector select and a niche text field), and how "strongest on a question" is computed.
+- **Open:** whether four columns stay readable between 768 and 1024px (default: the list form below 1024px), the control for editing a classification (default: a dialog with a sector select and a niche text field), and how "strongest on a question" is computed.
 
 ### 3.4 Correctness: `/symbols/[symbol]/correctness`, `/sectors/[sector]/correctness`, `/correctness`
 The same page for a stock, a sector and the system. It replaces `/track-record`; the old address redirects to `/correctness`.
@@ -306,22 +337,22 @@ Base: the existing primitives in `components/ui/`. No new dependency. Common to 
 | `StockRow` | New (T-44) | Changed, unchanged, no analysis | One link per row; the focus ring goes around the row |
 | `ConfirmDialog` | Native `dialog` | Open, busy, failed | Focus starts on cancel and returns to the opener; Escape closes |
 
-Checked in the mock: seven states at 1280 and 390px, closed and open disclosures, no sideways overflow, no target under 24px, and no axe violation for the WCAG 2.0 to 2.2 A and AA rules. The app still needs its own check, since the mock isn't its code. A keyboard and screen-reader pass was not done.
+Checked in the mock: seven states at 1280 and 390px, closed and open disclosures, no sideways overflow, no target under 24px in either direction (the demo bar at the top of the mock is not part of the design and is left out), and no axe violation for the WCAG 2.0 to 2.2 A and AA rules. The app still needs its own check, since the mock isn't its code. A keyboard and screen-reader pass was not done.
 
 ## 9. Where each card builds from
 
 | Card | Sections | Watch for |
 |---|---|---|
 | T-36 Hebrew shell | 4, 5, 6 (`control`), 7; `MainNav`, `Term`, `OriginalText`, `Button` in 8 | Update the font and token notes in `CLAUDE.md`. If it merges without the text sizes or `control`, T-38 adds them |
-| T-37 Hebrew sentences | 2.3, 2.4 (notes), 7 | Zeros that mean unknown; the fund answer |
+| T-37 Hebrew sentences | 2.3, 2.4 (notes), 7 | Zeros and texts that mean unknown; whose growth it is; the fund answer |
 | T-38 Regular page | 2, 8, the mock | Figures come from the API's `figures` |
 | T-39 What would change our mind | 2.3 question 7, 2.4 (differs, too little evidence) | Exactly ±15 is HOLD |
 | T-40 Inventory | 3.1 statuses, 2.3 agent names | |
 | T-41 Extended page | 3.1, 8 | Cards keep their own height |
-| T-42 Evidence | 3.1, 4 (charts, tables) | Gaps, not zeros |
-| T-43 Choosing blocks | 3.1, `ConfirmDialog` | Works by keyboard |
+| T-42 Evidence | 3.1, 4 (charts, tables) | Gaps, not zeros; the link rules |
+| T-43 Choosing blocks | 3.1, `ConfirmDialog` | Works by keyboard; button only where a block can be added |
 | T-44 Home | 3.2, `StockRow` | No sign of what is held |
-| T-45 Sectors | 3.3 | No sideways scroll at 390px |
+| T-45 Sectors | 3.3 | Counts, not percents; no sideways scroll at 390px |
 | T-46 Correctness | 3.4 | T-32's counting rule |
 
 Suggestions outside the PRD, for the product manager: a stored Hebrew company name; one summary line per stock from code; strongest argument for and against, chosen by the largest contributions.
