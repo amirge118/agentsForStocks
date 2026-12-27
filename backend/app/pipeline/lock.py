@@ -45,8 +45,10 @@ class HeldLock:
             try:
                 await conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _KEY})
                 await conn.commit()
-            except Exception as exc:  # the lock goes with the connection anyway
+            except Exception as exc:
                 logger.warning("Could not release the pipeline lock", extra={"error": str(exc)})
+                # close() alone hands a pooled connection back with the lock still on it
+                await conn.invalidate()
             finally:
                 await conn.close()
 
@@ -85,6 +87,8 @@ class PipelineLock:
                     return None
                 await asyncio.sleep(min(self._poll, max(deadline - time.monotonic(), 0)))
         except BaseException:
+            # The lock may have been taken: end the session rather than pool it
+            await conn.invalidate()
             await conn.close()
             raise
 
