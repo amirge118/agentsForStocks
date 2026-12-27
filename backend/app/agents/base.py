@@ -20,6 +20,7 @@ from typing import Any, ClassVar, Generic, Literal, Protocol, Self, TypeVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.context import current_usage, note_fallback
+from app.domain.claims import ClaimFunction
 from app.domain.outcomes import Lesson, SettledCall
 from app.domain.signals import SignalLabel
 from app.knowledge.store import Learning
@@ -194,6 +195,8 @@ class Agent(ABC, Generic[DataT, ResultT]):
     result_model: ClassVar[type[AnalysisResult]]
     invariants: ClassVar[tuple[Any, ...]] = ()
     confidence_limits: ClassVar[tuple[Any, ...]] = ()
+    claims: ClassVar[tuple[ClaimFunction, ...]] = ()
+    claims_use_consensus: ClassVar[bool] = False
     default_profile: ClassVar[AgentProfile] = AgentProfile()
 
     def __init__(self, ctx: AgentContext) -> None:

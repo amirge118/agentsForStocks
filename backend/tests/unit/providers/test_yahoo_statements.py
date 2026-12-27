@@ -50,6 +50,7 @@ def test_income_rows_are_newest_first_without_inventing_missing_figures() -> Non
     assert [r["date"] for r in rows] == ["2025-12-31", "2024-12-31"]  # the empty year is dropped
     assert rows[0] == {
         "date": "2025-12-31",
+        "source": "yahoo",
         "revenue": 100.0,
         "grossProfit": 40.0,
         "netIncome": 10.0,
@@ -66,6 +67,7 @@ def test_balance_and_cash_flow_use_fmp_names_and_keep_capex_negative() -> None:
     assert cash_flow_rows(frame) == [
         {
             "date": "2025-12-31",
+            "source": "yahoo",
             "operatingCashFlow": 12.0,
             "capitalExpenditure": -7.0,
             "freeCashFlow": 5.0,
@@ -77,6 +79,7 @@ def test_balance_and_cash_flow_use_fmp_names_and_keep_capex_negative() -> None:
 @pytest.mark.unit
 def test_ratios_are_fractions_and_negative_equity_gives_no_leverage_ratio() -> None:
     new, old = ratio_rows(_income(), _balance())
+    assert new["source"] == old["source"] == "yahoo"  # claims keep who supplied a figure
     assert new["netProfitMargin"] == pytest.approx(0.10)
     assert new["grossProfitMargin"] == pytest.approx(0.40)
     assert new["debtToEquityRatio"] == pytest.approx(0.5)
@@ -93,8 +96,8 @@ def test_earnings_rows_put_only_the_next_report_first_and_skip_old_unreported_on
         index=pd.to_datetime(["2027-02-01", "2026-11-20", "2026-08-01", "2026-05-01"]),
     )
     assert earnings_rows(frame, date(2026, 11, 4)) == [
-        {"date": "2026-11-20", "epsActual": None, "epsEstimated": 0.4},
-        {"date": "2026-08-01", "epsActual": 0.35, "epsEstimated": 0.3},
+        {"date": "2026-11-20", "source": "yahoo", "epsActual": None, "epsEstimated": 0.4},
+        {"date": "2026-08-01", "source": "yahoo", "epsActual": 0.35, "epsEstimated": 0.3},
     ]
     assert earnings_rows(None, date(2026, 11, 4)) == []
 

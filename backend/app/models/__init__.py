@@ -3,6 +3,7 @@
 from app.models.agent_result import AgentResult
 from app.models.agent_run import AgentRun
 from app.models.base import Base
+from app.models.claim import Claim
 from app.models.daily_close import DailyClose
 from app.models.decision_outcome import DecisionOutcome
 from app.models.job_run import JobRun
@@ -17,6 +18,7 @@ __all__ = [
     "AgentResult",
     "AgentRun",
     "Base",
+    "Claim",
     "DailyClose",
     "DecisionOutcome",
     "JobRun",

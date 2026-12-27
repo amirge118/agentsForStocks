@@ -24,14 +24,13 @@ from typing import Any
 
 import pandas as pd
 
+from app.domain.financials import REPORTING_LAG  # a period counts as reported after this
 from app.providers.edgar import EdgarClient
 from app.providers.fmp import FREE_PLAN_MAX_LIMIT, FmpClient
 from app.providers.yfinance import YFinanceClient
 
 logger = logging.getLogger(__name__)
 
-# 10-K: 60-90 days after the fiscal year end; a period counts as reported after this
-REPORTING_LAG = timedelta(days=90)
 # 13F: 45 days after the quarter end
 THIRTEEN_F_LAG = timedelta(days=45)
 # Profile fields that describe the market today, not the company
