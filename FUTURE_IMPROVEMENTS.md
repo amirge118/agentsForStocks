@@ -147,6 +147,7 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 
 ### Data
 - [ ] A free source of quarterly statements, so growth, margin and debt assumptions (T-34) resolve every quarter and not once a year; the architect checks it in T-33 [PRIORITY: MED]
+- [ ] Assumptions (T-34): a quarterly claim whose consensus equals the still-open claim of the quarter before is skipped as a repeat. Resolution (T-46) closes the old one in time; until it runs nightly, consider comparing the due date too (a new rule in ADR-0001) [PRIORITY: MED]
 - [ ] Alpha Vantage as a fallback source when yfinance is unavailable [PRIORITY: MED]
 - [ ] Sector-ETF benchmark (XLK, XLV, ...) as a second alpha in `decision_outcomes`, to separate stock picking from sector beta [PRIORITY: LOW]
 - [ ] Per-market benchmark for alpha by ticker suffix (SPY, `.TA` → TA-35, `.L` → FTSE, ...) [PRIORITY: LOW]

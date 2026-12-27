@@ -238,7 +238,10 @@ def build_container(
     async def reported(symbol: str) -> date | None:
         return latest_report(await fmp.get_earnings_surprises(symbol))
 
-    runner = AgentRunner(session_factory, knowledge, refresh, reported)
+    # The consensus behind a claim comes from the same cached earnings rows the agents read
+    runner = AgentRunner(
+        session_factory, knowledge, refresh, reported, earnings_rows=fmp.get_earnings_surprises
+    )
     orchestrator = PipelineOrchestrator(
         runner,
         registry,

@@ -10,6 +10,7 @@ from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.evidence import Label
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
+from app.domain.claims import ClaimDraft, Consensus, NoClaim, annual_claim, number
 from app.domain.financials import MOAT_KEYWORDS, MarginProfile, margin_profile
 from app.domain.stats import find_keywords, relevant_excerpt
 from app.knowledge.store import Learning
@@ -17,6 +18,8 @@ from app.llm.untrusted import untrusted
 
 # The opening plus the sentences that mention a moat keyword (was: the first 6,000 chars)
 _BUSINESS_CHARS = 3_500
+# How far below its multi-year average the gross margin may fall
+_MARGIN_SLIP_ALLOWED = 0.02
 
 
 class MoatEvidence(BaseModel):
@@ -39,11 +42,30 @@ class MoatData:
     profile: dict
 
 
+def _margin_holds(data: MoatData, result: MoatResult, consensus: Consensus) -> ClaimDraft | NoClaim:
+    """A moat shows as pricing power: the gross margin stays near its multi-year average."""
+    if result.signal != "bullish":
+        return NoClaim("gross_margin", "only a bullish signal assumes the margin lasts")
+    latest = data.ratios[0] if data.ratios else {}
+    margin = number(latest.get("grossProfitMargin"))
+    if margin is None:
+        return NoClaim("gross_margin", "no gross margin for the latest fiscal year")
+    return annual_claim(
+        "gross_margin",
+        "gross_margin",
+        "gte",
+        result.avg_gross_margin - _MARGIN_SLIP_ALLOWED,
+        latest=latest,
+        baseline=margin,
+    )
+
+
 @register_agent(
     "moat",
     description="Competitive advantage: brand, IP, switching costs, margin durability",
     recommendation_weight=15,
     company_only=True,
+    claims=(_margin_holds,),
 )
 class MoatAgent(Agent[MoatData, MoatResult]):
     result_model = MoatResult

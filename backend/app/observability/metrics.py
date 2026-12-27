@@ -42,6 +42,10 @@ agent_fallbacks = _meter.create_counter(
     unit="{judgement}",
     description="Judgements that fell back to the agent's own signal (LLM unavailable)",
 )
+claim_write_failures = _meter.create_counter(
+    "claims.write_failures",
+    description="Agent runs whose claims could not be recorded (the result itself was stored)",
+)
 agent_data_gaps = _meter.create_counter(
     "agent.data_gaps", unit="{run}", description="Agent runs where some inputs came back empty"
 )
