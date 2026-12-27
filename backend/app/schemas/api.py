@@ -127,7 +127,8 @@ class QuestionOut(BaseModel):
 class ExplanationsOut(BaseModel):
     """
     Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's
-    `text` has one `{key}` slot per figure; show each `display` left to right.
+    `text` has one `{key}` slot per figure; show each `display` left to right. A figure
+    shown on its own takes its Hebrew `unit` after it.
     """
 
     model_config = ConfigDict(from_attributes=True)

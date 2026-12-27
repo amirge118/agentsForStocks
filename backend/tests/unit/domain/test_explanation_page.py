@@ -91,3 +91,22 @@ def test_a_kind_that_was_not_stored_is_not_guessed(evidence: dict | None) -> Non
 def test_a_recommendation_without_a_score_has_no_explanation() -> None:
     page = _page({"recommendation": StoredResult(RUN, {"action": "BUY"})})
     assert (page.call.id, page.call.tone) == ("call.unavailable", "no_data")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("results", _PAGES)
+def test_a_hebrew_unit_is_the_one_beside_its_slot(results: dict[str, StoredResult]) -> None:
+    for sentence in _sentences(_page(results)):
+        for figure in sentence.figures:
+            if figure.unit is None:
+                continue
+            assert not re.search(r"[א-ת]", figure.display)
+            assert re.search(r"[א-ת]", figure.unit)
+            # "{days} הימים" takes the article in running text
+            assert f"{{{figure.key}}} {figure.unit}" in sentence.text.replace("} ה", "} ")
+
+
+@pytest.mark.unit
+def test_which_figures_have_a_unit() -> None:
+    units = {f.key: f.unit for s in _sentences(_page(apple())) for f in s.figures if f.unit}
+    assert units == {"market_cap": "טריליון דולר", "swing": "נקודות אחוז", "days": "ימים"}

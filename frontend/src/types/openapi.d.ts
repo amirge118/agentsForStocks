@@ -672,7 +672,8 @@ export interface components {
         /**
          * ExplanationsOut
          * @description Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's
-         *     `text` has one `{key}` slot per figure; show each `display` left to right.
+         *     `text` has one `{key}` slot per figure; show each `display` left to right. A figure
+         *     shown on its own takes its Hebrew `unit` after it.
          */
         ExplanationsOut: {
             call: components["schemas"]["Sentence"];
@@ -710,6 +711,8 @@ export interface components {
             display: string;
             /** Key */
             key: string;
+            /** Unit */
+            unit?: string | null;
             /** Value */
             value: number | string | null;
         };

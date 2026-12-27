@@ -144,9 +144,7 @@ def _profile(a: _Agent, symbol: str) -> list[Sentence]:
     industry = provider_text("industry", a.result.get("industry"))
     sector = provider_text("sector", a.result.get("sector"))
     cap = number(a.result.get("market_cap_b"))
-    market_cap, unit = (None, "")
-    if cap is not None and cap > 0:
-        market_cap, unit = money("market_cap", cap)
+    market_cap = money("market_cap", cap) if cap is not None and cap > 0 else None
     if not (industry or sector or market_cap):
         return [a.missing("profile", "תחום הפעילות ושווי השוק", "profile", "info")]
 
@@ -159,7 +157,7 @@ def _profile(a: _Agent, symbol: str) -> list[Sentence]:
     parts = [f"{subject} פועלת {where}."] if where else []
     if market_cap:
         cap_subject = "שלה" if where else f"של {subject}"
-        parts.append(f"שווי השוק {cap_subject} הוא {{market_cap}} {unit}.")
+        parts.append(f"שווי השוק {cap_subject} הוא {{market_cap}} {market_cap.unit}.")
     for what, figure in (("הענף", industry), ("הסקטור", sector), ("שווי השוק", market_cap)):
         if not figure:
             parts.append(f"אין נתון על {what}.")
@@ -190,7 +188,8 @@ def _gross_margin(a: _Agent) -> list[Sentence]:
         sentences.append(a.missing("margin_swing", "יציבות הרווח הגולמי", "ratios", why=why))
         return sentences
     root = math.sqrt(variance)
-    figure = Figure("swing", root, decimal("swing", root * 100, 1).display)  # in points
+    points = decimal("swing", root * 100, 1).display
+    figure = Figure("swing", root, points, "נקודות אחוז")
     swing = shown(figure) / 100
     if swing <= limit.MARGIN_SWING_STEADY_UP_TO:
         tone, words = "good", "יציב משנה לשנה"
@@ -198,7 +197,7 @@ def _gross_margin(a: _Agent) -> list[Sentence]:
         tone, words = "neutral", "משתנה במידה מתונה משנה לשנה"
     else:
         tone, words = "bad", "לא יציב משנה לשנה"
-    text = f"הרווח הגולמי {words}. התנודה האופיינית היא {{swing}} נקודות אחוז."
+    text = f"הרווח הגולמי {words}. התנודה האופיינית היא {{swing}} {figure.unit}."
     sentences.append(a.say("margin_swing", tone, text, figure))
     return sentences
 
@@ -507,7 +506,7 @@ def _insiders(a: _Agent) -> list[Sentence]:
     signal = str(insider.get("signal"))
     if signal not in _SIGNAL_TONES or insider_data_missing(detail):
         return [a.missing("insiders", "עסקאות של מנהלים", "insider_trades")]
-    days = whole("days", INSIDER_LOOKBACK_DAYS)
+    days = Figure("days", INSIDER_LOOKBACK_DAYS, str(INSIDER_LOOKBACK_DAYS), "ימים")
     if no_recent_insider_trades(detail):
         text = "לא דווחו קניות או מכירות של מנהלים ב-{days} הימים האחרונים."
     elif signal == "bullish":
