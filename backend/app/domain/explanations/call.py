@@ -3,15 +3,17 @@ Why the call differs from what the score alone says (or that it doesn't).
 
 Computed when a recommendation is read, so stored results get it too. Nothing here
 changes a call: the model (and the risk cap) decided it, this only names why. Each
-reason code has one sentence function, which is what a translation replaces.
+reason code has one sentence function.
 """
 
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal, get_args
 
+from app.domain.explanations.sentence import Figure, Sentence, whole
 from app.domain.scoring import (
     BUY_THRESHOLD,
     MIN_ANALYSTS_FOR_CONVICTION,
@@ -22,6 +24,8 @@ from app.domain.scoring import (
 )
 
 ReasonCode = Literal["thin_evidence", "rule", "risk_cap", "model"]
+
+ACTION_WORDS: dict[Action, str] = {"BUY": "קנייה", "HOLD": "החזקה", "SELL": "מכירה"}
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,7 @@ class CallExplanation:
 
 @dataclass(frozen=True)
 class _Facts:
+    code: ReasonCode
     action: Action
     score: float
     score_action: Action
@@ -56,6 +61,39 @@ def explain_call(
     None when the stored result has no score or an unknown action: there is nothing to
     compare. The first matching code wins.
     """
+    facts = _facts(action, score, analysts_reported, risk_override_applied, reasoning_replaced)
+    if facts is None:
+        return None
+    return CallExplanation(
+        facts.code,
+        facts.score_action,
+        facts.against_score,
+        analysts_reported,
+        _sentence(facts, None).filled(),
+    )
+
+
+def call_sentence(
+    *,
+    action: object,
+    score: object,
+    analysts_reported: int,
+    risk_override_applied: bool,
+    reasoning_replaced: bool,
+    data_date: date,
+) -> Sentence | None:
+    """The same explanation with its figures apart, for /explanations."""
+    facts = _facts(action, score, analysts_reported, risk_override_applied, reasoning_replaced)
+    return None if facts is None else _sentence(facts, data_date)
+
+
+def _facts(
+    action: object,
+    score: object,
+    analysts_reported: int,
+    risk_override_applied: bool,
+    reasoning_replaced: bool,
+) -> _Facts | None:
     known = next((a for a in get_args(Action) if a == action), None)
     if known is None or isinstance(score, bool) or not isinstance(score, int | float):
         return None
@@ -77,7 +115,8 @@ def explain_call(
     # A score that prints as 0.0 has no direction to go against (float residue)
     side = 0.0 if _rounded(score) == 0 else score
     against = (known == "SELL" and side > 0) or (known == "BUY" and side < 0)
-    facts = _Facts(
+    return _Facts(
+        code,
         known,
         score,
         score_action,
@@ -86,7 +125,6 @@ def explain_call(
         reasoning_replaced,
         risk_override_applied,
     )
-    return CallExplanation(code, score_action, against, analysts_reported, _SENTENCES[code](facts))
 
 
 def _rounded(score: float, step: str = "0.1") -> Decimal:
@@ -110,49 +148,71 @@ def _signed(score: float) -> str:
     return f"{rounded:+}"
 
 
-def _opening(f: _Facts) -> str:
-    opening = f"The score alone says {f.score_action} ({_signed(f.score)})."
-    if f.against_score:
-        opening += " The call goes against the direction of the score."
-    return opening
-
-
-def _thin_evidence(f: _Facts) -> str:
-    analysts = "analyst" if f.analysts_reported == 1 else "analysts"
-    return (
-        f"{_opening(f)} Only {f.analysts_reported} {analysts} reported, too few to rely on it: "
-        f"a call needs at least {MIN_ANALYSTS_FOR_CONVICTION}."
+def _sentence(facts: _Facts, data_date: date | None) -> Sentence:
+    body, extra = _SENTENCES[facts.code](facts)
+    opening = f"לפי הציון לבדו, שהוא {{score}}, הקריאה היא {ACTION_WORDS[facts.score_action]}."
+    if facts.against_score:
+        opening += " הקריאה בפועל הולכת נגד כיוון הציון."
+    return Sentence(
+        f"call.{facts.code}",
+        "recommendation",
+        data_date,
+        "neutral",  # a call is never good or bad (docs/DESIGN.md decision 5)
+        f"{opening} {body}",
+        (Figure("score", facts.score, _signed(facts.score)), *extra),
     )
 
 
-def _rule(f: _Facts) -> str:
-    return f"{_opening(f)} The call follows it."
+_Body = tuple[str, tuple[Figure, ...]]
 
 
-def _risk_cap(f: _Facts) -> str:
+def _thin_evidence(f: _Facts) -> _Body:
+    figures: tuple[Figure, ...] = (whole("needed", MIN_ANALYSTS_FOR_CONVICTION),)
+    if f.analysts_reported == 0:
+        reported = "אף סוכן לא דיווח"
+    elif f.analysts_reported == 1:
+        reported = "רק סוכן אחד דיווח"
+    else:
+        reported = "רק {reported} סוכנים דיווחו"
+        figures = (whole("reported", f.analysts_reported), *figures)
+    text = f"{reported}, וזה מעט מדי כדי להסתמך על התוצאה. " "לקריאה נדרשים לפחות {needed} סוכנים."
+    if f.action != f.score_action:
+        text += f" הקריאה בפועל היא {ACTION_WORDS[f.action]}."
+    return text, figures
+
+
+def _rule(f: _Facts) -> _Body:
+    return "זו גם הקריאה בפועל.", ()
+
+
+def _risk_cap(f: _Facts) -> _Body:
     return (
-        f"{_opening(f)} The call is HOLD because the risk analyst is bearish with high confidence."
+        "הקריאה בפועל היא החזקה, כי הסוכן שבודק סיכונים נתן סימן שלילי בביטחון גבוה.",
+        (),
     )
 
 
-def _model(f: _Facts) -> str:
+def _model(f: _Facts) -> _Body:
     # With the cap on, a HOLD against a SELL score may be the model's own or a capped BUY;
     # the stored result can't tell them apart
     if f.risk_override_applied and f.action == "HOLD":
-        stored = "the stored reason"
-        if f.reasoning_replaced:
-            stored = "the stored reason failed the compliance review and was replaced with"
-        return f"{_opening(f)} The call was held at HOLD by the risk cap or by the model; {stored}:"
+        stored = (
+            "הנימוק השמור לא עבר את בדיקת התקינות, ובמקומו מופיע הטקסט הזה"
+            if f.reasoning_replaced
+            else "זה הנימוק השמור"
+        )
+        text = "הקריאה נשארה החזקה, בגלל מגבלת הסיכון או בהחלטת המודל."
+        return f"{text} {stored}:", ()
     # A reason that failed the compliance review was replaced, so it isn't the model's
     reason = (
-        "its reason failed the compliance review and was replaced with"
+        "הנימוק שלו לא עבר את בדיקת התקינות, ובמקומו מופיע הטקסט הזה"
         if f.reasoning_replaced
-        else "the reason it gave"
+        else "זה הנימוק שלו"
     )
-    return f"{_opening(f)} The model chose {f.action}; {reason}:"
+    return f"המודל בחר בקריאת {ACTION_WORDS[f.action]}. {reason}:", ()
 
 
-_SENTENCES: dict[ReasonCode, Callable[[_Facts], str]] = {
+_SENTENCES: dict[ReasonCode, Callable[[_Facts], _Body]] = {
     "thin_evidence": _thin_evidence,
     "rule": _rule,
     "risk_cap": _risk_cap,

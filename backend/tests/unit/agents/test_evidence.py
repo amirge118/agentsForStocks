@@ -293,6 +293,7 @@ async def test_the_smaller_figures_of_the_other_agents(session_factory) -> None:
         "market_cap": 2.0e12,
         "trailing_pe": 28.0,
         "forward_pe": 25.0,
+        "quote_type": INFO.get("quoteType"),
     }
     for name in ("fundamentals", "technicals"):
         assert all((await _stored(session_factory, name))["evidence"].values())

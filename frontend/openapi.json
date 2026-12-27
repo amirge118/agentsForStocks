@@ -554,6 +554,44 @@
         "title": "ContributionView",
         "type": "object"
       },
+      "ExplanationsOut": {
+        "description": "Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's\n`text` has one `{key}` slot per figure; show each `display` left to right.",
+        "properties": {
+          "call": {
+            "$ref": "#/components/schemas/Sentence"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "questions": {
+            "description": "Always seven, in page order",
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "run_date": {
+            "format": "date",
+            "title": "Run Date",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "run_date",
+          "call",
+          "disclaimer",
+          "questions"
+        ],
+        "title": "ExplanationsOut",
+        "type": "object"
+      },
       "ExposureOut": {
         "properties": {
           "actions": {
@@ -589,6 +627,39 @@
           "changed"
         ],
         "title": "ExposureOut",
+        "type": "object"
+      },
+      "Figure": {
+        "properties": {
+          "display": {
+            "title": "Display",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "display"
+        ],
+        "title": "Figure",
         "type": "object"
       },
       "FilingNewsLineOut": {
@@ -1801,6 +1872,36 @@
         "title": "PriceHistory",
         "type": "object"
       },
+      "QuestionOut": {
+        "properties": {
+          "id": {
+            "enum": [
+              "company",
+              "business",
+              "growth",
+              "price",
+              "risk",
+              "now",
+              "change_mind"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Sentences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "sentences"
+        ],
+        "title": "QuestionOut",
+        "type": "object"
+      },
       "Recommendation": {
         "properties": {
           "action": {
@@ -2120,6 +2221,68 @@
           "target_pct"
         ],
         "title": "SectorTargetOut",
+        "type": "object"
+      },
+      "Sentence": {
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent"
+          },
+          "data_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Date"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "tone": {
+            "enum": [
+              "good",
+              "bad",
+              "neutral",
+              "no_data"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "data_date",
+          "tone",
+          "text",
+          "figures"
+        ],
+        "title": "Sentence",
         "type": "object"
       },
       "SymbolFilingNews": {
@@ -3604,6 +3767,55 @@
           }
         ],
         "summary": "List Symbols",
+        "tags": [
+          "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/{symbol}/explanations": {
+      "get": {
+        "operationId": "get_explanations_api_v1_symbols__symbol__explanations_get",
+        "parameters": [
+          {
+            "description": "Ticker, e.g. AAPL or BRK.B",
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "description": "Ticker, e.g. AAPL or BRK.B",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Explanations",
         "tags": [
           "symbols"
         ]

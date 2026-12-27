@@ -112,6 +112,26 @@ class AgentResultRepository:
         rows = (await self._session.execute(stmt)).scalars().all()
         return {row.symbol: row for row in rows}
 
+    async def latest_per_agent(self, symbol: str) -> dict[str, AgentResult]:
+        """{agent_type: its most recent row} for one symbol — one query for a whole page."""
+        latest = (
+            select(AgentResult.agent_type, func.max(AgentResult.run_date).label("run_date"))
+            .where(AgentResult.symbol == symbol)
+            .group_by(AgentResult.agent_type)
+            .subquery()
+        )
+        stmt = (
+            select(AgentResult)
+            .join(
+                latest,
+                (AgentResult.agent_type == latest.c.agent_type)
+                & (AgentResult.run_date == latest.c.run_date),
+            )
+            .where(AgentResult.symbol == symbol)
+        )
+        rows = (await self._session.execute(stmt)).scalars().all()
+        return {row.agent_type: row for row in rows}
+
     async def list_for_symbol(
         self,
         symbol: str,
