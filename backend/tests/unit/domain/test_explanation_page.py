@@ -109,4 +109,9 @@ def test_a_hebrew_unit_is_the_one_beside_its_slot(results: dict[str, StoredResul
 @pytest.mark.unit
 def test_which_figures_have_a_unit() -> None:
     units = {f.key: f.unit for s in _sentences(_page(apple())) for f in s.figures if f.unit}
-    assert units == {"market_cap": "טריליון דולר", "swing": "נקודות אחוז", "days": "ימים"}
+    assert units == {
+        "market_cap": "טריליון דולר",
+        "swing": "נקודות אחוז",
+        "days": "ימים",
+        "distance": "נקודות",
+    }

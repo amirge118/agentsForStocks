@@ -5,6 +5,8 @@ from datetime import date
 
 from app.domain.assets import is_fund
 from app.domain.explanations.call import call_sentence
+from app.domain.explanations.change_mind import QUESTION as CHANGE_MIND
+from app.domain.explanations.change_mind import change_mind
 from app.domain.explanations.questions import (
     Results,
     StoredResult,
@@ -47,7 +49,10 @@ def explain_symbol(symbol: str, results: Results, today: date) -> Explanations:
     else:
         run_date = recommendation.run_date if recommendation else newest
         call = _call(recommendation)
-        questions = company_questions(symbol, results, today)
+        questions = [
+            (question, change_mind(results, today) if question == CHANGE_MIND else said)
+            for question, said in company_questions(symbol, results, today)
+        ]
     return Explanations(
         symbol, run_date, call, DISCLAIMER, [Question(qid, said) for qid, said in questions]
     )

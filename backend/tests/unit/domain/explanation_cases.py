@@ -4,6 +4,7 @@ from datetime import date
 from typing import Any
 
 from app.domain.explanations.questions import StoredResult
+from app.domain.scoring import threshold_signal, to_action, weighted_score
 
 RUN = date(2026, 12, 24)
 TODAY = date(2026, 12, 27)
@@ -13,16 +14,53 @@ def _stored(results: dict[str, dict[str, Any]]) -> dict[str, StoredResult]:
     return {name: StoredResult(RUN, result) for name, result in results.items()}
 
 
+WEIGHTS = {
+    "financial_history": 20.0,
+    "valuation": 20.0,
+    "moat": 15.0,
+    "risk": 15.0,
+    "broad_analysis": 10.0,
+    "growth": 10.0,
+    "institutional": 5.0,
+    "earnings": 5.0,
+}
+
+
+def recommendation(
+    analysts: dict[str, tuple[str, float]], action: str | None = None, **changes: Any
+) -> dict[str, Any]:
+    """A stored recommendation as the agent writes it; analysts not named didn't report."""
+    results = {a: {"signal": s, "confidence": c} for a, (s, c) in analysts.items()}
+    scored = weighted_score(results, WEIGHTS)
+    return {
+        "action": action or to_action(scored.base_signal),
+        "weighted_score": scored.score,
+        "agents_available": len(results),
+        "risk_override_applied": scored.base_signal != threshold_signal(scored.score),
+        "compliance": {"status": "pass"},
+        "agent_breakdown": [
+            {"agent": c.agent, "signal": c.signal, "confidence": c.confidence, "weight": c.weight}
+            for c in scored.contributions
+        ],
+        **changes,
+    }
+
+
 def apple() -> dict[str, StoredResult]:
     return _stored(
         {
-            "recommendation": {
-                "action": "HOLD",
-                "weighted_score": 34.5,
-                "agents_available": 8,
-                "risk_override_applied": True,
-                "compliance": {"status": "pass"},
-            },
+            "recommendation": recommendation(
+                {
+                    "financial_history": ("bullish", 80),
+                    "valuation": ("neutral", 50),
+                    "moat": ("bullish", 90),
+                    "risk": ("bearish", 80),
+                    "broad_analysis": ("bullish", 70),
+                    "growth": ("bullish", 60),
+                    "institutional": ("neutral", 50),
+                    "earnings": ("bullish", 80),
+                }
+            ),
             "broad_analysis": {
                 "company_name": "Apple Inc.",
                 "industry": "Consumer Electronics",
@@ -73,13 +111,19 @@ def bank() -> dict[str, StoredResult]:
     """A lender: no gross margin, no current ratio, a model that fits weakly."""
     return _stored(
         {
-            "recommendation": {
-                "action": "SELL",
-                "weighted_score": 9.75,
-                "agents_available": 8,
-                "risk_override_applied": False,
-                "compliance": {"status": "pass"},
-            },
+            "recommendation": recommendation(
+                {
+                    "financial_history": ("bullish", 60),
+                    "valuation": ("neutral", 50),
+                    "moat": ("neutral", 50),
+                    "risk": ("bearish", 15),
+                    "broad_analysis": ("neutral", 50),
+                    "growth": ("neutral", 50),
+                    "institutional": ("neutral", 50),
+                    "earnings": ("neutral", 50),
+                },
+                action="SELL",
+            ),
             "broad_analysis": {
                 "company_name": "JPMorgan Chase & Co.",
                 "industry": "Banks - Diversified",
