@@ -37,12 +37,12 @@ describe("AddSymbolForm", () => {
     const { queryClient } = renderWithProviders(<AddSymbolForm />, { watchlist: repo, symbols: symbols() })
     const invalidate = jest.spyOn(queryClient, "invalidateQueries")
 
-    const input = screen.getByLabelText("Ticker symbol")
+    const input = screen.getByLabelText("סימול המניה")
     await userEvent.type(input, " nvda ")
-    await userEvent.click(screen.getByRole("button", { name: "Add" }))
+    await userEvent.click(screen.getByRole("button", { name: "הוספה" }))
 
     await waitFor(() => expect(repo.add).toHaveBeenCalledWith("NVDA"))
-    expect(await screen.findByText("NVDA added")).toBeInTheDocument()
+    expect(await screen.findByText("המניה NVDA נוספה")).toBeInTheDocument()
     expect(input).toHaveValue("")
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["symbols"] })
   })
@@ -51,10 +51,10 @@ describe("AddSymbolForm", () => {
     const repo = watchlist()
     renderWithProviders(<AddSymbolForm />, { watchlist: repo })
 
-    await userEvent.type(screen.getByLabelText("Ticker symbol"), "BAD$")
-    await userEvent.click(screen.getByRole("button", { name: "Add" }))
+    await userEvent.type(screen.getByLabelText("סימול המניה"), "BAD$")
+    await userEvent.click(screen.getByRole("button", { name: "הוספה" }))
 
-    expect(screen.getByText("Letters, digits and “.” only, up to 10.")).toBeInTheDocument()
+    expect(screen.getByText("רק אותיות באנגלית, ספרות ונקודה, עד 10 תווים.")).toBeInTheDocument()
     expect(repo.add).not.toHaveBeenCalled()
   })
 
@@ -62,12 +62,12 @@ describe("AddSymbolForm", () => {
     const repo = watchlist({ add: () => Promise.reject(new ApiError("AAPL is already on the watchlist", 409)) })
     renderWithProviders(<AddSymbolForm />, { watchlist: repo })
 
-    await userEvent.type(screen.getByLabelText("Ticker symbol"), "AAPL")
-    await userEvent.click(screen.getByRole("button", { name: "Add" }))
+    await userEvent.type(screen.getByLabelText("סימול המניה"), "AAPL")
+    await userEvent.click(screen.getByRole("button", { name: "הוספה" }))
 
-    expect(await screen.findByText("Could not add the symbol")).toBeInTheDocument()
+    expect(await screen.findByText("לא הצלחנו להוסיף את המניה")).toBeInTheDocument()
     expect(screen.getByText("AAPL is already on the watchlist")).toBeInTheDocument()
-    expect(screen.getByLabelText("Ticker symbol")).toHaveValue("AAPL")
+    expect(screen.getByLabelText("סימול המניה")).toHaveValue("AAPL")
   })
 })
 
@@ -76,9 +76,9 @@ describe("WatchlistTable controls", () => {
     const repo = watchlist()
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
-    expect(await screen.findByRole("button", { name: "Move AAPL up" })).toBeDisabled()
-    expect(screen.getByRole("button", { name: "Move MSFT down" })).toBeDisabled()
-    await userEvent.click(screen.getByRole("button", { name: "Move AAPL down" }))
+    expect(await screen.findByRole("button", { name: "העברת AAPL למעלה" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "העברת MSFT למטה" })).toBeDisabled()
+    await userEvent.click(screen.getByRole("button", { name: "העברת AAPL למטה" }))
     await waitFor(() => expect(repo.reorder).toHaveBeenCalledWith(["MSFT", "AAPL"]))
   })
 
@@ -86,13 +86,13 @@ describe("WatchlistTable controls", () => {
     const repo = watchlist()
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
-    await userEvent.click(await screen.findByRole("button", { name: "Remove AAPL" }))
-    await userEvent.click(screen.getByRole("button", { name: "Keep" }))
+    await userEvent.click(await screen.findByRole("button", { name: "הסרת AAPL" }))
+    await userEvent.click(screen.getByRole("button", { name: "להשאיר" }))
     expect(repo.remove).not.toHaveBeenCalled()
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove AAPL" }))
+    await userEvent.click(screen.getByRole("button", { name: "הסרת AAPL" }))
     const row = screen.getByRole("row", { name: /AAPL/ })
-    await userEvent.click(within(row).getByRole("button", { name: "Remove AAPL" }))
+    await userEvent.click(within(row).getByRole("button", { name: "הסרת AAPL" }))
     await waitFor(() => expect(repo.remove).toHaveBeenCalledWith("AAPL"))
   })
 
@@ -100,13 +100,13 @@ describe("WatchlistTable controls", () => {
     const repo = watchlist({ reorder: () => Promise.reject(new Error("set mismatch")) })
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
-    await userEvent.click(await screen.findByRole("button", { name: "Move MSFT up" }))
-    expect(await screen.findByText("Could not reorder the watchlist")).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole("button", { name: "העברת MSFT למעלה" }))
+    expect(await screen.findByText("לא הצלחנו לשנות את הסדר")).toBeInTheDocument()
   })
 
   it("explains an empty watchlist", async () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols({ getAll: async () => [] }) })
-    expect(await screen.findByText(/The watchlist is empty/)).toHaveAttribute("role", "status")
+    expect(await screen.findByText(/רשימת המעקב ריקה/)).toHaveAttribute("role", "status")
   })
 })
 
@@ -115,22 +115,22 @@ describe("WatchlistTable on a phone and by drag", () => {
     const repo = watchlist()
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
-    await userEvent.click(await screen.findByRole("button", { name: "Actions for AAPL" }))
-    expect(screen.getByRole("menuitem", { name: "Move up" })).toHaveAttribute("aria-disabled", "true")
-    await userEvent.click(screen.getByRole("menuitem", { name: "Move down" }))
+    await userEvent.click(await screen.findByRole("button", { name: "פעולות עבור AAPL" }))
+    expect(screen.getByRole("menuitem", { name: "למעלה" })).toHaveAttribute("aria-disabled", "true")
+    await userEvent.click(screen.getByRole("menuitem", { name: "למטה" }))
     await waitFor(() => expect(repo.reorder).toHaveBeenCalledWith(["MSFT", "AAPL"]))
 
-    await userEvent.click(screen.getByRole("button", { name: "Actions for MSFT" }))
-    await userEvent.click(screen.getByRole("menuitem", { name: "Remove…" }))
-    await userEvent.click(screen.getByRole("button", { name: "Remove MSFT" }))
+    await userEvent.click(screen.getByRole("button", { name: "פעולות עבור MSFT" }))
+    await userEvent.click(screen.getByRole("menuitem", { name: "הסרה…" }))
+    await userEvent.click(screen.getByRole("button", { name: "הסרת MSFT" }))
     await waitFor(() => expect(repo.remove).toHaveBeenCalledWith("MSFT"))
   })
 
   it("gives every row a drag handle that the keyboard can lift", async () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: watchlist() })
-    const handle = await screen.findByRole("button", { name: "Reorder AAPL" })
-    expect(handle).toHaveAttribute("aria-roledescription", "sortable")
-    expect(screen.getByRole("button", { name: "Reorder MSFT" })).toBeInTheDocument()
+    const handle = await screen.findByRole("button", { name: "שינוי המיקום של AAPL" })
+    expect(handle).toHaveAttribute("aria-roledescription", "פריט שאפשר לסדר")
+    expect(screen.getByRole("button", { name: "שינוי המיקום של MSFT" })).toBeInTheDocument()
   })
 
   it("moves the rows at once and puts them back when the reorder fails", async () => {
@@ -138,12 +138,12 @@ describe("WatchlistTable on a phone and by drag", () => {
     const repo = watchlist({ reorder: () => new Promise((_, reject) => (fail = reject)) })
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
-    await userEvent.click(await screen.findByRole("button", { name: "Move MSFT up" }))
+    await userEvent.click(await screen.findByRole("button", { name: "העברת MSFT למעלה" }))
     const order = () => screen.getAllByRole("link").map((a) => a.textContent)
     await waitFor(() => expect(order()).toEqual(["MSFT", "AAPL"]))
 
     await act(async () => fail(new Error("set mismatch")))
-    expect(await screen.findByText("Could not reorder the watchlist")).toBeInTheDocument()
+    expect(await screen.findByText("לא הצלחנו לשנות את הסדר")).toBeInTheDocument()
     await waitFor(() => expect(order()).toEqual(["AAPL", "MSFT"]))
   })
 })
@@ -152,12 +152,12 @@ describe("ScoreSparkline", () => {
   it("summarises the score trend for screen readers", async () => {
     const history = agentResults.filter((r) => r.agent_type === "recommendation")
     renderWithProviders(<ScoreSparkline symbol="AAPL" />, { symbols: symbols({ getResults: async () => history }) })
-    expect(await screen.findByRole("img")).toHaveAccessibleName("Score trend over 3 runs: -20.0 to +42.5")
+    expect(await screen.findByRole("img")).toHaveAccessibleName("מגמת הציון ב-3 הרצות: מ--20.0 עד +42.5")
   })
 
   it("says so when there are fewer than two runs", async () => {
     const one = agentResults.slice(0, 1)
     renderWithProviders(<ScoreSparkline symbol="AAPL" />, { symbols: symbols({ getResults: async () => one }) })
-    expect(await screen.findByText("Not enough runs")).toBeInTheDocument()
+    expect(await screen.findByText("אין מספיק הרצות")).toBeInTheDocument()
   })
 })

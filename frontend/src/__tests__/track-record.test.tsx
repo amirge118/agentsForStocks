@@ -26,7 +26,7 @@ describe("TrackRecordTable", () => {
     renderWithProviders(<TrackRecordTable />, {
       outcomes: outcomes({ getTrackRecord: () => pending() }),
     })
-    expect(screen.getByLabelText("Loading track record")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען את ביצועי העבר")).toBeInTheDocument()
   })
 
   it("shows the error", async () => {
@@ -40,43 +40,43 @@ describe("TrackRecordTable", () => {
   it("explains an empty record", async () => {
     const getTrackRecord = jest.fn(async () => ({ ...trackRecord, agents: [] }))
     renderWithProviders(<TrackRecordTable />, { outcomes: outcomes({ getTrackRecord }) })
-    expect(await screen.findByText(/No settled calls yet. 4 outcomes are pending/)).toBeInTheDocument()
+    expect(await screen.findByText(/עדיין אין קריאות שאפשר לשפוט. ממתינות: 4/)).toBeInTheDocument()
   })
 
   it("renders each agent, per signal and per confidence, and switches horizon", async () => {
     const repo = outcomes()
     renderWithProviders(<TrackRecordTable />, { outcomes: repo })
 
-    const table = await screen.findByRole("table", { name: "Track record" })
-    const rec = within(table).getByText("recommendation").closest("tr") as HTMLElement
-    expect(within(rec).getByText("67% of 36 independent calls")).toBeInTheDocument()
-    expect(within(rec).getByText("410 daily rows")).toBeInTheDocument()
-    expect(within(rec).getByText("+1.23%")).toHaveClass("text-ok")
-    expect(within(rec).getByText("100% of 30")).toBeInTheDocument() // bullish
-    expect(within(rec).getByText("0 right of 6")).toBeInTheDocument() // bearish: too few
-    const history = within(table).getByText("financial history").closest("tr") as HTMLElement
+    const table = await screen.findByRole("table", { name: "ביצועי עבר לפי סוכן" })
+    const rec = within(table).getByText("המלצה").closest("tr") as HTMLElement
+    expect(within(rec).getByText("67%").closest("td")).toHaveTextContent("67% מתוך 36 קריאות בלתי תלויות")
+    expect(within(rec).getByText("410 שורות יומיות")).toBeInTheDocument()
+    expect(within(rec).getByText("+1.23%").closest("td")).toHaveClass("text-ok")
+    expect(within(rec).getByText("100%").parentElement).toHaveTextContent("100% מתוך 30") // bullish
+    expect(within(rec).getByText("0 מתוך 6")).toBeInTheDocument() // bearish: too few
+    const history = within(table).getByText("היסטוריה פיננסית").closest("tr") as HTMLElement
     expect(
       within(history).getByText(
-        "6 right of 9 independent calls (48 daily rows). Too few for a percentage.",
+        "צדקנו ב-6 מתוך 9 קריאות בלתי תלויות (48 שורות יומיות). מעט מדי לאחוז.",
       ),
     ).toBeInTheDocument()
     expect(history).not.toHaveTextContent("%")
 
-    const calibration = screen.getByRole("table", { name: "Calibration" })
+    const calibration = screen.getByRole("table", { name: "דיוק לפי רמת ביטחון" })
     expect(within(calibration).getByText("80-100%")).toBeInTheDocument()
-    expect(within(screen.getByLabelText("Outcomes")).getByText("12")).toBeInTheDocument()
+    expect(within(screen.getByLabelText("סיכום הקריאות")).getByText("12")).toBeInTheDocument()
     expect(repo.getTrackRecord).toHaveBeenLastCalledWith(20)
 
-    await userEvent.click(screen.getByRole("button", { name: "1 week" }))
+    await userEvent.click(screen.getByRole("button", { name: "שבוע" }))
     expect(repo.getTrackRecord).toHaveBeenLastCalledWith(5)
-    expect(screen.getByRole("button", { name: "1 week" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "שבוע" })).toHaveAttribute("aria-pressed", "true")
   })
 })
 
 describe("TrackRecordCard", () => {
   it("shows a skeleton while loading", () => {
     renderWithProviders(<TrackRecordCard symbol="AAPL" />, { symbols: symbols(() => pending()) })
-    expect(screen.getByLabelText("Loading track record")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען את ביצועי העבר")).toBeInTheDocument()
   })
 
   it("shows the error", async () => {
@@ -84,40 +84,40 @@ describe("TrackRecordCard", () => {
       throw new Error("nope")
     })
     renderWithProviders(<TrackRecordCard symbol="AAPL" />, { symbols: symbols(getOutcomes) })
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the track record: nope")
+    expect(await screen.findByRole("alert")).toHaveTextContent("לא הצלחנו לטעון את ביצועי העבר: nope")
   })
 
   it("explains that nothing has settled yet", async () => {
     const getOutcomes = jest.fn(async () => ({ ...symbolTrackRecord, calls: [] }))
     renderWithProviders(<TrackRecordCard symbol="AAPL" />, { symbols: symbols(getOutcomes) })
-    expect(await screen.findByText(/No settled calls yet \(2 pending\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/עדיין אין קריאות שאפשר לשפוט. ממתינות: 2/)).toBeInTheDocument()
   })
 
   it("lists past calls with their alpha and result", async () => {
     const getOutcomes = jest.fn(async () => symbolTrackRecord)
     renderWithProviders(<TrackRecordCard symbol="AAPL" />, { symbols: symbols(getOutcomes) })
 
-    const table = await screen.findByRole("table", { name: "Past recommendations" })
+    const table = await screen.findByRole("table", { name: "קריאות קודמות" })
     const [, newest, repeat, oldest] = within(table).getAllByRole("row") as [
       HTMLElement,
       HTMLElement,
       HTMLElement,
       HTMLElement,
     ]
-    expect(within(newest).getByText("Counted")).toBeInTheDocument()
-    expect(within(repeat).getByText("Not counted")).toBeInTheDocument()
-    expect(within(newest).getByText("Sep 30, 2026")).toBeInTheDocument()
-    expect(within(newest).getByText("Wrong")).toHaveClass("text-bad")
+    expect(within(newest).getByText("נספרה")).toBeInTheDocument()
+    expect(within(repeat).getByText("לא נספרה")).toBeInTheDocument()
+    expect(within(newest).getByText("30.09.2026")).toBeInTheDocument()
+    expect(within(newest).getByText("טעינו")).toHaveClass("text-bad")
     expect(within(newest).getByText("SPY +1.20%")).toBeInTheDocument()
-    expect(within(oldest).getByText("Right")).toHaveClass("text-ok")
-    expect(within(oldest).getByText("+2.80%")).toHaveClass("text-ok")
+    expect(within(oldest).getByText("צדקנו")).toHaveClass("text-ok")
+    expect(within(oldest).getByText("+2.80%").closest("td")).toHaveClass("text-ok")
     expect(
-      screen.getByText(/1 right of 2 independent calls \(3 daily rows\). Too few for a percentage./),
+      screen.getByText(/צדקנו ב-1 מתוך 2 קריאות בלתי תלויות \(3 שורות יומיות\). מעט מדי לאחוז./),
     ).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /Show all/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /להציג את כל/ })).not.toBeInTheDocument()
     expect(getOutcomes).toHaveBeenLastCalledWith("AAPL", 20)
 
-    await userEvent.click(screen.getByRole("button", { name: "3 months" }))
+    await userEvent.click(screen.getByRole("button", { name: "3 חודשים" }))
     expect(getOutcomes).toHaveBeenLastCalledWith("AAPL", 60)
   })
 
@@ -129,9 +129,9 @@ describe("TrackRecordCard", () => {
     }))
     renderWithProviders(<TrackRecordCard symbol="AAPL" />, { symbols: symbols(getOutcomes) })
 
-    const summary = await screen.findByText(/still pending/)
+    const summary = await screen.findByText(/עדיין ממתינות/)
     expect(summary).toHaveTextContent(
-      "Right on 20 of 32 independent calls (63%; 400 daily rows); following them captured +0.45% alpha per call.",
+      "צדקנו ב-20 מתוך 32 קריאות בלתי תלויות (63%; 400 שורות יומיות). מי שפעל לפיהן קיבל בממוצע אלפא (alpha) +0.45% לכל קריאה.",
     )
   })
 
@@ -144,9 +144,9 @@ describe("TrackRecordCard", () => {
     const getOutcomes = jest.fn(async () => ({ ...symbolTrackRecord, calls }))
     renderWithProviders(<TrackRecordCard symbol="AAPL" />, { symbols: symbols(getOutcomes) })
 
-    const table = await screen.findByRole("table", { name: "Past recommendations" })
+    const table = await screen.findByRole("table", { name: "קריאות קודמות" })
     expect(within(table).getAllByRole("row")).toHaveLength(11)
-    await userEvent.click(screen.getByRole("button", { name: "Show all 14 rows" }))
+    await userEvent.click(screen.getByRole("button", { name: "להציג את כל השורות (14)" }))
     expect(within(table).getAllByRole("row")).toHaveLength(15)
   })
 })

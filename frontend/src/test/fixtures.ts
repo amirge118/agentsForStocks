@@ -26,7 +26,8 @@ export const recommendation: Recommendation = {
   needs_review: [],
   risk_override_applied: false,
   compliance: { status: "pass", findings: [], original_reasoning: null },
-  disclaimer: "This is an automated analysis for informational purposes only and is not investment advice.",
+  disclaimer:
+    "This is an automated analysis for informational purposes only and is not investment advice. All investing involves risk, including possible loss of principal. Past performance is not a guarantee of future results.",
   agent_breakdown: [
     { agent: "moat", signal: "bullish", confidence: 80, weight: 15, contribution: 12, reasoning: "brand", needs_review: false },
     { agent: "risk", signal: "bearish", confidence: 40, weight: 15, contribution: -6, reasoning: "litigation", needs_review: false },

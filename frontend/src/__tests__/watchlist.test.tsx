@@ -20,7 +20,7 @@ function symbols(getAll: SymbolRepository["getAll"]): SymbolRepository {
 describe("WatchlistTable", () => {
   it("shows skeletons while loading", () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols(() => pending()) })
-    expect(screen.getByLabelText("Loading watchlist")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען את רשימת המעקב")).toBeInTheDocument()
   })
 
   it("shows the error with a retry button", async () => {
@@ -31,7 +31,7 @@ describe("WatchlistTable", () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols(getAll) })
 
     expect(await screen.findByRole("alert")).toHaveTextContent("backend down")
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await userEvent.click(screen.getByRole("button", { name: "ניסיון חוזר" }))
     expect(await screen.findByText("AAPL")).toBeInTheDocument()
   })
 
@@ -40,18 +40,20 @@ describe("WatchlistTable", () => {
 
     const link = await screen.findByRole("link", { name: "AAPL" })
     expect(link).toHaveAttribute("href", "/symbols/AAPL")
-    expect(screen.getByText("BUY")).toHaveClass("text-ok")
-    expect(screen.getByText("+42.5")).toHaveClass("text-ok")
-    expect(screen.getByText("72%")).toBeInTheDocument()
-    expect(screen.getByText("Oct 23, 2026")).toBeInTheDocument()
-    expect(screen.getByText("Not analysed yet")).toBeInTheDocument()
+    const call = screen.getByText("BUY").parentElement
+    expect(call).toHaveTextContent("קנייה BUY")
+    expect(call).toHaveClass("text-ok")
+    expect(screen.getByText("+42.5").parentElement).toHaveClass("text-ok")
+    expect(screen.getAllByText("72%")[0]).toHaveAttribute("dir", "ltr")
+    expect(screen.getAllByText("23.10.2026")[0]).toHaveAttribute("dir", "ltr")
+    expect(screen.getByText("עוד לא נותח")).toBeInTheDocument()
   })
 
   it("shows the disclaimer once and no compliance marker when the review passed", async () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols(async () => overview) })
 
-    expect(await screen.findByText(recommendation.disclaimer)).toBeInTheDocument()
-    expect(screen.queryByLabelText(/^Compliance:/)).not.toBeInTheDocument()
+    expect(await screen.findByText(/ואינו ייעוץ השקעות/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^בדיקת ניסוח:/)).not.toBeInTheDocument()
   })
 
   it("marks rows that need review, with the reasons", async () => {
@@ -59,7 +61,7 @@ describe("WatchlistTable", () => {
     renderWithProviders(<WatchlistTable />, {
       symbols: symbols(async () => [{ symbol: "AAPL", recommendation: shaky }]),
     })
-    expect(await screen.findByLabelText("Needs review: only 2/8 analysts reported")).toBeInTheDocument()
+    expect(await screen.findByLabelText("צריך בדיקה: only 2/8 analysts reported")).toBeInTheDocument()
   })
 
   it("marks rows whose reasoning was flagged or replaced", async () => {
@@ -73,9 +75,9 @@ describe("WatchlistTable", () => {
       ]),
     })
 
-    expect(await screen.findByLabelText("Compliance: original reasoning replaced")).toHaveTextContent("Replaced")
-    expect(screen.getByLabelText("Compliance: flagged")).toHaveTextContent("Flagged")
-    expect(screen.getAllByText(recommendation.disclaimer)).toHaveLength(1)
+    expect(await screen.findByLabelText("בדיקת ניסוח: הנימוק המקורי הוחלף")).toHaveTextContent("הוחלף")
+    expect(screen.getByLabelText("בדיקת ניסוח: סומן")).toHaveTextContent("סומן")
+    expect(screen.getAllByText(/ואינו ייעוץ השקעות/)).toHaveLength(1)
   })
 
   it("shows no disclaimer when nothing has been analysed", async () => {
@@ -83,8 +85,8 @@ describe("WatchlistTable", () => {
       symbols: symbols(async () => [{ symbol: "MSFT", recommendation: null }]),
     })
 
-    expect(await screen.findByText("Not analysed yet")).toBeInTheDocument()
-    expect(screen.queryByText(recommendation.disclaimer)).not.toBeInTheDocument()
+    expect(await screen.findByText("עוד לא נותח")).toBeInTheDocument()
+    expect(screen.queryByText(/ואינו ייעוץ השקעות/)).not.toBeInTheDocument()
   })
 })
 
@@ -103,10 +105,10 @@ describe("RunPipelineButton", () => {
     })
     const invalidate = jest.spyOn(queryClient, "invalidateQueries")
 
-    await userEvent.click(screen.getByRole("button", { name: "Run analysis" }))
+    await userEvent.click(screen.getByRole("button", { name: "הרצת ניתוח" }))
 
-    expect(await screen.findByText("Pipeline started")).toBeInTheDocument()
-    expect(screen.getByText("1 symbols · 2 agents")).toBeInTheDocument()
+    expect(await screen.findByText("הניתוח התחיל")).toBeInTheDocument()
+    expect(screen.getByText("מניות: 1, סוכנים: 2")).toBeInTheDocument()
     expect(create).toHaveBeenCalledWith({ symbols: ["AAPL"], agents: null, force: false })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["runs"] })
   })
@@ -115,9 +117,9 @@ describe("RunPipelineButton", () => {
     const create = jest.fn().mockRejectedValue(new Error("Unknown agent"))
     renderWithProviders(<RunPipelineButton />, { runs: runs(create) })
 
-    await userEvent.click(screen.getByRole("button", { name: "Run analysis" }))
+    await userEvent.click(screen.getByRole("button", { name: "הרצת ניתוח" }))
 
-    expect(await screen.findByText("Could not start pipeline")).toBeInTheDocument()
+    expect(await screen.findByText("לא הצלחנו להתחיל את הניתוח")).toBeInTheDocument()
     expect(screen.getByText("Unknown agent")).toBeInTheDocument()
     await waitFor(() => expect(create).toHaveBeenCalledWith({ symbols: null, agents: null, force: false }))
   })

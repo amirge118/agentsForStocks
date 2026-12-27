@@ -53,12 +53,12 @@ describe("PriceChart", () => {
   it("loads the range from the URL (6M by default) and shows the last close and change", async () => {
     const getPrices = jest.fn(async () => priceHistory)
     renderWithProviders(<PriceChart symbol="AAPL" />, { symbols: symbols(getPrices) })
-    expect(screen.getByLabelText("Loading prices")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען מחירים")).toBeInTheDocument()
     expect(await screen.findByText("$235.00")).toBeInTheDocument()
     expect(screen.getByText("+2.17%")).toHaveClass("text-ok")
-    expect(screen.getByRole("img", { name: "AAPL price, 6M" })).toBeInTheDocument()
+    expect(screen.getByRole("group", { name: "גרף המחיר של AAPL, 6 חודשים" })).toBeInTheDocument()
     expect(getPrices).toHaveBeenCalledWith("AAPL", "6M")
-    expect(screen.getByRole("button", { name: "6M" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "6 חודשים" })).toHaveAttribute("aria-pressed", "true")
   })
 
   it("keeps the chosen range in the URL", async () => {
@@ -66,7 +66,7 @@ describe("PriceChart", () => {
     const getPrices = jest.fn(async () => priceHistory)
     renderWithProviders(<PriceChart symbol="AAPL" />, { symbols: symbols(getPrices) })
     expect(getPrices).toHaveBeenCalledWith("AAPL", "1M")
-    await userEvent.click(screen.getByRole("button", { name: "1Y" }))
+    await userEvent.click(screen.getByRole("button", { name: "שנה" }))
     expect(replace).toHaveBeenCalledWith("/symbols/AAPL?range=1Y&tab=x", { scroll: false })
   })
 
@@ -74,21 +74,21 @@ describe("PriceChart", () => {
     const down = renderWithProviders(<PriceChart symbol="AAPL" />, {
       symbols: symbols(() => Promise.reject(new ApiError("bad gateway", 502))),
     })
-    expect(await screen.findByText(/Price data is unavailable right now/)).toBeInTheDocument()
+    expect(await screen.findByText(/נתוני המחיר לא זמינים כרגע/)).toBeInTheDocument()
     down.unmount()
 
     const empty = renderWithProviders(<PriceChart symbol="AAPL" />, {
       symbols: symbols(async () => ({ ...priceHistory, bars: [] })),
     })
-    expect(await screen.findByText("No price data for AAPL.")).toBeInTheDocument()
+    expect(await screen.findByText("אין נתוני מחיר למניה AAPL.")).toBeInTheDocument()
     empty.unmount()
 
     renderWithProviders(<PriceChart symbol="AAPL" />, { symbols: symbols(() => Promise.reject(new Error("boom"))) })
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load prices: boom")
+    expect(await screen.findByRole("alert")).toHaveTextContent("לא הצלחנו לטעון את המחירים: boom")
   })
 
   it("keeps a pending request in the loading state", () => {
     renderWithProviders(<PriceChart symbol="AAPL" />, { symbols: symbols(() => pending()) })
-    expect(screen.getByLabelText("Loading prices")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען מחירים")).toBeInTheDocument()
   })
 })
