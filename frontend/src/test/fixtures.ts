@@ -6,6 +6,7 @@ import type {
   LLMUsageReport,
   PriceHistory,
   Recommendation,
+  SymbolFilingNews,
   SymbolOverview,
   SymbolTrackRecord,
   TrackRecordReport,
@@ -219,3 +220,11 @@ export const agentResults: AgentResult[] = [
   resultRow("recommendation", { ...recommendation, weighted_score: 3, action: "HOLD" }, "2026-10-22"),
   resultRow("recommendation", { ...recommendation, weighted_score: -20, action: "SELL" }, "2026-10-21"),
 ]
+
+export const filingNews: SymbolFilingNews = {
+  symbol: "AAPL", status: "ready", since: "2026-02-23", checked_at: "2026-10-23T12:00:00Z", unconfirmed: 1,
+  lines: [1, 2, 3, 4, 5, 6].map((n) => ({
+    date: `2026-09-0${n}`, form: "8-K", text: `New fact number ${n}.`, quotes: [`words of the filing ${n}`],
+    url: `https://www.sec.gov/Archives/${n}.htm`,
+  })),
+}
