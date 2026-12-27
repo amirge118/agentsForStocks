@@ -403,6 +403,8 @@ export const ValuationResultSchema = BaseAgentResultSchema.extend({
   growth_rate: z.number().optional(),
   discount_rate: z.number().optional(),
   implied_growth: z.number().nullable().optional(),
+  // false: a cash-flow DCF suits this company poorly (lenders, insurers)
+  cash_flow_dcf_fits: z.boolean().optional(),
 })
 
 export const TechnicalsResultSchema = BaseAgentResultSchema.extend({
