@@ -78,10 +78,10 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] This week's movers value the move for the shares held now: shares bought or sold mid-week make the dollar figure approximate (the percent is exact) [PRIORITY: LOW]
 - [ ] A held symbol Yahoo has no history for (delisted, renamed) is asked for again every 6 hours by the performance view; remember "no data" per symbol and day [PRIORITY: LOW]
 - [ ] E2E "a row can be dragged into place with the keyboard" failed once under a fully parallel local run on Chrome (passes 3/3 alone): watch it in CI [PRIORITY: LOW]
-- [ ] Portfolio sectors: a fund counts as one "Fund" sector; split an ETF by its own sector weights (yfinance `funds_data.sector_weightings`) [PRIORITY: LOW]
-- [ ] Portfolio risk: "moving together" reads pairs only; group three or more (clusters) once the portfolio has enough names to need it [PRIORITY: LOW]
-- [ ] Edit a transaction from the portfolio page (the API has `PUT /portfolio/transactions/{id}`; the page can only delete and re-record one today) [PRIORITY: LOW]
-- [ ] Portfolio page: a ledger of transactions with cash (USD, average cost); a summary (total assets, P/L, today and this week), this week's movers, positions with the agents' view, sector weights with optional targets, time-weighted return vs SPY, risk; amounts never in a prompt, a log or the repository — `docs/plans/portfolio.md` (replaces the weights-only idea of `docs/plans/improvement-2026-11.md` step 2) [PRIORITY: HIGH]
+- [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Portfolio sectors: a fund counts as one "Fund" sector; split an ETF by its own sector weights (yfinance `funds_data.sector_weightings`) [PRIORITY: LOW]
+- [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Portfolio risk: "moving together" reads pairs only; group three or more (clusters) once the portfolio has enough names to need it [PRIORITY: LOW]
+- [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Edit a transaction from the portfolio page (the API has `PUT /portfolio/transactions/{id}`; the page can only delete and re-record one today) [PRIORITY: LOW]
+- [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Portfolio page: a ledger of transactions with cash (USD, average cost); a summary (total assets, P/L, today and this week), this week's movers, positions with the agents' view, sector weights with optional targets, time-weighted return vs SPY, risk; amounts never in a prompt, a log or the repository — `docs/plans/portfolio.md` (replaces the weights-only idea of `docs/plans/improvement-2026-11.md` step 2) [PRIORITY: HIGH]
 - [x] Round 3 (done 2026-11-15: faithfulness 50% → 90%, accuracy and stability unchanged, +33% input tokens; `docs/agent-journal.md`): give the recommendation prompt each analyst's short reasoning (data before prompt), and realistic reasoning in the consensus eval case — planned in `docs/agent-journal.md` [PRIORITY: HIGH]
 - [ ] More labelled `recommendation` eval cases (only 2 today: consensus, risk_override) — e.g. mixed signals, missing analysts, bearish consensus [PRIORITY: MED]
 - [x] Don't pay twice for the same judgement: the same prompt reuses the model's stored reply for `LLM_REUSE_MAX_DAYS` (default 30, `app/llm/replies.py`); `--force` always asks, fallbacks are never stored, and `/runs` marks a run `reused`
@@ -136,6 +136,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 Revisit once sections 1–4 are done. Priorities are relative within this section.
 
 ### Agents
+- [ ] `/api/v1/portfolio*` has had no screen since T-28 but still answers, also through the dashboard proxy (`/api/backend/portfolio`): decide whether the proxy should refuse it or the API should go [PRIORITY: MED]
+- [ ] The home page card is still titled "Watchlist" under a nav entry named "My stocks": use one name when the site moves to Hebrew [PRIORITY: LOW]
 - [ ] PortfolioHealthAgent — portfolio-level risk scoring and rebalancing signals [PRIORITY: MED]
 - [ ] PortfolioManagerAgent — aggregates all agent signals → buy/sell/hold decisions (adapted from ai-hedge-fund portfolio_manager.py) [PRIORITY: MED]
 - [ ] Bull/bear debate as a `recommendation` prompt variant — plan in `docs/plans/bull-bear-debate.md`; ship only if the scenario and outcome evals beat the current prompt, it triples the recommendation's calls [PRIORITY: MED]

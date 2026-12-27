@@ -1,21 +1,17 @@
-import { expect, test, type Page, type Route } from "@playwright/test"
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
 
 import {
   agentResults,
-  exposure,
   filingNews,
   llmCalls,
   llmProviders,
   llmUsage,
   overview,
-  performance,
-  portfolio,
   priceHistory,
   recommendation,
   runs,
   symbolTrackRecord,
   trackRecord,
-  transactions,
 } from "../src/test/fixtures"
 
 const API = "**/api/backend"
@@ -48,10 +44,6 @@ async function mockApi(page: Page): Promise<string[]> {
   await page.route(`${API}/llm/usage**`, (route) => json(route, llmUsage))
   await page.route(`${API}/llm/providers`, (route) => json(route, llmProviders))
   await page.route(`${API}/outcomes/track-record**`, (route) => json(route, trackRecord))
-  await page.route(`${API}/portfolio`, (route) => json(route, portfolio))
-  await page.route(`${API}/portfolio/transactions`, (route) => json(route, transactions))
-  await page.route(`${API}/portfolio/performance`, (route) => json(route, performance))
-  await page.route(`${API}/portfolio/exposure`, (route) => json(route, exposure))
   await page.route(`${API}/symbols/*/outcomes**`, (route) => json(route, symbolTrackRecord))
   await page.route(`${API}/symbols/*/filing-news`, (route) => json(route, filingNews))
   await page.route(`${API}/pipeline/runs`, async (route) => {
@@ -67,7 +59,7 @@ async function mockApi(page: Page): Promise<string[]> {
 
 test("watchlist links through to the recommendation detail", async ({ page }) => {
   await mockApi(page)
-  await page.goto("/watchlist")
+  await page.goto("/")
 
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
   await expect(page.getByText("Not analysed yet")).toBeVisible()
@@ -105,7 +97,7 @@ test("symbol without a recommendation explains what to do", async ({ page }) => 
 
 test("starting an analysis confirms with a toast", async ({ page }) => {
   const posted = await mockApi(page)
-  await page.goto("/watchlist")
+  await page.goto("/")
   // The button is server-rendered: wait for client data (proves React hydrated) before clicking
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
   await page.getByRole("button", { name: "Run analysis" }).click()
@@ -171,7 +163,7 @@ async function mockWatchlist(page: Page): Promise<string[]> {
 test("adding, reordering and removing watchlist symbols", async ({ page }) => {
   await mockApi(page)
   const calls = await mockWatchlist(page)
-  await page.goto("/watchlist")
+  await page.goto("/")
 
   await page.getByLabel("Ticker symbol").fill("nvda")
   await page.getByRole("button", { name: "Add", exact: true }).click()
@@ -203,7 +195,7 @@ test("the analysis reads as a story that ends on the verdict", async ({ page }) 
 
 test("track record page and a symbol's past calls", async ({ page }) => {
   await mockApi(page)
-  await page.goto("/watchlist")
+  await page.goto("/")
   // Track record is a tab of the Agents section
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Agents", exact: true }).click()
   await expect(page).toHaveURL(/\/agents$/)
@@ -228,7 +220,7 @@ test("on a phone, each row's actions are in one menu", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockApi(page)
   const calls = await mockWatchlist(page)
-  await page.goto("/watchlist")
+  await page.goto("/")
 
   await expect(page.getByRole("button", { name: "Move MSFT up" })).toBeHidden()
   await page.getByRole("button", { name: "Actions for MSFT" }).click()
@@ -240,7 +232,7 @@ test("on a phone, each row's actions are in one menu", async ({ page }) => {
 test("a row can be dragged into place with the keyboard", async ({ page }) => {
   await mockApi(page)
   const calls = await mockWatchlist(page)
-  await page.goto("/watchlist")
+  await page.goto("/")
 
   const handle = page.getByRole("button", { name: "Reorder AAPL" })
   const announced = page.locator('[id^="DndLiveRegion"]')
@@ -267,39 +259,45 @@ test("the story keeps a running score beside the act being read", async ({ page 
   await expect(total).toHaveText("+6.0")
 })
 
-test("the portfolio is the first page: holdings, the agents' call, and a new entry", async ({ page }) => {
+/** Every route of the app, each with what shows once its data has loaded. */
+const ROUTES: [string, (page: Page) => Locator][] = [
+  ["/", (page) => page.getByRole("link", { name: "AAPL" })],
+  ["/watchlist", (page) => page.getByRole("link", { name: "AAPL" })],
+  ["/symbols/AAPL", (page) => page.getByRole("table", { name: "Past recommendations" })],
+  ["/symbols/AAPL/story", (page) => page.getByRole("region", { name: "The verdict" }).getByText("BUY").first()],
+  ["/agents", (page) => page.getByRole("table", { name: "Agents" })],
+  ["/runs", (page) => page.getByRole("link", { name: "1,850 / 96" })],
+  ["/runs/r1", (page) => page.getByRole("list", { name: "LLM calls" })],
+  ["/track-record", (page) => page.getByRole("table", { name: "Track record" })],
+  ["/usage", (page) => page.getByRole("table", { name: "LLM usage" })],
+]
+
+test("no route asks for the portfolio", async ({ page }) => {
+  const requested: string[] = []
+  page.on("request", (request) => requested.push(new URL(request.url()).pathname))
   await mockApi(page)
-  const posted: unknown[] = []
-  // Registered after mockApi, so it wins for the transactions
-  await page.route(`${API}/portfolio/transactions`, async (route) => {
-    if (route.request().method() === "POST") {
-      expect(route.request().headers()["content-type"]).toBe("application/json")
-      posted.push(route.request().postDataJSON())
-      return json(route, { ...transactions[1], id: 3, note: null }, 201)
-    }
-    return json(route, transactions)
-  })
+
+  for (const [route, loaded] of ROUTES) {
+    await page.goto(route)
+    await expect(loaded(page), route).toBeVisible()
+    await page.waitForLoadState("networkidle")
+    expect(requested.filter((path) => path.includes("portfolio")), route).toEqual([])
+  }
+  expect(requested).toContain("/api/backend/symbols") // the recorder sees the API calls
+})
+
+test("the watchlist is the home page", async ({ page }) => {
+  await mockApi(page)
   await page.goto("/")
+  await expect(page.getByRole("link", { name: "My stocks" })).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Run analysis" })).toBeVisible()
+})
 
-  await expect(page.getByRole("link", { name: "Portfolio" })).toHaveAttribute("aria-current", "page")
-  const summary = page.getByRole("region", { name: "Portfolio summary" })
-  await expect(summary).toContainText("$10,199.00")
-  await expect(summary).toContainText("+$100.00")
-  await expect(summary).toContainText("+$150.00") // this week
-  await expect(page.getByRole("table").first().getByRole("link", { name: "MSFT" })).toBeVisible()
-  await expect(page.getByRole("region", { name: "Gainers" })).toContainText("MSFT")
-  await expect(page.getByLabel("Target for Technology (%)")).toHaveValue("40")
-  await expect(page.getByRole("region", { name: "Moving together" })).toContainText("QQQ")
-  await expect(page.getByRole("region", { name: "Calls that changed" })).toContainText("MSFT")
-  await expect(page.getByText("opening cash")).toBeVisible()
-
-  await page.getByLabel("Amount ($)").fill("2500")
-  await page.getByRole("button", { name: "Record deposit" }).click()
-  await expect.poll(() => posted.length).toBe(1)
-  expect(posted[0]).toMatchObject({ kind: "DEPOSIT", amount: "2500", symbol: null })
-
-  await page.getByRole("link", { name: "Watchlist" }).click()
-  await expect(page).toHaveURL(/\/watchlist$/)
+test("an old watchlist link lands on the home page", async ({ page }) => {
+  await mockApi(page)
+  await page.goto("/watchlist")
+  await expect(page).toHaveURL(/:\d+\/$/)
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
 })
 
@@ -316,4 +314,17 @@ test("the stock page lists what was filed since the annual report, on a phone to
   await expect(facts.getByRole("listitem")).toHaveCount(6)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
+})
+
+test("the home page says when the watchlist can't load, and when it is empty", async ({ page }) => {
+  await mockApi(page)
+  // Registered after mockApi, so these win for /symbols
+  await page.route(`${API}/symbols`, (route) => json(route, { detail: "Backend unavailable" }, 502))
+  await page.goto("/")
+  await expect(page.getByText("Could not load the watchlist: Backend unavailable")).toBeVisible()
+
+  await page.route(`${API}/symbols`, (route) => json(route, []))
+  await page.reload()
+  await expect(page.getByText("The watchlist is empty.")).toBeVisible()
+  await expect(page.getByLabel("Ticker symbol")).toBeVisible()
 })
