@@ -378,7 +378,7 @@ erDiagram
 | `sector_targets` | יעד אחוז לכל סקטור | `sector` | API portfolio | לצמיתות | `0011` |
 | `claims` | הנחה אחת שאפשר לבדוק מאחורי תוצאה. נכתבת פעם אחת ומוכרעת פעם אחת | `uq_claim_symbol_agent_type_date` | `AgentRunner` אחרי שמירת התוצאה (`ClaimRepository.add`), והכרעה ב-`resolve` (T-46) | לצמיתות | `0012` |
 
-ב-Postgres, trigger מהמיגרציה `0012` חוסם כל מחיקה וכל עדכון ב-`claims`, חוץ ממעבר אחד מ-`open` לסטטוס סופי שנוגע רק בעמודות ההכרעה. טבלאות שנבנות ב-`create_all` (בדיקות) הן בלי ה-trigger. כללי הכתיבה נמצאים ב-[ADR-0001](adr/0001-information-site-data.md) סעיף 1.
+ב-Postgres, triggers מהמיגרציה `0012` חוסמים כל מחיקה, `TRUNCATE` וכל עדכון ב-`claims`, חוץ ממעבר אחד מ-`open` לסטטוס סופי שנוגע רק בעמודות ההכרעה. טבלאות שנבנות ב-`create_all` (בדיקות) הן בלי ה-triggers. כללי הכתיבה נמצאים ב-[ADR-0001](adr/0001-information-site-data.md) סעיף 1.
 
 סכומי כסף נשמרים כ-`Numeric(18, 6)` (`backend/app/models/portfolio_transaction.py:16`). המדיניות קובעת שסכומי הפורטפוליו לא נכנסים לפרומפט, ללוג או לריפו (`CLAUDE.md:211`, `docs/plans/portfolio.md` סעיף Privacy).
 

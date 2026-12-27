@@ -354,12 +354,79 @@ async def test_statements_over_a_year_old_give_no_claim(session_factory) -> None
     assert await harness.claims() == []
 
 
+# FakeFmp's next fiscal year ends 2026-09-30; a result dated after that is that year's
+_ANNOUNCED = {"date": "2026-10-20", "epsActual": 6.1, "epsEstimated": 6.0}
+
+
 @pytest.mark.unit
-async def test_only_the_consensus_agents_read_it(session_factory) -> None:
+@pytest.mark.parametrize("agent_cls", [ValuationAgent, RiskAgent, MoatAgent])
+async def test_a_year_already_announced_gets_no_annual_claim(
+    session_factory, caplog, agent_cls
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.agents.runner")
+    # The annual statements still end 2025-09-30: they lag the announcement
+    harness = _Harness(session_factory, _fmp(surprises=[*_earnings_rows(), _ANNOUNCED]))
+
+    await harness.run(agent_cls)
+
+    assert await harness.claims() == []
+    reasons = [r.reason for r in caplog.records if r.msg == "No claim recorded"]
+    assert reasons and all("already announced" in reason for reason in reasons)
+
+
+@pytest.mark.unit
+async def test_a_year_that_ended_but_is_not_reported_still_gets_its_claims(
+    session_factory,
+) -> None:
+    # On RUN_DATE the year to 2026-09-30 is over; the newest result is July's quarter
     harness = _Harness(session_factory)
+    assert date(2026, 9, 30) < RUN_DATE
+
     for agent_cls in (ValuationAgent, RiskAgent, MoatAgent):
         await harness.run(agent_cls)
-    assert harness.consensus_reads == 0
+
+    assert {c.claim_type for c in await harness.claims()} == {
+        "revenue_growth",
+        "debt_to_equity",
+        "current_ratio",
+        "gross_margin",
+    }
+
+
+@pytest.mark.unit
+async def test_earnings_rows_are_read_only_when_a_claim_needs_them(session_factory) -> None:
+    harness = _Harness(session_factory)
+    bank = FakeYFinance(info={**INFO, "sector": "Financial Services", "industry": "Banks"})
+    await harness.run(MoatAgent, llm=_llm("neutral"))
+    await harness.run(ValuationAgent, yfinance=bank)
+    assert harness.consensus_reads == 0  # neither had a claim to check
+
+    await harness.run(RiskAgent)
+    assert harness.consensus_reads == 1  # once for its two annual claims
+
+
+@pytest.mark.unit
+async def test_a_dcf_without_cash_flow_gives_no_growth_claim(session_factory) -> None:
+    # No positive cash flow: the intrinsic value is EV/EBITDA alone, so no growth was assumed
+    info = {**INFO, "netIncomeToCommon": -1e9, "freeCashflow": -1e10}
+    harness = _Harness(session_factory, _fmp(cash_flow=[]))
+
+    outcome = await harness.run(ValuationAgent, yfinance=FakeYFinance(info=info))
+
+    assert outcome.result.dcf["base"] == 0 and outcome.result.avg_intrinsic_value > 0
+    assert outcome.result.margin_of_safety <= 1  # the model otherwise "fits"
+    assert await harness.claims() == []
+
+
+@pytest.mark.unit
+async def test_a_gross_margin_of_zero_is_not_reported_and_claims_nothing(session_factory) -> None:
+    ratios = [{**row, "grossProfitMargin": 0.0} for row in _fmp().data["ratios"]]
+    harness = _Harness(session_factory, _fmp(ratios=ratios))
+
+    outcome = await harness.run(MoatAgent)
+
+    assert outcome.result.avg_gross_margin == 0  # the agent's own result is unchanged
+    assert await harness.claims() == []
 
 
 @pytest.mark.unit
@@ -373,9 +440,12 @@ async def test_without_a_consensus_reader_the_other_claims_are_still_recorded(
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("broken", ["writer", "reader"])
+@pytest.mark.parametrize(
+    ("broken", "agent_cls"),
+    [("writer", EarningsAgent), ("reader", EarningsAgent), ("reader", MoatAgent)],
+)
 async def test_a_claim_failure_leaves_the_result_and_the_outcome(
-    session_factory, caplog, monkeypatch, broken
+    session_factory, caplog, monkeypatch, broken, agent_cls
 ) -> None:
     counted: list[dict] = []
     monkeypatch.setattr(
@@ -393,7 +463,7 @@ async def test_a_claim_failure_leaves_the_result_and_the_outcome(
         harness.runner = AgentRunner(session_factory, NullKnowledgeStore(), earnings_rows=boom)
     caplog.handler.addFilter(ContextFilter())
 
-    outcome = await harness.run(EarningsAgent)
+    outcome = await harness.run(agent_cls)
 
     assert outcome.status == "completed" and outcome.error is None
     async with session_factory() as session:
@@ -402,4 +472,4 @@ async def test_a_claim_failure_leaves_the_result_and_the_outcome(
     assert await harness.claims() == []
     (record,) = [r for r in caplog.records if r.msg == "Could not record claims"]
     assert (record.symbol, record.run_id) == ("AAPL", outcome.run_id)
-    assert counted == [{"agent": "earnings"}]
+    assert counted == [{"agent": agent_cls.name}]

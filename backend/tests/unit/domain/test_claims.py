@@ -14,6 +14,7 @@ from app.domain.claims import (
     consensus_on,
     number,
     same_test,
+    still_ahead,
     versus_consensus,
 )
 
@@ -65,6 +66,65 @@ def test_an_unreported_row_in_the_past_is_not_the_consensus() -> None:
     assert consensus_on([stale, *REPORTED], RUN_DATE).report_date is None
     assert consensus_on([], RUN_DATE).report_date is None
     assert consensus_on([{"date": None, "epsEstimated": 1.0}], RUN_DATE).report_date is None
+
+
+@pytest.mark.unit
+def test_a_row_with_an_actual_revenue_is_reported_not_upcoming() -> None:
+    # Revenue filled before EPS: that report is out, so it is no consensus
+    partial = {**UPCOMING, "date": "2026-10-28", "revenueActual": 1.15e11}
+    assert consensus_on([partial, UPCOMING], RUN_DATE).report_date == date(2026, 10, 30)
+
+
+@pytest.mark.unit
+def test_the_baseline_is_never_dated_after_the_run_date() -> None:
+    ahead = _row("2026-11-15", epsActual=9.9, revenueActual=9.9e11)
+    consensus = consensus_on([ahead, UPCOMING, *REPORTED], RUN_DATE)
+    assert consensus.last_eps == Reported(1.6, date(2026, 7, 30))
+    assert consensus.last_revenue == Reported(1.1e11, date(2026, 7, 30))
+
+
+# The statements end 2025-09-30, so the next fiscal year ends 2026-09-30
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("row", "written"),
+    [
+        (_row("2026-10-20", epsActual=6.1), False),
+        (_row("2026-10-23", revenueActual=4.2e11), False),  # dated the run date
+        (_row("2026-10-01", epsActual=0.0), False),  # an actual of 0 is an actual
+        (_row("2026-09-30", epsActual=1.6), True),  # before the year was over
+        (_row("2026-10-24", epsActual=6.1), True),  # after the run date
+        (_row("2026-10-20", epsActual=None, revenueActual=None), True),  # not out yet
+        (_row("not a date", epsActual=6.1), True),
+        (None, True),  # no earnings rows: the due date is the only guard
+    ],
+)
+def test_an_annual_claim_is_refused_once_the_years_result_is_out(
+    row: dict | None, written: bool
+) -> None:
+    draft = annual_claim(
+        "gross_margin",
+        "gross_margin",
+        "gte",
+        0.43,
+        latest={"date": "2025-09-30"},
+        baseline=0.45,
+    )
+    assert isinstance(draft, ClaimDraft)
+
+    found = still_ahead(draft, [row] if row else [], RUN_DATE)
+
+    assert (found == draft) is written
+    assert written or isinstance(found, NoClaim)
+
+
+@pytest.mark.unit
+def test_a_claim_due_by_the_run_date_is_refused() -> None:
+    draft = versus_consensus(
+        "eps_vs_consensus", "eps", "bullish", consensus_on([UPCOMING], RUN_DATE)
+    )
+    assert isinstance(draft, ClaimDraft)
+    assert still_ahead(draft, [], date(2026, 10, 29)) == draft
+    assert isinstance(still_ahead(draft, [], date(2026, 10, 30)), NoClaim)
 
 
 @pytest.mark.unit

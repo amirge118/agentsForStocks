@@ -46,6 +46,9 @@ def _margin_holds(data: MoatData, result: MoatResult, consensus: Consensus) -> C
     """A moat shows as pricing power: the gross margin stays near its multi-year average."""
     if result.signal != "bullish":
         return NoClaim("gross_margin", "only a bullish signal assumes the margin lasts")
+    if result.avg_gross_margin <= 0:
+        # Lenders report no gross profit and the provider gives 0: a floor below it always holds
+        return NoClaim("gross_margin", "no gross margin reported (the average isn't positive)")
     latest = data.ratios[0] if data.ratios else {}
     margin = number(latest.get("grossProfitMargin"))
     if margin is None:

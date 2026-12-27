@@ -1,7 +1,8 @@
 """create claims (testable assumptions behind results, written once and resolved once)
 
 Additive: no stored row changes. On Postgres a row trigger allows one change only, from
-`open` to a final status, touching nothing but the resolution columns (ADR-0001 §1).
+`open` to a final status, touching nothing but the resolution columns, and a statement
+trigger refuses TRUNCATE (ADR-0001 §1).
 
 Revision ID: 0012
 Revises: 0011
@@ -23,6 +24,9 @@ depends_on: str | Sequence[str] | None = None
 _WRITE_ONCE_FUNCTION = """
 CREATE FUNCTION claims_write_once() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF TG_OP = 'TRUNCATE' THEN  -- a statement trigger: there is no OLD row to name
+        RAISE EXCEPTION 'claims are written once: TRUNCATE refused';
+    END IF;
     IF TG_OP = 'UPDATE'
        AND OLD.status = 'open'
        AND NEW.status IN ('held', 'broken', 'cannot_check')
@@ -40,6 +44,10 @@ $$
 _WRITE_ONCE_TRIGGER = """
 CREATE TRIGGER claims_write_once BEFORE UPDATE OR DELETE ON claims
 FOR EACH ROW EXECUTE FUNCTION claims_write_once()
+"""
+_NO_TRUNCATE_TRIGGER = """
+CREATE TRIGGER claims_no_truncate BEFORE TRUNCATE ON claims
+FOR EACH STATEMENT EXECUTE FUNCTION claims_write_once()
 """
 
 
@@ -76,9 +84,10 @@ def upgrade() -> None:
     if op.get_context().dialect.name == "postgresql":
         op.execute(_WRITE_ONCE_FUNCTION)
         op.execute(_WRITE_ONCE_TRIGGER)
+        op.execute(_NO_TRUNCATE_TRIGGER)
 
 
 def downgrade() -> None:
-    op.drop_table("claims")  # the trigger goes with its table
+    op.drop_table("claims")  # the triggers go with their table
     if op.get_context().dialect.name == "postgresql":
         op.execute("DROP FUNCTION claims_write_once()")

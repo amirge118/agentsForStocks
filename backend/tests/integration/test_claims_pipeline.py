@@ -147,6 +147,8 @@ async def test_recording_claims_adds_no_fmp_call_to_a_pipeline_run(make_database
     with_claims, _, recorded = await _run_pipeline(await make_database("b.db"), claims=True)
 
     assert {"eps_vs_consensus", "revenue_vs_consensus"} <= set(recorded)
+    # The annual claims read the earnings rows too: the same cached ones
+    assert {"revenue_growth", "debt_to_equity", "gross_margin"} <= set(recorded)
     assert not {"eps_vs_consensus", "revenue_vs_consensus"} & set(no_consensus)
     assert with_claims == without
     assert with_claims.count("earnings") == 1

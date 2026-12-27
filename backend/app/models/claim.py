@@ -1,8 +1,8 @@
 """
 Claim — one testable assumption behind a stored result (ADR-0001 §1, app/domain/claims.py).
 
-Written once and resolved once: on Postgres a trigger (migration 0012) refuses every
-other update and every delete. Only `status`, `status_reason`, `actual_*` and
+Written once and resolved once: on Postgres triggers (migration 0012) refuse every
+other update, every delete and TRUNCATE. Only `status`, `status_reason`, `actual_*` and
 `resolved_at` ever change, and only from `open`.
 """
 

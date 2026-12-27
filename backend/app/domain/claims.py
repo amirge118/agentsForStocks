@@ -201,6 +201,31 @@ def annual_claim(
     )
 
 
+def still_ahead(draft: ClaimDraft, rows: list[dict], run_date: date) -> ClaimDraft | NoClaim:
+    """
+    `draft`, unless the report that decides it may be out already: a claim can't be
+    corrected once written.
+
+    - Due on the run date or earlier: the statements behind it are over a year old.
+    - Annual: statements can lag the announcement. An actual dated after the next fiscal
+      year ends (`baseline_period` + 1 year) and up to `run_date` is that year's result.
+
+    `rows` are the symbol's earnings rows. With none, the due date is the only guard.
+    """
+    if draft.due_by <= run_date:
+        return NoClaim(draft.claim_type, "its report was due already")
+    if draft.due_event != "annual_report" or draft.baseline_period is None:
+        return draft
+    year_end = _a_year_after(draft.baseline_period)
+    for row in rows:
+        day = _day(row.get("date"))
+        if day is None or not year_end < day <= run_date:
+            continue
+        if any(number(row.get(key)) is not None for key in ("epsActual", "revenueActual")):
+            return NoClaim(draft.claim_type, f"that year's result was already announced ({day})")
+    return draft
+
+
 def _a_year_after(day: date) -> date:
     if (day.month, day.day) == (2, 29):
         day = day.replace(day=28)

@@ -141,6 +141,7 @@ async def test_an_open_claim_cannot_be_edited_or_deleted(pg_session_factory) -> 
     await _refused(pg_session_factory, "UPDATE claims SET actual_value = 1.0")  # still open
     await _refused(pg_session_factory, "UPDATE claims SET status = 'maybe'")
     await _refused(pg_session_factory, "DELETE FROM claims")
+    await _refused(pg_session_factory, "TRUNCATE claims")
 
     after = (await _row(pg_session_factory)).__dict__
     assert {c: after[c] for c in _EDITS} == {c: before[c] for c in _EDITS}
@@ -170,6 +171,7 @@ async def test_a_claim_is_resolved_once_and_then_frozen(pg_session_factory) -> N
         "UPDATE claims SET status_reason = 'x'",
         "UPDATE claims SET resolved_at = NULL",
         "DELETE FROM claims",
+        "TRUNCATE claims",
     ):
         await _refused(pg_session_factory, statement)
     stored = await _row(pg_session_factory)

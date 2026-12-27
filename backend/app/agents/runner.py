@@ -36,7 +36,14 @@ from app.agents.contracts import apply_contract, cap_confidence, missing_inputs
 from app.agents.refresh import RefreshBook, awaits_the_close, reusable
 from app.core.clock import market_today, utcnow
 from app.core.context import RunUsage, bind_run
-from app.domain.claims import NO_CONSENSUS, Consensus, NoClaim, consensus_on
+from app.domain.claims import (
+    NO_CONSENSUS,
+    ClaimDraft,
+    Consensus,
+    NoClaim,
+    consensus_on,
+    still_ahead,
+)
 from app.knowledge.store import KnowledgeStore
 from app.models.agent_run import AgentRun
 from app.observability import metrics
@@ -74,7 +81,8 @@ class AgentRunner:
         """
         refresh: how long each agent's result stays good (app/agents/refresh.py).
         reported: the newest day a symbol reported earnings, for `on_new_report`.
-        earnings_rows: a symbol's earnings rows, for the consensus behind a claim.
+        earnings_rows: a symbol's earnings rows, for the consensus behind a claim and to
+        tell whether an annual result is out already.
         """
         self._session_factory = session_factory
         self._knowledge = knowledge
@@ -212,13 +220,13 @@ class AgentRunner:
             return
         try:
             consensus = await self._consensus(agent, symbol, run_date)
+            drafts = [claim(data, result, consensus) for claim in agent.claims]
+            rows = await self._rows_behind(symbol, drafts)
             async with self._session_factory() as session:
                 repo = ClaimRepository(session)
-                for claim in agent.claims:
-                    draft = claim(data, result, consensus)
-                    if not isinstance(draft, NoClaim) and draft.due_by <= run_date:
-                        # The statements are over a year old: that report is likely out
-                        draft = NoClaim(draft.claim_type, "its report was due already")
+                for draft in drafts:
+                    if isinstance(draft, ClaimDraft):
+                        draft = still_ahead(draft, rows, run_date)
                     if isinstance(draft, NoClaim):
                         logger.info(
                             "No claim recorded",
@@ -246,6 +254,17 @@ class AgentRunner:
         if not agent.claims_use_consensus or self._earnings_rows is None:
             return NO_CONSENSUS
         return consensus_on(await self._earnings_rows(symbol), run_date)
+
+    async def _rows_behind(self, symbol: str, drafts: list[ClaimDraft | NoClaim]) -> list[dict]:
+        """
+        The earnings rows, which show whether an annual result is out already. Read only when
+        an annual claim is about to be written. A read that fails writes nothing: a claim
+        can't be corrected, and a later run can still record it.
+        """
+        annual = any(isinstance(d, ClaimDraft) and d.due_event == "annual_report" for d in drafts)
+        if not annual or self._earnings_rows is None:
+            return []
+        return await self._earnings_rows(symbol)
 
     async def _reuse(
         self,
