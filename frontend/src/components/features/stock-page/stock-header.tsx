@@ -1,0 +1,43 @@
+import { Ltr } from "@/components/ui/bidi"
+import { formatCurrency, formatPercent } from "@/lib/format"
+import { he } from "@/lib/i18n/he"
+import type { AgentResult } from "@/types/api"
+
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+const figure = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null)
+
+/**
+ * Name, symbol, and the price the market scan stored: only the chart asks the provider.
+ * The name is the provider's; without one the symbol is the title.
+ */
+export function StockHeader({ symbol, results }: { symbol: string; results?: Map<string, AgentResult> }) {
+  const stored = text(results?.get("broad_analysis")?.result.company_name)
+  const name = stored.toUpperCase() === symbol.toUpperCase() ? "" : stored
+  const metrics = results?.get("market_scanner")?.result.metrics
+  const values = (metrics && typeof metrics === "object" ? metrics : {}) as Record<string, unknown>
+  const price = figure(values.price)
+  const change = figure(values.change_pct)
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+      <h1 className="min-w-0 text-3xl break-words">
+        {name ? (
+          <>
+            <Ltr>{name}</Ltr> <Ltr className="text-[0.88em] font-normal text-muted">{symbol}</Ltr>
+          </>
+        ) : (
+          <Ltr>{symbol}</Ltr>
+        )}
+      </h1>
+      {price !== null && (
+        <p>
+          <Ltr className="font-mono text-3xl">{formatCurrency(price)}</Ltr>{" "}
+          {change !== null && (
+            <span className="text-sm text-ink-2">
+              <Ltr className="font-mono">{formatPercent(change)}</Ltr> {he.stockPage.lastDay}
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  )
+}

@@ -38,6 +38,7 @@ function symbols(getPrices: SymbolRepository["getPrices"]): SymbolRepository {
   return {
     getAll: jest.fn(),
     getRecommendation: jest.fn(),
+    getExplanations: jest.fn(),
     getResults: async () => agentResults.filter((r) => r.agent_type === "recommendation"),
     getPrices,
     getOutcomes: jest.fn(),

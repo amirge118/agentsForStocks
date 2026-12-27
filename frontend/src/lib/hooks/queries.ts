@@ -6,17 +6,19 @@ import { createElement } from "react"
 
 import { English } from "@/components/ui/bidi"
 
+import { ApiError } from "@/lib/api/client"
 import { useRepositories } from "@/lib/api/repository-context"
 import type { RunFilters } from "@/lib/api/repositories"
 import { toast } from "@/lib/hooks/use-toast"
 import { he } from "@/lib/i18n/he"
-import type {
-  AgentResult,
-  Horizon,
-  PipelineRunRequest,
-  PriceRange,
-  SymbolOverview,
-  UsageGroup,
+import {
+  OutcomeReviewResultSchema,
+  type AgentResult,
+  type Horizon,
+  type PipelineRunRequest,
+  type PriceRange,
+  type SymbolOverview,
+  type UsageGroup,
 } from "@/types/api"
 
 /** An API error message is the backend's English. */
@@ -31,6 +33,7 @@ export const queryKeys = {
   runLLMCalls: (runId: string) => ["llm", "runs", runId] as const,
   llmProviders: ["llm", "providers"] as const,
   agentResults: (symbol: string) => ["symbols", symbol, "results"] as const,
+  explanations: (symbol: string) => ["symbols", symbol, "explanations"] as const,
   scoreHistory: (symbol: string) => ["symbols", symbol, "results", "recommendation"] as const,
   prices: (symbol: string, range: PriceRange) => ["symbols", symbol, "prices", range] as const,
   symbolOutcomes: (symbol: string, horizon: Horizon) =>
@@ -62,6 +65,37 @@ export function useRecommendation(symbol: string) {
     queryKey: queryKeys.recommendation(symbol),
     queryFn: () => symbols.getRecommendation(symbol),
   })
+}
+
+/** The Hebrew sentences of the stock page. 404: the symbol was never analysed. */
+export function useExplanations(symbol: string) {
+  const { symbols } = useRepositories()
+  return useQuery({
+    queryKey: queryKeys.explanations(symbol),
+    queryFn: () => symbols.getExplanations(symbol),
+    // A 404 is an answer: show it at once
+    retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < 1,
+  })
+}
+
+/** The newest lesson outcome_review has stored; null when there is none yet. */
+export function useLatestLesson(symbol: string) {
+  const { symbols } = useRepositories()
+  return useQuery({
+    queryKey: queryKeys.agentResults(symbol),
+    queryFn: () => symbols.getResults(symbol, { limit: 200 }),
+    select: latestLesson,
+  })
+}
+
+function latestLesson(rows: AgentResult[]): string | null {
+  for (const row of rows) {
+    if (row.agent_type !== "outcome_review") continue
+    const parsed = OutcomeReviewResultSchema.safeParse(row.result)
+    if (!parsed.success || parsed.data.lessons.length === 0) continue
+    return parsed.data.lessons.reduce((a, b) => (b.decision_date > a.decision_date ? b : a)).text
+  }
+  return null
 }
 
 export function useAgentResults(symbol: string) {

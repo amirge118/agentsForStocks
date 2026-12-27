@@ -11,6 +11,7 @@ function symbols(getAll: SymbolRepository["getAll"]): SymbolRepository {
   return {
     getAll,
     getRecommendation: jest.fn(),
+    getExplanations: jest.fn(),
     getResults: jest.fn(),
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),

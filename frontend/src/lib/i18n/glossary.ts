@@ -18,6 +18,14 @@ export const GLOSSARY = {
   benchmark: { en: "benchmark", he: "מדד ייחוס" },
   confidence: { en: "confidence", he: "ביטחון" },
   cagr: { en: "CAGR", he: "צמיחה שנתית ממוצעת" },
+  marketCap: { en: "market cap", he: "שווי שוק" },
+  grossMargin: { en: "gross margin", he: "רווח גולמי ממוצע" },
+  freeCashFlowGrowth: { en: "FCF CAGR", he: "תזרים חופשי, גידול שנתי" },
+  revenueGrowth: { en: "revenue growth", he: "צמיחה בהכנסות" },
+  beatRate: { en: "beat rate", he: "דוחות מעל התחזית" },
+  impliedGrowth: { en: "implied growth", he: "צמיחה שהמחיר מניח" },
+  sma20Gap: { en: "vs 20-day average", he: "מול ממוצע 20 יום" },
+  nextReport: { en: "next report", he: "הדוח הבא" },
 } as const satisfies Record<string, GlossaryEntry>
 
 export type Term = keyof typeof GLOSSARY

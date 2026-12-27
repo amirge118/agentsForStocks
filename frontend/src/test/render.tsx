@@ -30,6 +30,7 @@ export function fakeSymbolRepository(overrides: Partial<SymbolRepository> = {}):
   return {
     getAll: jest.fn(),
     getRecommendation: jest.fn(),
+    getExplanations: jest.fn(),
     getResults: jest.fn(),
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),

@@ -1,0 +1,93 @@
+import { English } from "@/components/ui/bidi"
+import { GLOSSARY, type Term } from "@/lib/i18n/glossary"
+import { he } from "@/lib/i18n/he"
+import { cn } from "@/lib/utils"
+import type { Question, Sentence } from "@/types/api"
+
+import { isMeasured } from "./tone-sentence"
+
+/** Where a figure comes from: a figure `key` of one sentence, under a glossary term. */
+interface Source {
+  term: Term
+  sentence: string
+  key: string
+}
+
+/** Up to three figures per question; a slot's later sources stand in when the first is missing. */
+const SLOTS: Record<Question["id"], Source[][]> = {
+  company: [[{ term: "marketCap", sentence: "company.profile", key: "market_cap" }]],
+  business: [
+    [{ term: "grossMargin", sentence: "business.gross_margin", key: "margin" }],
+    [{ term: "freeCashFlowGrowth", sentence: "business.cash_flow", key: "cagr" }],
+  ],
+  growth: [
+    [
+      { term: "revenueGrowth", sentence: "growth.latest_revenue", key: "growth" },
+      { term: "cagr", sentence: "growth.revenue_trend", key: "cagr" },
+    ],
+    [{ term: "beatRate", sentence: "growth.beats", key: "beats" }],
+  ],
+  price: [
+    [{ term: "marginOfSafety", sentence: "price.margin", key: "margin" }],
+    [{ term: "impliedGrowth", sentence: "price.implied_growth", key: "implied" }],
+  ],
+  risk: [
+    [{ term: "debtToEquity", sentence: "risk.debt", key: "ratio" }],
+    [{ term: "currentRatio", sentence: "risk.current_ratio", key: "ratio" }],
+    [{ term: "beta", sentence: "risk.beta", key: "beta" }],
+  ],
+  now: [
+    [{ term: "sma20Gap", sentence: "now.price_vs_average", key: "gap" }],
+    [{ term: "nextReport", sentence: "now.next_report", key: "date" }],
+  ],
+  // T-39's figures are added with its sentence ids
+  change_mind: [],
+}
+
+interface Shown {
+  term: Term
+  figure?: Sentence["figures"][number]
+  missing: string
+}
+
+function shownFigures(question: Question, onlyKnown: boolean): Shown[] {
+  const unfit = question.sentences.some((s) => s.id === "price.model_unfit")
+  // A model that doesn't fit has one thing to say in this column
+  const slots = unfit ? SLOTS[question.id].slice(0, 1) : SLOTS[question.id]
+  const shown = slots.map((sources): Shown => {
+    for (const source of sources) {
+      const figure = question.sentences
+        .find((s) => s.id === source.sentence)
+        ?.figures.find((f) => f.key === source.key)
+      if (figure) return { term: source.term, figure, missing: "" }
+    }
+    return { term: sources[0]!.term, missing: unfit ? he.stockPage.modelUnfit : he.common.notAvailable }
+  })
+  return onlyKnown ? shown.filter((s) => s.figure) : shown
+}
+
+/** The question's figures, repeated from its sentences so the two can't disagree. */
+export function QuestionFigures({ question, onlyKnown = false }: { question: Question; onlyKnown?: boolean }) {
+  const shown = shownFigures(question, onlyKnown)
+  if (shown.length === 0) return null
+  return (
+    <dl className="grid content-start gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      {shown.map(({ term, figure, missing }, i) => (
+        <div key={term}>
+          <dt className="text-sm font-medium">
+            {GLOSSARY[term].he} <English className="font-normal text-muted">{GLOSSARY[term].en}</English>
+          </dt>
+          <dd className={cn("leading-tight", i === 0 ? "text-3xl" : "text-xl")}>
+            {figure ? (
+              <bdi dir="ltr" className={isMeasured(figure) ? "font-mono whitespace-nowrap" : undefined}>
+                {figure.display}
+              </bdi>
+            ) : (
+              <span className="text-base text-ink-2">{missing}</span>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
