@@ -189,11 +189,6 @@ MISSING = [
     ("valuation", _valuation(market_cap=0.0), "price.margin"),
     ("valuation", _valuation(implied_growth=None), "price.implied_growth"),
     ("valuation", _valuation(growth_rate=None), "price.implied_growth"),
-    (
-        "valuation",
-        _valuation(growth_rate=0.04, growth_source="no revenue history: default"),
-        "price.implied_growth",
-    ),
     ("risk", {"debt_to_equity": None}, "risk.debt"),
     ("risk", {}, "risk.current_ratio"),
     ("risk", {"beta": float("nan")}, "risk.beta"),
@@ -214,11 +209,6 @@ MISSING = [
         "fundamentals",
         {"factors": [{"name": "valuation", "signal": "neutral", "detail": "P/E=N/A (no data)"}]},
         "price.multiples",
-    ),
-    (
-        "valuation",
-        _valuation(growth_rate=0.11, growth_source="no revenue history: default"),
-        "price.implied_growth",
     ),
     ("earnings", {"next_earnings": "2026-12-26"}, "now.next_report"),
 ]
@@ -339,3 +329,43 @@ def test_the_symbol_is_not_a_company_name_and_unknown_is_never_printed() -> None
     assert "AAPL" not in found.filled()
     assert "Unknown" not in found.filled()
     assert found.filled().startswith("שווי השוק של החברה הוא $2.0B.")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("implied", [0.09, None])
+def test_the_default_growth_is_not_the_companys_own(implied: float | None) -> None:
+    result = _valuation(
+        implied_growth=implied, growth_rate=0.04, growth_source="no revenue history: default"
+    )
+    found = _say("valuation", result, "price.implied_growth")
+    assert found.tone == "neutral"
+    assert found.filled().startswith("אין היסטוריית הכנסות, ולכן המודל הניח צמיחה של 4.0%.")
+    assert "החברה עצמה" not in found.text
+    assert ("+9.0%" in found.filled()) is (implied is not None)
+
+
+@pytest.mark.unit
+def test_an_unread_news_neutral_at_50_is_not_a_finding() -> None:
+    news = {"signal": "neutral", "confidence": 50.0, "detail": "News classification unavailable"}
+    found = _say("sentiment", {"news": news}, "now.news")
+    assert (found.tone, found.figures) == ("no_data", ())
+
+
+@pytest.mark.unit
+def test_no_recent_trades_is_said_as_such() -> None:
+    insider = {"signal": "neutral", "detail": "No recent insider trades (90d)"}
+    found = _say("sentiment", {"insider": insider}, "now.insiders")
+    assert found.tone == "neutral"
+    assert found.filled() == "לא דווחו קניות או מכירות של מנהלים ב-90 הימים האחרונים."
+
+
+@pytest.mark.unit
+def test_only_factors_with_data_are_counted() -> None:
+    factors = [
+        {"signal": "bullish", "detail": "x"},
+        {"signal": "bullish", "detail": "x (no data)"},
+        {"signal": "neutral", "detail": "x (no data)"},
+        {"signal": "bearish", "detail": "x"},
+    ]
+    found = _say("fundamentals", {"factors": factors}, "business.factors")
+    assert [(f.key, f.value) for f in found.figures] == [("positive", 1), ("unknown", 2)]

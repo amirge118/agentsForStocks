@@ -25,6 +25,12 @@ from app.domain.explanations.sentence import (
     signed,
     whole,
 )
+from app.domain.explanations.stored_markers import (
+    factor_has_data,
+    insider_data_missing,
+    news_missing_reason,
+    no_recent_insider_trades,
+)
 from app.domain.sentiment import INSIDER_LOOKBACK_DAYS
 
 # Above this the valuation model doesn't fit (T-31; the valuation agent's own limit,
@@ -227,7 +233,7 @@ def _cash_flow(a: _Agent) -> list[Sentence]:
 
 def _factors(a: _Agent) -> list[Sentence]:
     factors = _rows(a.result.get("factors"))
-    known = [f for f in factors if not str(f.get("detail", "")).endswith("(no data)")]
+    known = [f for f in factors if factor_has_data(f)]
     if not known:
         return [a.missing("factors", "המדדים הפיננסיים", "data", why="לא התקבלו נתוני השוק")]
     positive = sum(f.get("signal") == "bullish" for f in known)
@@ -371,11 +377,11 @@ def _price(a: _Agent) -> list[Sentence]:
 def _implied_growth(a: _Agent, fits: bool) -> Sentence:
     implied = number(a.result.get("implied_growth"))
     own = number(a.result.get("growth_rate"))
-    # A default stands in without a revenue history: that isn't the company's own growth
+    # A default stands in without a revenue history: not the company's own, nothing to compare
     if str(a.result.get("growth_source", "")).startswith("no revenue history"):
-        own = None
+        return _assumed_growth(a, implied, own)
     if implied is None or own is None:
-        why = "אין היסטוריית הכנסות" if implied is not None else "לא ניתן היה לחשב אותה"
+        why = "לא ניתן היה לחשב אותה"
         return a.missing("implied_growth", "הצמיחה שהמחיר מניח", "fmp_income", why=why)
     above = _on(implied) > _on(own)
     words = "יותר מקצב" if above else "לא יותר מקצב"
@@ -389,6 +395,19 @@ def _implied_growth(a: _Agent, fits: bool) -> Sentence:
     )
 
 
+def _assumed_growth(a: _Agent, implied: float | None, assumed: float | None) -> Sentence:
+    text = "אין היסטוריית הכנסות"
+    figures = []
+    if assumed is not None:
+        text += ", ולכן המודל הניח צמיחה של {assumed}"
+        figures.append(percent("assumed", assumed, sign=False))
+    text += "."
+    if implied is not None:
+        text += " המחיר עצמו מניח צמיחה של {implied} בשנה."
+        figures.append(percent("implied", implied))
+    return a.say("implied_growth", "neutral", text, *figures)
+
+
 def _multiples(a: _Agent) -> list[Sentence]:
     factor = next((f for f in _rows(a.result.get("factors")) if f.get("name") == "valuation"), {})
     sentences: dict[str, tuple[Tone, str]] = {
@@ -397,7 +416,7 @@ def _multiples(a: _Agent) -> list[Sentence]:
         "bearish": ("bad", "לפי מכפילי המחיר, לרווח, להון ולמכירות, המניה נראית יקרה."),
     }
     found = sentences.get(str(factor.get("signal")))
-    if found is None or str(factor.get("detail", "")).endswith("(no data)"):
+    if found is None or not factor_has_data(factor):
         return [a.missing("multiples", "מכפילי המחיר", "data", why="לא התקבלו נתוני השוק")]
     return [a.say("multiples", *found)]
 
@@ -480,10 +499,10 @@ def _insiders(a: _Agent) -> list[Sentence]:
     insider = _mapping(a.result.get("insider"))
     detail = str(insider.get("detail", ""))
     signal = str(insider.get("signal"))
-    if signal not in _SIGNAL_TONES or detail == "No insider trade data":
+    if signal not in _SIGNAL_TONES or insider_data_missing(detail):
         return [a.missing("insiders", "עסקאות של מנהלים", "insider_trades")]
     days = whole("days", INSIDER_LOOKBACK_DAYS)
-    if detail.startswith("No recent insider trades"):
+    if no_recent_insider_trades(detail):
         text = "לא דווחו קניות או מכירות של מנהלים ב-{days} הימים האחרונים."
     elif signal == "bullish":
         text = "רוב העסקאות של המנהלים ב-{days} הימים האחרונים היו קניות."
@@ -497,17 +516,9 @@ def _insiders(a: _Agent) -> list[Sentence]:
 def _news(a: _Agent) -> list[Sentence]:
     news = _mapping(a.result.get("news"))
     signal = str(news.get("signal"))
-    detail = str(news.get("detail", ""))
-    if signal not in _SIGNAL_TONES or detail in (
-        "No news available",
-        "News classification unavailable",
-    ):
-        reasons = {
-            "No news available": "לא נמצאו כותרות",
-            "News classification unavailable": "הכותרות לא סווגו",
-        }
-        why = reasons.get(detail, "")
-        return [a.missing("news", "החדשות האחרונות", "headlines", why=why)]
+    unread = news_missing_reason(str(news.get("detail", "")))
+    if signal not in _SIGNAL_TONES or unread:
+        return [a.missing("news", "החדשות האחרונות", "headlines", why=unread or "")]
     words = {"bullish": "חיובי", "bearish": "שלילי", "neutral": "ניטרלי"}[signal]
     return [a.say("news", _SIGNAL_TONES[signal], f"הטון של הכותרות האחרונות {words}.")]
 
