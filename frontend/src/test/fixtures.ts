@@ -20,6 +20,13 @@ export const recommendation: Recommendation = {
   signal: "bullish",
   confidence: 72,
   weighted_score: 42.5,
+  explanation: {
+    code: "rule",
+    score_action: "BUY",
+    against_score: false,
+    analysts_reported: 7,
+    text: "The score alone says BUY (+42.5). The call follows it.",
+  },
   reasoning: "Wide moat and accelerating services growth",
   summary: "RECOMMENDATION: BUY",
   agents_available: 7,

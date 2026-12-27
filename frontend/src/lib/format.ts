@@ -9,8 +9,9 @@ export function formatPercent(n: number): string {
   return `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`
 }
 
-/** Signed score without a unit: 42 → "+42.0". */
+/** Signed score without a unit: 42 → "+42.0"; a score that rounds to zero is "0.0". */
 export function formatScore(n: number): string {
+  if (Number(n.toFixed(1)) === 0) return "0.0"
   return `${n >= 0 ? "+" : ""}${n.toFixed(1)}`
 }
 
