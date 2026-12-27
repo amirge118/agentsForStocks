@@ -79,9 +79,13 @@ export function QuestionFigures({ question, onlyKnown = false }: { question: Que
           </dt>
           <dd className={cn("leading-tight", i === 0 ? "text-3xl" : "text-xl")}>
             {figure ? (
-              <bdi dir="ltr" className={isMeasured(figure) ? "font-mono whitespace-nowrap" : undefined}>
-                {figure.display}
-              </bdi>
+              <>
+                <bdi dir="ltr" className={isMeasured(figure) ? "font-mono whitespace-nowrap" : undefined}>
+                  {figure.display}
+                </bdi>
+                {/* A Hebrew unit goes after the number, outside its left-to-right box */}
+                {figure.unit && <span className="text-base text-ink-2"> {figure.unit}</span>}
+              </>
             ) : (
               <span className="text-base text-ink-2">{missing}</span>
             )}

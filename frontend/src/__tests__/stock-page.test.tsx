@@ -146,6 +146,11 @@ describe("the seven questions", () => {
     expect(company).toHaveTextContent("1.80 טריליון דולר")
     expect(within(company).getByText(/designs phones/)).toHaveAttribute("lang", "en")
 
+    // The Hebrew unit follows the number, outside its left-to-right box
+    const cap = company.querySelector("dl dd")!
+    expect(cap).toHaveTextContent("1.80 טריליון דולר")
+    expect(cap.querySelector("bdi")).toHaveTextContent(/^1\.80$/)
+
     const price = question("האם היא יקרה?")
     const figures = price.querySelectorAll("dl > div")
     expect([...figures].map((f) => f.textContent)).toEqual([
