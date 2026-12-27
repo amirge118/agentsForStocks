@@ -75,8 +75,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] This week's movers value the move for the shares held now: shares bought or sold mid-week make the dollar figure approximate (the percent is exact) [PRIORITY: LOW]
 - [ ] A held symbol Yahoo has no history for (delisted, renamed) is asked for again every 6 hours by the performance view; remember "no data" per symbol and day [PRIORITY: LOW]
 - [ ] E2E "a row can be dragged into place with the keyboard" failed once under a fully parallel local run on Chrome (passes 3/3 alone): watch it in CI [PRIORITY: LOW]
-- [ ] Portfolio sectors: a fund counts as one "Fund" sector; split an ETF by its own sector weights (yfinance `funds_data.sector_weightings`) [PRIORITY: LOW]
-- [ ] Portfolio risk: "moving together" reads pairs only; group three or more (clusters) once the portfolio has enough names to need it [PRIORITY: LOW]
+- [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Portfolio sectors: a fund counts as one "Fund" sector; split an ETF by its own sector weights (yfinance `funds_data.sector_weightings`) [PRIORITY: LOW]
+- [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Portfolio risk: "moving together" reads pairs only; group three or more (clusters) once the portfolio has enough names to need it [PRIORITY: LOW]
 - [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Edit a transaction from the portfolio page (the API has `PUT /portfolio/transactions/{id}`; the page can only delete and re-record one today) [PRIORITY: LOW]
 - [x] Dropped, the portfolio UI was removed on 2026-12-26 (T-28): Portfolio page: a ledger of transactions with cash (USD, average cost); a summary (total assets, P/L, today and this week), this week's movers, positions with the agents' view, sector weights with optional targets, time-weighted return vs SPY, risk; amounts never in a prompt, a log or the repository — `docs/plans/portfolio.md` (replaces the weights-only idea of `docs/plans/improvement-2026-11.md` step 2) [PRIORITY: HIGH]
 - [x] Round 3 (done 2026-11-15: faithfulness 50% → 90%, accuracy and stability unchanged, +33% input tokens; `docs/agent-journal.md`): give the recommendation prompt each analyst's short reasoning (data before prompt), and realistic reasoning in the consensus eval case — planned in `docs/agent-journal.md` [PRIORITY: HIGH]
@@ -103,7 +103,6 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Track record over time: hit rate per month per agent on `/track-record`, to see whether a change helped — needs a few months of settled calls [PRIORITY: LOW]
 
 ## 5. Operations hygiene
-- [ ] CI's production `npm audit` fails on `main`'s lockfile since advisories for `es-toolkit` <1.53.1 (high) and `semver` 7.0.0-7.8.5 (moderate): update the lockfile in its own PR, it blocks every frontend check after it (Jest, E2E) [PRIORITY: HIGH]
 - [x] `TTLCache` never dropped an expired entry and had no size cap: now it drops expired entries, then the soonest to expire, past `max_entries` (5,000)
 - [x] Every provider result was cached for 6 hours: a call can now ask for its own TTL; portfolio quotes live 60 s while the market is open, 30 min while it is closed
 - [ ] `yf.download` prints a failed symbol to stdout instead of logging it ("1 Failed download"): harmless, but noise in the API's output. Silence it, or log it through `logging` [PRIORITY: LOW]

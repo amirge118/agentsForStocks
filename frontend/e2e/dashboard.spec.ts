@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test"
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
 
 import {
   agentResults,
@@ -256,18 +256,39 @@ test("the story keeps a running score beside the act being read", async ({ page 
   await expect(total).toHaveText("+6.0")
 })
 
-test("the watchlist is the home page, and nothing asks for the portfolio", async ({ page }) => {
+/** Every route of the app, each with what shows once its data has loaded. */
+const ROUTES: [string, (page: Page) => Locator][] = [
+  ["/", (page) => page.getByRole("link", { name: "AAPL" })],
+  ["/watchlist", (page) => page.getByRole("link", { name: "AAPL" })],
+  ["/symbols/AAPL", (page) => page.getByRole("table", { name: "Past recommendations" })],
+  ["/symbols/AAPL/story", (page) => page.getByRole("region", { name: "The verdict" }).getByText("BUY").first()],
+  ["/agents", (page) => page.getByRole("table", { name: "Agents" })],
+  ["/runs", (page) => page.getByRole("link", { name: "1,850 / 96" })],
+  ["/runs/r1", (page) => page.getByRole("list", { name: "LLM calls" })],
+  ["/track-record", (page) => page.getByRole("table", { name: "Track record" })],
+  ["/usage", (page) => page.getByRole("table", { name: "LLM usage" })],
+]
+
+test("no route asks for the portfolio", async ({ page }) => {
   const requested: string[] = []
   page.on("request", (request) => requested.push(new URL(request.url()).pathname))
   await mockApi(page)
-  await page.goto("/")
 
+  for (const [route, loaded] of ROUTES) {
+    await page.goto(route)
+    await expect(loaded(page), route).toBeVisible()
+    await page.waitForLoadState("networkidle")
+    expect(requested.filter((path) => path.includes("portfolio")), route).toEqual([])
+  }
+  expect(requested).toContain("/api/backend/symbols") // the recorder sees the API calls
+})
+
+test("the watchlist is the home page", async ({ page }) => {
+  await mockApi(page)
+  await page.goto("/")
   await expect(page.getByRole("link", { name: "My stocks" })).toHaveAttribute("aria-current", "page")
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Run analysis" })).toBeVisible()
-  await page.waitForLoadState("networkidle")
-  expect(requested).toContain("/api/backend/symbols") // the recorder sees the API calls
-  expect(requested.filter((path) => path.includes("portfolio"))).toEqual([])
 })
 
 test("an old watchlist link lands on the home page", async ({ page }) => {
