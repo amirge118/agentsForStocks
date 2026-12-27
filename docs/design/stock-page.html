@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- T-35 layout mock for docs/DESIGN.md. Every figure is invented; AAPL and JPM are placeholders. Not app code: build it in React from the tokens. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>דף מניה רגיל, הדמיה</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&family=Atkinson+Hyperlegible+Mono:wght@400;500&display=swap">
+<style>
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (project tokens) · signature: the call and the sentence that explains it */
+:root{color-scheme:dark;
+ --paper:oklch(17% .008 250);--paper-2:oklch(21% .009 250);--paper-3:oklch(13.5% .007 250);
+ --ink:oklch(95% .005 250);--ink-2:oklch(83% .008 250);--muted:oklch(71% .01 250);
+ --rule:oklch(31% .01 250);--rule-2:oklch(42% .012 250);--control:oklch(54% .012 250);
+ --accent:oklch(82% .15 80);--accent-ink:oklch(18% .04 75);--accent-soft:oklch(29% .05 80);
+ --cool:oklch(77% .12 245);--ok:oklch(76% .15 150);--bad:oklch(70% .17 25);
+ --ok-soft:oklch(24.5% .03 150);--bad-soft:oklch(24.5% .035 25);
+ --card:10px;--ctl:6px;--chip:4px;
+ --sans:"IBM Plex Sans Hebrew",system-ui,sans-serif;--mono:"Atkinson Hyperlegible Mono",ui-monospace,monospace;
+ --xs:.8125rem;--sm:.9375rem;--lg:1.25rem;--xl:1.75rem;--call:2.5rem}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;overflow-x:clip}
+body{background:var(--paper);color:var(--ink);font:400 1rem/1.6 var(--sans)}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.25;letter-spacing:0;overflow-wrap:break-word;min-width:0}
+h1{font-size:var(--xl)}h2{font-size:var(--lg)}h3{font-size:var(--sm)}
+p,ul,dl,dd,figure{margin:0;padding:0}ul{list-style:none}
+button{font:500 var(--sm)/1 var(--sans);color:inherit;cursor:pointer}
+a{color:inherit;text-decoration-color:var(--control);text-underline-offset:.25em}a:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{flex:none}
+.wrap{max-width:72rem;margin-inline:auto;padding-inline:16px}
+.num{font-family:var(--mono);font-size:.94em;font-variant-numeric:tabular-nums slashed-zero;white-space:nowrap}
+.en{color:var(--muted);font-weight:400;font-size:.88em}
+.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+.muted{color:var(--muted)}.ink2{color:var(--ink-2)}.xs{font-size:var(--xs)}.sm{font-size:var(--sm)}
+.top{background:var(--paper-3);border-block-end:1px solid var(--rule)}
+.top .wrap{display:flex;gap:4px;align-items:center}
+.top a{display:flex;align-items:center;min-height:48px;padding-inline:12px;text-decoration:none;color:var(--ink-2);border-block-end:2px solid transparent}
+.top a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--accent)}
+.demo{background:var(--accent-soft);font-size:var(--xs)}.demo .wrap{padding-block:8px;display:flex;flex-wrap:wrap;gap:4px 16px}.demo a{display:inline-flex;align-items:center;min-height:24px}
+main{padding-block:24px 64px}
+.idline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 32px}
+.price{font-size:var(--xl);line-height:1.2}
+.acts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-block-start:16px}
+.acts a{display:inline-flex;align-items:center;min-height:44px;font-size:var(--sm)}
+.btn{min-height:44px;padding-inline:16px;border:1px solid var(--control);border-radius:var(--ctl);background:var(--paper-2)}
+.btn:hover{background:var(--paper-3)}.btn.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.hero{display:grid;gap:24px;margin-block-start:24px}
+.panel{background:var(--paper-2);border:1px solid var(--rule);border-radius:var(--card);padding:20px;min-width:0}
+.call{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:var(--call);font-weight:600;line-height:1.1}
+.call .en{font-size:var(--lg)}
+.facts{display:flex;flex-wrap:wrap;gap:12px 32px;margin-block-start:16px}.facts dt{font-size:var(--xs);color:var(--muted)}.facts dd{font-size:var(--lg)}
+.scale{direction:ltr;position:relative;block-size:10px;border-radius:5px;background:var(--rule);margin-block:20px 40px}
+.scale i{position:absolute;inset-block:-4px;inline-size:2px;background:var(--ink-2)}
+.scale b{position:absolute;inset-block:-6px;inline-size:6px;margin-inline-start:-3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--paper-2)}
+.scale span{position:absolute;inset-block-start:14px;transform:translateX(-50%);font:400 var(--xs)/1.2 var(--mono);color:var(--muted)}
+.scale span:first-of-type{transform:none}.scale span:last-of-type{transform:translateX(-100%)}
+.why{font-size:1.0625rem;max-width:60ch}
+.note{display:flex;gap:10px;align-items:start;border:1px solid var(--rule-2);border-radius:var(--ctl);background:var(--paper-3);padding:12px 16px;font-size:var(--sm)}
+.note svg{margin-block-start:5px;color:var(--accent)}
+.stack>*+*{margin-block-start:12px}
+.orig{direction:ltr;text-align:left;color:var(--ink-2);font-size:var(--sm);max-width:70ch}
+.orig b{display:block;direction:rtl;text-align:right;color:var(--muted);font-weight:400;font-size:var(--xs)}
+.chart svg{direction:ltr;display:block;width:100%;height:auto}
+.q{display:grid;gap:16px;padding-block:24px;border-block-start:1px solid var(--rule)}
+.qs{margin-block-start:32px}
+.say{margin-block-start:12px;display:grid;gap:8px}
+.say li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;max-width:64ch}
+.say svg{margin-block-start:6px}
+.good svg{color:var(--ok)}.bad svg{color:var(--bad)}.neutral svg{color:var(--ink-2)}.no_data svg{color:var(--muted)}.no_data{color:var(--ink-2)}
+.figs{display:grid;gap:12px;align-content:start}
+.figs dt{font-size:var(--sm);font-weight:500}.figs dd{font-size:var(--lg);line-height:1.3}.figs>div:first-child dd{font-size:var(--xl)}
+details>summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:var(--sm);color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--control);text-underline-offset:.25em}
+summary::-webkit-details-marker{display:none}details[open]>summary svg{transform:rotate(180deg)}
+.who li{padding-block:12px;border-block-start:1px solid var(--rule)}
+.meta{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:var(--xs);color:var(--muted)}.meta strong{color:var(--ink);font-size:var(--sm);font-weight:500}
+@media (min-width:768px){.wrap{padding-inline:24px}main{padding-block:32px 80px}}
+@media (min-width:1024px){
+ .hero{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}.hero.one{grid-template-columns:minmax(0,1fr)}
+ .q{grid-template-columns:minmax(0,1fr) 300px;gap:4px 48px}.q>.figs{grid-column:2;grid-row:1/span 2}.q>details{grid-column:1}}
+</style>
+</head>
+<body>
+<header class="top"><nav class="wrap" aria-label="ראשי"><a href="#" aria-current="page">המניות שלי</a><a href="#">סוכנים</a></nav></header>
+<div class="demo"><nav class="wrap" id="demo" aria-label="מצבי ההדמיה"></nav></div>
+<main class="wrap" id="main"></main>
+<script>
+const st=new URLSearchParams(location.search).get("state")||"normal"
+const NAMES={normal:"רגיל",missing:"חסרים נתונים",unfit:"מודל השווי לא מתאים",differs:"קריאה שונה מהציון",none:"אין עדיין ניתוח",fund:"קרן",stale:"נתונים ישנים"}
+const ic=d=>`<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+const I={good:ic('<path d="M2 7.5 5.5 11 12 3.5"/>'),bad:ic('<path d="M3 3l8 8M11 3l-8 8"/>'),neutral:ic('<path d="M2 5h10M2 9h10"/>'),no_data:ic('<circle cx="7" cy="7" r="5" stroke-dasharray="2.5 3"/>'),up:ic('<path d="M7 12V2M3 6l4-4 4 4"/>'),down:ic('<path d="M7 2v10M3 8l4 4 4-4"/>'),flat:ic('<path d="M2 7h10"/>'),chev:ic('<path d="M3 5l4 4 4-4"/>'),warn:ic('<path d="M7 2v6M7 11.5v.1"/>')}
+const TONE={good:"לטובה",bad:"לרעה",neutral:"ניטרלי",no_data:"אין נתון"}
+const n=s=>`<bdi class="num" dir="ltr">${s}</bdi>`,l=s=>`<bdi dir="ltr">${s}</bdi>`,en=s=>`<bdi class="en" lang="en" dir="ltr">${s}</bdi>`
+const fill=t=>t.replace(/\{\{(.+?)\}\}/g,(_,s)=>l(s)).replace(/\{(.+?)\}/g,(_,s)=>n(s))
+const ACT={BUY:["קנייה","up"],HOLD:["החזקה","flat"],SELL:["מכירה","down"]}
+const orig=(t,by="המודל")=>`<div class="orig" lang="en"><b lang="he">מקור באנגלית, מאת ${by}</b>${t}</div>`
+const more=(s,b)=>`<details><summary>${s}${I.chev}</summary>${b}</details>`
+const note=t=>`<p class="note">${I.warn}<span>${t}</span></p>`
+const ag=(name,sig,conf,w,d="24.12.2026",t="Illustrative reasoning, stored in English by the model.")=>[name,sig,conf,w,d,t]
+const SIG={u:["חיובי","up"],f:["ניטרלי","flat"],d:["שלילי","down"]}
+// Questions in PRD order: title, sentences [tone, text], figures [label, English, value], agents
+const base=()=>[
+["מה החברה עושה?",[["neutral","החברה {{Apple Inc.}} פועלת בתחום {{Consumer Electronics}}, בסקטור הטכנולוגיה, ושווי השוק שלה {$1.80T}."]],[["שווי שוק","market cap","$1.80T"],["עובדים","employees","150,000"]],[ag("סקירת החברה","u",70,10)],orig("The company designs phones, computers and services. Invented description for this mock.","ספק הנתונים")],
+["האם העסק טוב?",[["good","שיעור הרווח הגולמי הממוצע הוא {41.0%}, רמה גבוהה."],["good","התנודה בין השנים היא {1.4} נקודות אחוז, כלומר יציבה."],["good","התזרים החופשי גדל בממוצע ב-{6.0%} בשנה."],["neutral","מתוך ארבעת המדדים הפיננסיים, {2} חיוביים."]],[["רווח גולמי ממוצע","gross margin","41.0%"],["תזרים חופשי, גידול שנתי","FCF CAGR","+6.0%"]],[ag("היסטוריה פיננסית","u",72,20),ag("יתרון תחרותי","u",68,15),ag("מדדים פיננסיים","f",50,0)]],
+["האם היא צומחת?",[["neutral","ההכנסות גדלו ב-{8.0%} בשנה האחרונה, קצב מתון."],["good","בדרך כלל החברה עוקפת את התחזיות: {3} מתוך {4} הרבעונים האחרונים."]],[["צמיחה בהכנסות","revenue growth","+8.0%"],["דוחות מעל התחזית","beat rate","3/4"]],[ag("צמיחה","u",60,10,"2.11.2026"),ag("דוחות מול תחזיות","u",65,5,"2.11.2026")]],
+["האם היא יקרה?",[["neutral","השווי שהמודל מעריך גבוה ב-{12.0%} ממחיר השוק, כלומר המחיר קרוב להערכה."],["bad","המחיר מניח צמיחה של {11.0%} בשנה, יותר מהקצב של החברה עצמה, {8.0%}."]],[["מרווח ביטחון","margin of safety","+12.0%"],["צמיחה שהמחיר מניח","implied growth","11.0%"]],[ag("הערכת שווי","f",55,20)]],
+["מה יכול להשתבש?",[["good","יחס החוב להון הוא {0.80}, רמה נמוכה."],["neutral","היחס השוטף הוא {1.20}, כלומר הנזילות מתוחה."],["neutral","הביטא היא {1.05}: המניה זזה בערך כמו השוק."]],[["חוב להון","debt/equity","0.80"],["יחס שוטף","current ratio","1.20"],["ביטא","beta","1.05"]],[ag("סיכונים","f",58,15)]],
+["מה קורה עכשיו?",[["good","הסימנים הטכניים מצביעים על עלייה ({+0.25})."],["good","המחיר גבוה ב-{2.1%} מהממוצע של {20} הימים האחרונים."],["bad","מנהלים מכרו יותר משקנו ב-{90} הימים האחרונים."],["neutral","הדוח הבא צפוי ב-{28.1.2027}."]],[["מול ממוצע 20 יום","vs 20-day average","+2.1%"],["הדוח הבא","next report","28.1.2027"]],[ag("גופים מוסדיים","u",55,5,"20.11.2026"),ag("ניתוח טכני","u",48,0),ag("חדשות ומנהלים","f",50,0),ag("סורק שוק","u",45,0)]],
+["מה ישנה את דעתנו?",[["neutral","הציון רחוק {9.0} נקודות מהסף של קנייה, {+15}. בסף עצמו ומתחתיו הכלל אומר החזקה."],["neutral","אם הסוכן היסטוריה פיננסית לבדו יעבור לניטרלי, הכלל יאמר החזקה."],["neutral","הדוח הבא צפוי בעוד {33} ימים, ב-{28.1.2027}."]],[["מרחק מהסף","distance to limit","9.0"],["ימים עד הדוח","days to report","33"]],[]]]
+const S={sym:"AAPL",name:"Apple Inc.",px:"$212.40",ch:"+0.64%",act:"BUY",score:24,conf:"64%",date:"24.12.2026",qs:base(),why:"הציון {+24.0} גבוה מהסף של {+15}, ולכן הקריאה היא קנייה."}
+if(st==="missing"||st==="unfit"){Object.assign(S,{sym:"JPM",name:"JPMorgan Chase & Co.",px:"$188.10",ch:"-0.31%",act:"HOLD",score:6,conf:"48%",why:"הציון {+6.0} נמצא בין {-15} ל-{+15}, ולכן הקריאה היא החזקה."})
+ S.qs[0][1]=[["neutral","החברה {{JPMorgan Chase & Co.}} פועלת בתחום {{Banks}}, בסקטור הפיננסים, ושווי השוק שלה {$520.00B}."]];S.qs[0][2]=[["שווי שוק","market cap","$520.00B"]];S.qs[0][4]=orig("The company provides banking and financial services. Invented description for this mock.","ספק הנתונים")
+ S.qs[6][1][0]=["neutral","הציון רחוק {9.0} נקודות מהסף של קנייה, {+15}, ו-{21.0} נקודות מהסף של מכירה, {-15}."];S.qs[6][1][1]=["neutral","אין סוכן אחד שיכול לבדו לשנות את מה שהכלל אומר."]}
+if(st==="missing"){S.qs[1][1]=[["no_data","אין נתון על הרווח הגולמי: ספק הנתונים לא החזיר אותו."],["no_data","אין נתון על התזרים החופשי: אי אפשר לחשב קצב גידול מהשנים שדווחו."],["neutral","מתוך ארבעת המדדים הפיננסיים, {1} חיובי."]];S.qs[1][2]=[["רווח גולמי ממוצע","gross margin",null],["תזרים חופשי, גידול שנתי","FCF CAGR",null]]
+ S.qs[0][4]=`<p class="muted sm">תיאור החברה: אין נתון. הוא יופיע אחרי הריצה הבאה.</p>`;S.qs[2]=["האם היא צומחת?",[["no_data","הסוכן צמיחה והסוכן דוחות מול תחזיות נכשלו בריצה הזאת, ולכן אין תשובה."]],[],[]]}
+if(st==="unfit"){S.qs[3]=["האם היא יקרה?",[["no_data","מודל השווי לא מתאים לחברה הזאת, ולכן אין ממנו מסקנה על המחיר."]],[["מרווח ביטחון","margin of safety",null,"המודל לא מתאים"]],[ag("הערכת שווי","f",50,20)],more("הצגת המספרים הגולמיים",`<dl class="facts"><div><dt>הפער שחושב</dt><dd>${n("+140.0%")}</dd></div><div><dt>שווי מוערך</dt><dd>${n("$1.25T")}</dd></div></dl><p class="xs muted">לבדיקה בלבד. פער כזה מעיד על קלט או הנחה שגויים, ולא על מציאה.</p>`)]}
+if(st==="differs"){S.qs[3][3][0][1]="d";S.act="HOLD";S.score=31;S.differs=1;S.why="הציון לבדו אומר קנייה ({+31.0}). המודל בחר בהחזקה. זו הסיבה שהוא נתן:";S.reason=orig("Strong record, but the price leaves little room and past calls on this stock were early. Invented reasoning.")
+ S.qs[6][1]=[["neutral","המודל קבע את הקריאה, ולא הציון. המרחק מהסף מתאר רק את הכלל."],["neutral","הציון רחוק {16.0} נקודות מהסף של קנייה, {+15}."],["neutral","אין סוכן אחד שיכול לבדו לשנות את מה שהכלל אומר."],["neutral","הדוח הבא צפוי בעוד {33} ימים, ב-{28.1.2027}."]];S.qs[6][2][0][2]="16.0"}
+if(st==="stale")S.date="18.12.2026"
+if(st==="fund"){Object.assign(S,{sym:"FUND",name:"Example Index Fund",px:"$101.20",ch:"+0.22%"});const w=S.qs[5];S.qs=[["מה קורה עכשיו?",w[1].slice(0,2),[w[2][0]],w[3].slice(1)]]}
+if(S.qs.length===7){const neg=S.qs[3][3].find(a=>a[1]==="d");S.qs[4][4]=neg?`<h3>סוכנים עם סימן שלילי</h3><p class="meta" style="margin-block-start:4px"><strong>${neg[0]}</strong><span>ביטחון ${n(neg[2]+"%")}</span><span>משקל ${n(neg[3])}</span></p>`:`<p class="sm ink2">אין סוכן עם סימן שלילי.</p>`
+ S.qs[6][4]=`<h3>הלקח האחרון מתוצאות העבר</h3>`+orig("The last call was early: the business held, the price did not. Invented lesson.")}
+const pos=v=>(v+100)/2
+const scale=v=>`<div class="scale" role="meter" aria-label="הציון" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${v}" aria-valuetext="${v}, קנייה מעל 15, מכירה מתחת למינוס 15"><i style="left:${pos(-15)}%"></i><i style="left:${pos(15)}%"></i><b style="left:${pos(v)}%"></b><span aria-hidden="true" style="left:0">-100</span><span aria-hidden="true" style="left:${pos(-15)}%">-15</span><span aria-hidden="true" style="left:${pos(15)}%">+15</span><span aria-hidden="true" style="left:100%">+100</span></div>`
+const chart=()=>{let p=[];for(let i=0;i<64;i++)p.push(`${(4+i*6.6).toFixed(1)} ${(110-i*.7-18*Math.sin(i/7)-6*Math.sin(i/2.3)).toFixed(1)}`)
+ return `<figure class="panel chart"><h2 class="sm" style="margin-block-end:8px">מחיר המניה, שלושה חודשים</h2><svg viewBox="0 0 480 170" role="img" aria-label="גרף מחיר לדוגמה, הזמן משמאל לימין"><g stroke="var(--rule)"><path d="M4 30H424M4 80H424M4 130H424"/></g><path d="M${p.join("L")}" fill="none" stroke="var(--cool)" stroke-width="2"/><g fill="var(--muted)" font-size="12" font-family="var(--mono)"><text x="432" y="34">220</text><text x="432" y="84">200</text><text x="432" y="134">180</text><text x="4" y="160">1.10</text><text x="200" y="160">1.11</text><text x="390" y="160">1.12</text></g></svg><p class="xs muted">קו: מחיר סגירה בדולרים. הזמן מתקדם משמאל לימין.</p></figure>`}
+const q=([t,s,f,a,x],i)=>`<section class="q" aria-labelledby="q${i}"><div><h2 id="q${i}">${t}</h2><ul class="say">${s.map(([k,v])=>`<li class="${k}">${I[k]}<span><span class="sr">${TONE[k]}: </span>${fill(v)}</span></li>`).join("")}</ul>${x?`<div style="margin-block-start:12px">${x}</div>`:""}</div>${f.length?`<dl class="figs">${f.map(([h,e,v,none="אין נתון"])=>`<div><dt>${h} ${en(e)}</dt><dd>${v?n(v):`<span class="ink2" style="font-size:1rem">${none}</span>`}</dd></div>`).join("")}</dl>`:""}${a.length?more("מי אמר את זה",`<ul class="who">${a.map(([m,g,c,w,d,r])=>`<li class="stack"><p class="meta"><strong>${m}</strong><span>${SIG[g][0]}</span><span>ביטחון ${n(c+"%")}</span><span>${w?`משקל ${n(w)}`:"לא משפיע על הציון"}</span><span>חושב ב-${n(d)}</span></p>${orig(r)}</li>`).join("")}</ul>`):""}</section>`
+// No stored name before the first analysis, nor for a fund; no stored price before the first analysis
+const head=`<div class="idline"><div><h1>${st==="none"||st==="fund"?l(S.sym):`${l(S.name)} ${en(S.sym)}`}</h1></div>${st==="none"?"":`<p><span class="price">${n(S.px)}</span> <span class="sm ink2">${n(S.ch)} ביום האחרון</span></p>`}</div>`
+const acts=(m)=>`<div class="acts"><button class="btn${m?" main":""}">הרצת ניתוח</button>${m||st==="fund"?"":`<a href="#">קריאה כסיפור</a><a href="#">פרטי הסוכנים</a>`}</div>`
+const disc=`<p class="xs muted">ניתוח אוטומטי למידע בלבד. זה לא ייעוץ השקעות.</p>`
+let h
+if(st==="none")h=head+`<div class="hero"><section class="panel stack"><h2>אין עדיין ניתוח למניה הזאת</h2><p class="ink2">הניתוח מריץ את כל הסוכנים ונמשך כמה דקות. אחריו יופיעו כאן הקריאה, הסיבה והתשובות לשבע השאלות.</p>${acts(1)}</section>${chart()}</div>`
+else if(st==="fund")h=head+acts()+`<div class="hero"><section class="panel stack"><h2>לקרן אין קריאה</h2><p class="ink2">קרן מחזיקה הרבה חברות. אין לה דוחות, רווח או יתרון תחרותי משלה, ולכן רק השאלה "מה קורה עכשיו?" רלוונטית.</p>${disc}</section>${chart()}</div><div class="qs">${S.qs.map(q).join("")}</div>`
+else h=head+acts()+`<div class="hero"><section class="panel stack" aria-label="הקריאה">${st==="stale"?note(`הנתונים מ-${n(S.date)}, לפני ${n(3)} ימי מסחר. ייתכן שהמחיר והחדשות השתנו.`):""}<p class="call">${I[ACT[S.act][1]].replace(/="14"/g,'="28"')}<span>${ACT[S.act][0]}</span>${en(S.act)}</p><dl class="facts"><div><dt>ציון</dt><dd>${n((S.score>0?"+":"")+S.score.toFixed(1))}</dd></div><div><dt>ביטחון ${en("confidence")}</dt><dd>${n(S.conf)}</dd></div><div><dt>תאריך הנתונים</dt><dd>${n(S.date)}</dd></div></dl>${scale(S.score)}<div class="stack"><h3>למה הקריאה הזאת</h3><p class="why">${fill(S.why)}</p>${S.reason||""}</div><p class="sm ink2">צדקנו ב-${n(2)} מתוך ${n(3)} קריאות בלתי תלויות (${n(31)} שורות יומיות). מעט מדי לאחוז.</p>${disc}</section>${chart()}</div><div class="qs">${S.qs.map(q).join("")}</div>`
+document.getElementById("main").innerHTML=h
+document.getElementById("demo").innerHTML=`<span>הדמיה. כל הנתונים מומצאים.</span>`+Object.entries(NAMES).map(([k,v])=>`<a href="?state=${k}"${k===st?' aria-current="true"':""}>${v}</a>`).join("")
+</script>
+</body>
+</html>
