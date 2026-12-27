@@ -45,6 +45,10 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # Held on purpose — see FUTURE_IMPROVEMENTS.md (Dependencies); remove when unblocked
+    ignore:
+      - dependency-name: python
+        versions: [">=3.14"]
 
   - package-ecosystem: github-actions
     directory: /

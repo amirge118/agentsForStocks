@@ -118,6 +118,7 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 ### Dependencies to watch
 - [ ] yfinance (1.7.0) calls `DataFrame.rename(..., inplace=True)`, which pandas 3.1 deprecates — check before a pandas 4 upgrade [PRIORITY: LOW]
 - [ ] yfinance 1.x `earnings_dates` gives `Surprise(%)` in percent (4.52), 0.2.50 gave a fraction — nothing reads it today; scale it if an agent starts using it [PRIORITY: LOW]
+- [ ] Python 3.14+ for the backend: held at 3.13 because CI tests on 3.13 while Dependabot only moves the Docker image (#107, closed); upgrade `backend/Dockerfile` and `python-version` in `ci.yml` together, then drop the `python` ignore in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] TypeScript 7 (native Go compiler): typescript-eslint (`<6.1`) and Next's build type-check need the classic compiler API — upgrade once both support TS 7, and drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] openapi-typescript 7.13 declares `typescript ^5`; an npm `overrides` entry gives it TS 6 (output verified identical) — drop the override when it supports TS 6 [PRIORITY: LOW]
 - [ ] ESLint 10: eslint-plugin-react / -import / -jsx-a11y (inside eslint-config-next 16) still declare `eslint ≤9` peers, so `npm ci` prints ERESOLVE warnings; their rules were checked to fire under 10 [PRIORITY: LOW]
