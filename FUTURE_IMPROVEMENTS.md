@@ -61,6 +61,7 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [x] Show data gaps, contract violations and `needs_review` per agent on the symbol page, so a weak result is visible as weak
 - [x] FMP earnings history: `FMP_EARNINGS_LIMIT` (5 on the free plan; 9 on a paid one gives the full 8-quarter window)
 - [x] Re-review results stored before the per-agent compliance gate existed: `python -m scripts.review_compliance [--dry-run]` (idempotent)
+- [ ] A valuation that doesn't fit can still be quoted in words: the stored reasoning and rule check repeat a margin above +100%, and a result stored before the fit rules can keep a bullish or bearish signal above the panel's "gives no signal" [PRIORITY: MEDIUM]
 - [ ] `domain/stats.cagr` (and `margin_profile`) pass a NaN row through to the result's top-level figures, which Postgres would reject; no provider sends NaN today (yahoo_statements filters it), so treat non-finite as missing there [PRIORITY: LOW]
 - [ ] Point-in-time runs keep today's `ceo`, `employees` and `description` from the company profile (`LIVE_PROFILE_FIELDS` doesn't list them); the prompt already carried them and `broad_analysis.evidence` now stores them under the past date. Withhold them, or mark them as current [PRIORITY: LOW]
 
