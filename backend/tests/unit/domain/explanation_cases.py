@@ -74,7 +74,7 @@ def apple() -> dict[str, StoredResult]:
                     {"name": "profitability", "signal": "bullish", "detail": "ROE=150.0%"},
                     {"name": "growth", "signal": "neutral", "detail": "Rev=6.0%"},
                     {"name": "financial_health", "signal": "neutral", "detail": "CR=0.9"},
-                    {"name": "valuation", "signal": "bearish", "detail": "P/E=33"},
+                    {"name": "valuation", "signal": "bearish", "detail": "P/E=33 P/B=48.2 P/S=8.9"},
                 ]
             },
             "growth": {"evidence": {"revenue_growth": [{"year": "2026", "growth": 0.064}]}},
@@ -141,7 +141,7 @@ def bank() -> dict[str, StoredResult]:
                     {"name": "profitability", "signal": "bullish", "detail": "ROE=16.0%"},
                     {"name": "growth", "signal": "bullish", "detail": "Rev=12.0%"},
                     {"name": "financial_health", "signal": "neutral", "detail": "CR=N/A (no data)"},
-                    {"name": "valuation", "signal": "bullish", "detail": "P/E=13"},
+                    {"name": "valuation", "signal": "bullish", "detail": "P/E=13 P/B=1.6 P/S=N/A"},
                 ]
             },
             "growth": {"evidence": {"revenue_growth": [{"year": "2026", "growth": -0.031}]}},
