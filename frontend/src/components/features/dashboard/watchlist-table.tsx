@@ -40,7 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatConfidence, formatDate, formatScore, toneClasses } from "@/lib/format"
+import { formatConfidence, formatDate, formatScore, shownScore, toneClasses } from "@/lib/format"
 import { useSymbols, useWatchlistMutations } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
@@ -159,7 +159,7 @@ export function WatchlistTable() {
                         </div>
                       </TableCell>
                       <TableCell className="text-end font-mono">
-                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(rec.weighted_score ?? 0))}>
+                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(shownScore(rec.weighted_score ?? 0)))}>
                           {rec.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(rec.weighted_score)}</Ltr>}
                         </span>
                       </TableCell>

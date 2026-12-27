@@ -15,6 +15,11 @@ export function formatScore(n: number): string {
   return `${n >= 0 ? "+" : ""}${n.toFixed(1)}`
 }
 
+/** A score that shows as 0.0 is zero: no colour, and no "-0.0" read out. */
+export function shownScore(n: number): number {
+  return Number(n.toFixed(1)) === 0 ? 0 : n
+}
+
 /** 0-100 confidence → "72%". */
 export function formatConfidence(n: number): string {
   return `${Math.round(n)}%`
