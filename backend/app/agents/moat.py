@@ -4,7 +4,10 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import BaseModel
+
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
+from app.agents.evidence import Label
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
 from app.domain.financials import MOAT_KEYWORDS, MarginProfile, margin_profile
@@ -16,11 +19,16 @@ from app.llm.untrusted import untrusted
 _BUSINESS_CHARS = 3_500
 
 
+class MoatEvidence(BaseModel):
+    industry: Label = None
+
+
 class MoatResult(AnalysisResult):
     avg_gross_margin: float
     gross_margin_variance: float
     intangibles_pct: float
     moat_keywords: list[str]
+    evidence: MoatEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)
@@ -62,6 +70,7 @@ class MoatAgent(Agent[MoatData, MoatResult]):
             gross_margin_variance=margins.gross_margin_variance,
             intangibles_pct=margins.intangibles_pct,
             moat_keywords=keywords,
+            evidence=MoatEvidence(industry=data.profile.get("industry")),
         )
 
     def learnings(self, symbol: str, result: MoatResult) -> list[Learning]:

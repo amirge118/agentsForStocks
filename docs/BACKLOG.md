@@ -339,3 +339,447 @@ T-6, T-7, T-8, T-9, T-11 done. Summary: `docs/sprints/sprint-2.md`.
 - evidence: `backend/app/repositories/daily_closes.py:20-31` reads then inserts with no ON CONFLICT; reached from `backend/app/api/v1/endpoints/portfolio.py:285-287`. Strict xfail in `backend/tests/integration/test_postgres_money.py` reproduces the `IntegrityError` — confirmed by QA on PR #122
 - acceptance:
   - [ ] Insert with `ON CONFLICT DO NOTHING`; the strict xfail flips to XPASS and its marker is removed
+
+# Information site (planned 2026-12-26)
+
+Plan: `docs/PRD.md`, `docs/ROADMAP.md`, `docs/plans/verification-lab.md`. Milestone order: M1, then F1 beside M2, then M3 to M7.
+The repo is public: no item, test, log or screenshot names a held symbol or an amount. Examples use AAPL and JPM.
+
+## M1 — a truthful site without money
+
+### T-28 · Remove money from the site
+- type: story
+- status: in-progress
+- owner: agent-frontend
+- area: frontend
+- priority: P0
+- points: 5
+- milestone: M1
+- blocks: T-36, T-38
+- security-relevant: personal data (amounts must no longer reach the browser)
+- goal: the user sees an information site with no personal amounts anywhere, while the ledger data stays safe in the DB
+- acceptance:
+  - [ ] Given any page, when it renders, then it shows no amounts held, share counts, cost, P/L, cash, transactions, sector targets or weights by money
+  - [ ] Given a full click-through of the site, when requests are recorded, then none goes to `/api/v1/portfolio/*`
+  - [ ] Stock prices, percent moves and company financials (revenue, market cap) still show
+  - [ ] The home page `/` and the navigation work without the portfolio, and no link leads to a removed page
+  - [ ] The ledger tables, endpoints and their backend tests are unchanged
+- failure case: an old bookmark to a removed page or section → the home page or a normal 404, never a page with amounts or a crash
+- out of scope: deleting ledger data or endpoints → not planned; the new home page → T-44; Hebrew → T-36
+- verify by: an E2E test that visits every route and fails on a `/portfolio` request; desktop and 390px screenshots with mock data
+- log:
+  - 2026-12-26 agent-pm: added to the backlog; work started before this plan on branch feat/T-28-remove-money
+
+### T-29 · Plan the information site
+- type: task
+- status: in-review
+- owner: agent-pm
+- area: docs
+- priority: P0
+- points: 3
+- milestone: M1
+- goal: the team and the user share one plan for the information site
+- acceptance:
+  - [ ] PRD, roadmap, backlog items, verification plan and STATUS record the decisions of 2026-12-26
+- failure case: a decision conflicts with an existing document → the conflict is named in STATUS, not overwritten silently
+- out of scope: code changes → T-30 onwards
+- verify by: review of the PR on branch docs/T-29-information-site-plan
+
+### T-30 · Explain every call that differs from the score rule
+- type: story
+- status: todo
+- owner: agent-backend
+- area: agents, frontend
+- priority: P0
+- points: 5
+- milestone: M1
+- blocks: T-37, T-38, T-39
+- evidence: `backend/app/domain/scoring.py` (±15), `backend/app/agents/recommendation.py` (the model's signal is final, except for the risk cap); seen: score 69 shown as HOLD, +9.75 shown as SELL
+- goal: the user never sees a score and an action that disagree without one sentence that says why
+- acceptance:
+  - [ ] The recommendation API returns the action the score alone gives (above +15 BUY, below -15 SELL, otherwise HOLD, so exactly ±15 is HOLD) and one reason code, computed when read, so stored results get it too
+  - [ ] Reason codes, first match wins: `thin_evidence` (fewer than 4 analysts reported); `rule` (final action equals the score's action); `risk_cap` (`risk_override_applied` and the final action is HOLD); `model` (anything else)
+  - [ ] Given `risk_cap`, then the page says "The score alone says BUY (+69.0). The call is HOLD because the risk analyst is bearish with high confidence."
+  - [ ] Given `model`, then the page says "The score alone says HOLD (+9.8). The model chose SELL; the reason it gave:" followed by its reasoning
+  - [ ] Given a final SELL with a score above 0, or a final BUY with a score below 0, then the text also says the call goes against the direction of the score
+  - [ ] The sentence shows on the stock page and in the story; the watchlist row carries a marker with the same text for every code except `rule`. Copy is English here, like today's UI; T-37 supplies the Hebrew
+- failure case: a stored result without a score or with an unknown action → "No explanation available for this call", and the rest of the card still renders
+- out of scope: changing what the model may decide, weights, thresholds or prompts → T-47; Hebrew text → T-37
+- verify by: a table test over all four codes, both conflict directions and ±15.0; component tests; a mocked page with score 69 / HOLD and +9.75 / SELL
+
+### T-31 · Don't show a margin of safety when the valuation model doesn't fit
+- type: bug
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P0
+- points: 3
+- milestone: M1
+- blocks: T-37, T-38
+- evidence: `frontend/src/components/features/stocks/agent-panels/variants.tsx` (`Valuation`); `backend/app/agents/valuation.py` (`IMPLAUSIBLE_MARGIN_OF_SAFETY` = 100%, `cash_flow_dcf_fits`)
+- goal: the user isn't told a stock is a bargain by a model the system itself doesn't trust
+- acceptance (first match wins, in the panel and in the story):
+  - [ ] Intrinsic value of 0 or less → "N/A: no intrinsic value could be calculated"; no margin, no scenario bars
+  - [ ] Margin above +100% → "The valuation model doesn't fit this company, so it gives no signal"; no margin, intrinsic value or scenario bars; the raw figures sit behind a closed "Show the raw figures" control, without gain/loss colours
+  - [ ] `cash_flow_dcf_fits` is false and the margin is +100% or less → the figures show without gain/loss colours, with "Weak fit: a cash-flow model suits lenders and insurers poorly"
+  - [ ] Otherwise → as today; exactly +100% counts as otherwise
+- failure case: a stored result without `cash_flow_dcf_fits` → treated as fitting, and the margin rules still apply
+- out of scope: changing the valuation itself or its thresholds → `FUTURE_IMPROVEMENTS.md` section 3; Hebrew → T-37
+- verify by: component tests at 0, +20%, +100%, +101% and +3153%, with the fit flag true, false and absent; screenshots
+
+### T-32 · Count independent calls; no percent without enough of them
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend, frontend
+- priority: P0
+- points: 5
+- milestone: M1
+- blocks: T-46
+- evidence: `backend/app/domain/outcomes.py` (`track_stats` counts every daily row); `frontend/src/components/features/stocks/track-record-card.tsx`; `.../outcomes/track-record-table.tsx`
+- goal: the user sees how much evidence stands behind a hit rate before believing it
+- acceptance:
+  - [ ] Independent call, per symbol, agent and horizon, by date: the first call, then each next call whose decision date is on or after the exit date of the last counted one
+  - [ ] Market period: consecutive blocks of `horizon` trading sessions starting 2026-11-03
+  - [ ] A hit rate or an average alpha is returned and shown only with 30 or more independent calls over 8 or more market periods, and is computed on the independent calls only
+  - [ ] Below that, the API returns no rate and the page shows "6 right of 9 independent calls (48 daily rows). Too few for a percentage."
+  - [ ] The same rule holds for every group: per signal, per confidence bucket, per symbol, per agent
+  - [ ] The list of past calls keeps every row and marks the ones that are counted
+- failure case: no settled call → "No settled calls yet" with the pending count; never 0%
+- out of scope: ranges and comparison with holding → T-46; the numbers inside the recommendation prompt (a prompt change needs an eval) → `FUTURE_IMPROVEMENTS.md`; `scripts.track_report` and `scripts.backtest_weights` → T-47
+- verify by: unit tests: 60 identical daily rows at 20 sessions count as 3; 29 and 30 calls; 7 and 8 periods; a signal flip inside an open window is listed and not counted
+
+## F1 — assumptions recorded before the reports (foundation, unblocks M6)
+
+### T-33 · Architecture decisions for the information site
+- type: task
+- status: in-review
+- owner: agent-architect
+- area: architecture
+- priority: P1
+- points: 3
+- milestone: F1
+- blocks: T-34, T-43, T-45, T-46, T-47
+- goal: developers get one recorded answer to each technical question the plan leaves open
+- acceptance (one ADR, each answer with the option that was rejected):
+  - [ ] Assumption records: final schema and how "written once, resolved once" is enforced (proposal in `docs/plans/verification-lab.md`)
+  - [ ] Where the regular page's saved layout lives, and how a block id that no longer exists is handled
+  - [ ] Where the sector and niche mapping lives, how the provider's label is kept beside it, and how reruns of a past date stay reproducible
+  - [ ] Whether a free source of quarterly statements fits the 250 daily FMP calls
+  - [ ] Where registrations and locked holdout results live
+- failure case: a question has no good answer yet → the ADR says so, names the default in use and what would reopen it
+- out of scope: code → T-34 onwards; M1 and M2 don't wait for this item
+- verify by: the ADR merged under `docs/adr/`; `docs/ARCHITECTURE.md` links to it
+- log:
+  - 2026-12-27 agent-architect: `docs/adr/0001-information-site-data.md`; also decides where the Hebrew sentences are built, for T-37 and T-38
+
+### T-34 · Record testable assumptions with every new result
+- type: story
+- status: todo
+- owner: agent-backend
+- area: agents
+- priority: P1
+- points: 5
+- milestone: F1
+- blocks: T-46
+- design: `docs/adr/0001-information-site-data.md` section 1 (table, trigger, where it is written)
+- goal: when a report comes out, the system can be checked against what it assumed before it, not after
+- acceptance:
+  - [ ] Given a fresh result, when it is stored, then the version 1 claims in `docs/plans/verification-lab.md` are written to the new `claims` table (additive migration) with metric, direction, threshold, baseline value, due event and expected date
+  - [ ] Given a result copied by the refresh policy, a second run the same day (also with `--force`), or a claim equal to the latest open one, then no new claim is written
+  - [ ] Given a stored claim, when anything tries to change its metric, threshold, direction or date, then it is refused: by a trigger on Postgres, and by a repository that has no such method
+  - [ ] Given a run of a past date (`as_of`) or a result with `needs_review`, then no claim is written
+  - [ ] EPS and revenue consensus come from the same earnings row, the nearest one without an actual and dated after the run date; a report dated the same day gives no claim. T-50's evidence doesn't hold this figure
+  - [ ] Yahoo's stand-in rows carry their source; they have no revenue estimate, so the growth claim is skipped for them
+  - [ ] Given a neutral signal or a missing consensus, then the claims that need them aren't written, and the reason is logged
+  - [ ] No model call and no prompt change; a full pipeline run makes no extra provider call (the earnings rows are already cached)
+- failure case: writing claims fails → the agent's result is already committed and stays `completed`, the failure is logged with symbol and run id and counted. The next fresh run may be up to 90 days away for `earnings`, `growth` and `moat`, so the lead may force one
+- out of scope: resolving and showing claims → T-46; claims the model proposes → `FUTURE_IMPROVEMENTS.md`
+- verify by: unit tests per claim type; a run through `AgentRunner` twice with the claim count unchanged; Postgres test of the write-once rule (edit, second resolution and delete all refused); a claim writer that raises, with the result still stored
+- after merge (team-lead, needs the user): one forced run per symbol, after this item is deployed and before the first January report; without it the agents that reuse results write no claim in time. It can be the same run as T-50's
+- log:
+  - 2026-12-26 agent-pm: aim to have it running before mid-January, when the reporting season usually opens
+
+## M2 — the regular stock page in Hebrew, end to end
+
+### T-35 · Design the regular stock page, right to left
+- type: task
+- status: todo
+- owner: agent-designer
+- area: design
+- priority: P1
+- points: 3
+- milestone: M2
+- goal: developers get one agreed layout for the seven questions, in Hebrew, on desktop and on a phone
+- acceptance:
+  - [ ] Screens at 1280px and 390px for: normal, missing data, valuation doesn't fit, call differs from the rule, no analysis yet, fund, stale data (older than one market day)
+  - [ ] Order: header (name, symbol, call, score, date, the "why this call" sentence), then the seven questions in the order of `docs/PRD.md`
+  - [ ] A Hebrew typeface that pairs with the Hallmark tokens, with its licence noted; numbers and symbols keep left-to-right order inside Hebrew text
+  - [ ] Meaning never rests on colour alone; contrast meets WCAG 2.2 AA
+  - [ ] `docs/DESIGN.md` records the decisions; Gate 2 stays open until the user has seen the prototype
+- failure case: the user asks for changes at Gate 2 → they are listed here and become follow-ups of T-38
+- out of scope: the extended page → T-41; home → T-44
+- verify by: the user reviews the prototype; contrast check of the tokens used
+
+### T-36 · Hebrew, right-to-left shell
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P1
+- points: 5
+- milestone: M2
+- blocks: T-38
+- evidence: `frontend/src/app/layout.tsx` (`lang="en"`, fonts with the `latin` subset only)
+- goal: the user reads the whole site in Hebrew, in the right direction
+- acceptance:
+  - [ ] `<html lang="he" dir="rtl">`; navigation, buttons, table heads, empty, loading and error states of every page are in Hebrew
+  - [ ] Professional terms show Hebrew first and English beside it, from one glossary file: margin of safety, moat, free cash flow, beta, current ratio, debt/equity, alpha, benchmark, confidence, CAGR
+  - [ ] BUY / HOLD / SELL show as קנייה / החזקה / מכירה with the English word beside it
+  - [ ] Symbols, prices, percents and dates keep left-to-right order inside Hebrew sentences; a minus sign stays on the left of its number
+  - [ ] Price and score charts keep time running left to right
+  - [ ] English text from a model or a provider is marked as original English and set left to right
+  - [ ] Spacing and alignment follow the reading direction on every page at 1280px and 390px, with no sideways scroll of the page
+- failure case: a text with no Hebrew version → the English text shows, never an empty label or a key name
+- out of scope: a language switch → not planned; translating the agents' reasoning → T-48; analysis sentences → T-37
+- verify by: E2E on every route checks `dir`, no serious or critical axe violation, and no horizontal overflow at 390px; screenshots
+
+### T-37 · Hebrew explanations from code, over the numbers
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- points: 5
+- milestone: M2
+- blocks: T-38, T-39
+- goal: the user gets a clear sentence for each finding, always the same for the same numbers, at no cost
+- acceptance:
+  - [ ] The sentences are built in the backend and served by the API (the frontend holds no business logic, per CLAUDE.md); each carries its question, its agent, the figures used and a tone: good, bad, neutral or no data
+  - [ ] Company: name, industry, sector and market cap in one sentence
+  - [ ] Business: average gross margin high from 40%, medium from 20%, low below; yearly swing steady up to 2 points, moderate up to 5, unstable above; free cash flow growing, shrinking or not computable; how many of the four fundamental factors are positive
+  - [ ] Growth: yearly revenue growth fast from 15%, moderate from 5%, slow from 0%, shrinking below 0; with 4 or more quarters, beats estimates usually from 75%, rarely up to 25%, mixed between; below 4 quarters "too few reports"
+  - [ ] Price: margin of safety above +20% = below our estimate, from -20% to +20% = near it, below -20% = above it; growth priced in above the company's own growth is said in words; the cases of T-31 replace these sentences
+  - [ ] Risk: debt/equity above 3 heavy, from 1 moderate, below 1 low; current ratio from 1.5 healthy, from 1.0 tight, below 1.0 stressed; beta above 1.3 swings more than the market, from 0.8 like it, below 0.8 less
+  - [ ] Now: technical composite from +0.2 up, to -0.2 down, flat between; insider and news signals; price against its 20-day average; institutional direction; next report date
+  - [ ] The four reason codes of T-30 and the disclaimer have Hebrew text
+  - [ ] No sentence promises a result or tells the user to buy or sell
+  - [ ] A figure exactly on a limit takes the higher band, except where the text above says "above" or "up to"
+- failure case: a missing figure → "אין נתון" with the reason when `data_gaps` gives one; the sentence never uses 0 in its place
+- out of scope: longer or model-written text → T-48; changing any signal, threshold or prompt; these limits are for wording only
+- verify by: table tests on every limit from both sides and on every missing field; a test that all sentences start with a Hebrew letter and contain no direction marks; the user reads the output for AAPL and JPM
+
+### T-38 · The regular stock page, organised by seven questions
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P1
+- points: 5
+- milestone: M2
+- blocks: T-41, T-44
+- security-relevant: provider text shown in the page (company description)
+- goal: the user opens a stock and understands in five minutes whether it is worth a deeper look
+- acceptance:
+  - [ ] The header shows the company name, symbol, call, score with its limits, confidence, data date and the "why this call" sentence of T-30
+  - [ ] Seven sections in the order of `docs/PRD.md`; each opens with its sentences from T-37, then at most three figures, then which agents fed it
+  - [ ] An agent with weight 0 is marked "לא משפיע על הציון"
+  - [ ] "What does the company do" shows the stored company description as original English text under the Hebrew sentence (from T-50)
+  - [ ] "What could go wrong" also lists every agent with a bearish signal, highest weight first
+  - [ ] "What would change our mind" holds T-39 and the latest stored lesson of `outcome_review`, marked as original English
+  - [ ] The price chart, a short correctness line by the rule of T-32, and links to the story and the agents' details stay reachable
+  - [ ] The call appears within 2 seconds on the local stack, and only the price chart calls a provider while the page loads
+- failure case: no analysis yet → an explanation and a "run analysis" button; one agent failed or is missing → its section says so and the other six still render; a fund → only "what is happening now", with why the rest doesn't apply
+- out of scope: statement tables, headlines and holders → T-42; choosing blocks → T-43; correctness page → T-46
+- verify by: component tests per state; E2E with mocks for AAPL, JPM and a fund at 1280px and 390px; axe; the user tries three stocks
+- log:
+  - 2026-12-26 agent-pm: can start before T-50 merges; the description shows "אין נתון" until it does. The layout may still change at Gate 2
+
+### T-39 · "What would change our mind"
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend, frontend
+- priority: P1
+- points: 3
+- milestone: M2
+- goal: the user knows what to watch, not only what the call is today
+- acceptance:
+  - [ ] Shows how many points the score is from the nearest limit that changes the rule's action (+15 or -15)
+  - [ ] Lists each analyst that alone would change the rule's action by turning neutral, with the action that would follow; computed with the same scoring code, including the risk cap
+  - [ ] When none would, says that no single analyst changes the call
+  - [ ] Shows the next report date and the days left; when unknown, says so
+  - [ ] When the call isn't the rule's (T-30), says first that the model or the risk cap decided, so the distance is for the rule only
+- failure case: fewer than 4 analysts reported → only "too little data for a call", without distances
+- out of scope: assumptions to be checked at the report → T-46 (recorded by T-34); alerts → `FUTURE_IMPROVEMENTS.md`
+- verify by: unit tests: a score of +16 with one analyst at +2; -16; exactly +15; an active risk cap; three analysts; a component test for each message
+
+## M3 — the extended page: everything there is, and what is missing
+
+### T-50 · Store the evidence the agents fetch and drop
+- type: story
+- status: in-progress
+- owner: agent-backend
+- area: agents
+- priority: P1
+- points: 5
+- milestone: M3 (also feeds M2)
+- blocks: T-40, T-42
+- security-relevant: outside text (headlines, company description) and names of people (insiders, chief executive) become stored data
+- goal: each agent's stored result (`result_json`) keeps the figures its prompt already shows, so the site can show what the call was based on
+- acceptance:
+  - [ ] Stored as optional typed fields: 5-year financials (income, balance, cash flow, ratios), forward estimates, quarterly surprises, headlines, insider trades, top holders, short ratio, company facts
+  - [ ] No migration, no prompt change (prompt snapshots unchanged) and no extra provider calls
+  - [ ] Results stored before this change still load and validate, in the backend and in the frontend schemas
+  - [ ] A figure the provider didn't give is stored as missing, never as 0
+- failure case: a provider returns nothing for one of them → the field stays empty, the result is stored, and `data_gaps` names the input as today
+- out of scope: frontend and endpoints → T-40 to T-42; the one forced run that fills the new fields in production → the team-lead batches it after the merge
+- verify by: agent tests through `AgentRunner` with full, partial and empty provider data; unchanged prompt snapshots; an old stored result as a fixture
+- log:
+  - 2026-12-26 agent-backend: in progress on branch feat/T-50-store-evidence
+  - 2026-12-26 agent-pm: agents that run only after a report (up to 90 days) fill the new fields on their next real run, or on one forced run
+
+### T-40 · Data inventory with a visible status
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- points: 3
+- milestone: M3
+- blocks: T-41
+- goal: the user can tell what information exists, what is hidden and what is missing
+- acceptance:
+  - [ ] One inventory lists every block with a stable id, Hebrew title, question, agent and figures; a test fails when an agent result has a field that no block names and no exclusion list explains
+  - [ ] For a stock, each block has one status: shown (on the regular page), stored and not shown, fetched and not stored, missing
+  - [ ] Missing carries a reason: the provider returned nothing, the plan doesn't include it, not relevant for this company, or not run yet since the field was added
+  - [ ] Each block has the date of its data, which for a reused result is the date of the original run
+  - [ ] Covers what is stored and not shown today: `company_name`, `risk_keywords`, `avg_1d_return`, `earnings_power_value`, `ev_ebitda_value`, `discount_rate`, `growth_source`, `cash_flow_dcf_fits`, institutional `direction`
+- failure case: the reason isn't known → "missing, reason unknown"; never shown as present
+- out of scope: finding new sources → `docs/plans/agent-data-quality.md`
+- verify by: unit tests per status and reason; the coverage test above
+
+### T-41 · The extended stock page
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P1
+- points: 5
+- milestone: M3
+- blocks: T-42, T-43
+- goal: the user reads everything the system knows about a stock in one place
+- acceptance:
+  - [ ] Reached from the regular page and back; same seven questions in the same order, with every inventory block under its question
+  - [ ] Each block shows its status in words, its data date and its agent
+  - [ ] A filter by status, and a count per status at the top
+  - [ ] Each agent's signal, confidence, weight and original English reasoning are shown, with data gaps and rule violations
+  - [ ] Blocks that are stored today and not shown get a figure and a one-line Hebrew explanation
+- failure case: the inventory fails to load → an error with a retry, and a link back to the regular page
+- out of scope: tables of the new evidence → T-42; moving blocks → T-43
+- verify by: component tests per status; E2E with mocks at 1280px and 390px; axe
+
+### T-42 · Show the stored evidence on the extended page
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P1
+- points: 5
+- milestone: M3
+- security-relevant: outside text and links shown in the page, names of insiders
+- goal: the user checks a conclusion against the figures behind it
+- acceptance:
+  - [ ] Five years of revenue, gross profit, net income, free cash flow, debt and equity, and margins, each as a table and a small chart
+  - [ ] Forward estimates with the number of analysts; quarterly results against estimates
+  - [ ] Headlines, insider trades, top holders, short ratio and company facts, each with its date
+  - [ ] Outside text is shown as plain text; a link opens only when it is `http` or `https`
+  - [ ] A year or a cell without data shows "אין נתון" and the chart leaves a gap
+- failure case: a result stored before T-50 → the block says the data will appear after the next run, not that the company has none
+- out of scope: new sources; comparing companies → T-45
+- verify by: component tests with full, partial, empty and old results; a headline with HTML and a `javascript:` link renders as harmless text
+
+### T-43 · "Add to the regular page"
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend, backend
+- priority: P1
+- points: 5
+- milestone: M3
+- security-relevant: a new write endpoint
+- goal: the user shapes the regular page from what proved useful in the extended one
+- acceptance:
+  - [ ] Every stored block on the extended page has "הוסף לדף הרגיל", or "הסר" when it is already there
+  - [ ] A block added joins its question on the regular page; the user can move it up and down within the question, by keyboard too
+  - [ ] The layout holds for all stocks, survives a reload and another browser, and "חזרה לברירת המחדל" restores the default after a confirmation
+  - [ ] The header and the seven question titles can't be removed
+  - [ ] The server accepts only block ids from the inventory, each once
+- failure case: saving fails → the block returns to its former state with a message; a saved block that no longer exists is skipped, and the page still loads
+- out of scope: a layout per stock → `FUTURE_IMPROVEMENTS.md`; blocks with status fetched-not-stored or missing can't be added
+- verify by: API tests for unknown and duplicate ids and for a missing API key; E2E: add, reload, move by keyboard, reset
+
+## M4 to M7 — epics, detailed when their milestone starts
+
+### T-44 · M4: a home page that says what changed
+- type: epic
+- status: todo
+- owner: agent-pm
+- area: frontend, backend
+- priority: P2
+- milestone: M4
+- goal: in one minute in the morning the user knows which stocks to open. The page shows calls that changed since the previous run with the reason, reports due in the next 14 days, stocks with weak or missing data, and one Hebrew line per watched stock with its call, score and daily percent move. A day without change says so, and a failed, partial or old run is marked at the top. No amounts and no mark of which stocks are held.
+
+### T-45 · M5: sectors, niches and comparison
+- type: epic
+- status: todo
+- owner: agent-pm
+- area: frontend, backend
+- priority: P2
+- milestone: M5
+- security-relevant: a new write endpoint
+- goal: the user judges a stock against its like, in a classification he controls. A sector list (the 11 standard sectors, plus funds and unclassified) with a free niche below each. The provider's label stays visible beside the user's correction, and the correction survives new runs. A sector page shows its companies by niche, the spread of calls as counts, medians of key figures from three companies up, upcoming reports, and who is strongest on each of the seven questions. Comparison puts 2 to 4 companies side by side with the same figures and explanations. The provider's sector also feeds the valuation (`_SECTOR_EV_EBITDA`, `cash_flow_dcf_fits`); the correction changes display only, since feeding it to the valuation needs an eval report.
+
+### T-46 · M6: correctness pages for stock, sector and system
+- type: epic
+- status: todo
+- owner: agent-pm
+- area: frontend, backend
+- priority: P2
+- milestone: M6
+- goal: the user sees what the system said, what it assumed, and whether each turned out right. First step: price outcomes for a stock, a sector and the whole system, with the counting rule of T-32, ranges, and comparison with holding the stock and the index. Second step: the assumptions of T-34 are resolved by code as held, broken, open or can't be checked, and shown against the price result, so "right for the reason given" is separate from "lucky". Replaces `/track-record` and the track record card. Details: `docs/plans/verification-lab.md`.
+
+### T-47 · M7: verification lab with rules fixed in advance
+- type: epic
+- status: todo
+- owner: agent-pm
+- area: backend
+- priority: P2
+- milestone: M7
+- goal: a change to weights, limits, prompts or the model's right to override is registered before it is tested, measured once on decisions made after the registration, and ends as passed, failed or not enough evidence. `scripts.backtest_weights` stops showing its test part on every run, leaves a gap between fit and test, and counts independent calls. The first registration to consider: the score rule alone against the model's final call. Takes the method of stratgen-skill, not the tool. Details: `docs/plans/verification-lab.md`.
+
+## Information site — later
+
+### T-48 · Longer Hebrew explanations written by the model
+- type: story
+- status: todo
+- owner: agent-backend
+- area: agents
+- priority: P2
+- points: 8
+- goal: the user gets a fuller explanation where the code sentences of T-37 aren't enough
+- acceptance:
+  - [ ] An eval report compares the current and the new prompts (CLAUDE.md section 16): label accuracy and stability don't fall, faithfulness is at least the current value, and the token cost is stated
+  - [ ] The compliance gate covers Hebrew first: `backend/app/domain/compliance.py` matches English phrases only, so Hebrew text would pass unchecked today
+  - [ ] Every figure in the text exists in the agent's stored result
+- failure case: the text fails compliance or quotes a figure that isn't stored → the sentences of T-37 show instead
+- out of scope: replacing the code sentences; any change to a signal
+- verify by: `evals.compare` report; compliance tests with Hebrew promises and hype
+
+### T-49 · Ideas tool for new candidates
+- type: epic
+- status: todo
+- owner: agent-pm
+- area: frontend, backend
+- priority: P2
+- goal: the user finds companies worth analysing that aren't on the list yet, for example by sector or niche, and sends one to analysis. Starts only after M6, when it is known where the system tends to be right. Needs a source for candidates within the free provider limits.

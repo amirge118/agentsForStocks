@@ -4,8 +4,11 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import BaseModel
+
 from app.agents.base import Agent, AnalysisResult, Judgement, quant_fallback
 from app.agents.contracts import NO_DATA_MAX_CONFIDENCE
+from app.agents.evidence import Figure, Label
 from app.agents.formatting import billions, knowledge_block, pct
 from app.agents.registry import register_agent
 from app.domain.valuation import (
@@ -21,6 +24,13 @@ IMPLAUSIBLE_MARGIN_OF_SAFETY = 1.0
 UNRELIABLE_MODEL_MAX_CONFIDENCE = 50.0
 
 
+class ValuationEvidence(BaseModel):
+    cash_flow: Figure = None  # the yearly cash the DCF starts from, USD
+    cash_flow_source: Label = None  # "owner earnings", "free cash flow", ..., "none"
+    rule_signal: Label = None  # the margin-of-safety rule's own call
+    rule_confidence: Figure = None
+
+
 class ValuationResult(AnalysisResult):
     dcf: dict[str, float]
     earnings_power_value: float | None
@@ -33,6 +43,7 @@ class ValuationResult(AnalysisResult):
     discount_rate: float
     implied_growth: float | None
     cash_flow_dcf_fits: bool = True
+    evidence: ValuationEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)
@@ -136,6 +147,12 @@ class ValuationAgent(Agent[ValuationData, ValuationResult]):
             discount_rate=v.discount_rate,
             implied_growth=v.implied_growth,
             cash_flow_dcf_fits=cash_flow_dcf_fits(data.info),
+            evidence=ValuationEvidence(
+                cash_flow=v.cash_flow or None,
+                cash_flow_source=v.cash_flow_source,
+                rule_signal=v.signal,
+                rule_confidence=v.confidence,
+            ),
         )
 
 

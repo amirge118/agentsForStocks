@@ -62,9 +62,13 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [x] FMP earnings history: `FMP_EARNINGS_LIMIT` (5 on the free plan; 9 on a paid one gives the full 8-quarter window)
 - [x] Re-review results stored before the per-agent compliance gate existed: `python -m scripts.review_compliance [--dry-run]` (idempotent)
 - [ ] A valuation that doesn't fit can still be quoted in words: the stored reasoning and rule check repeat a margin above +100%, and a result stored before the fit rules can keep a bullish or bearish signal above the panel's "gives no signal" [PRIORITY: MEDIUM]
+- [ ] `domain/stats.cagr` (and `margin_profile`) pass a NaN row through to the result's top-level figures, which Postgres would reject; no provider sends NaN today (yahoo_statements filters it), so treat non-finite as missing there [PRIORITY: LOW]
+- [ ] Point-in-time runs keep today's `ceo`, `employees` and `description` from the company profile (`LIVE_PROFILE_FIELDS` doesn't list them); the prompt already carried them and `broad_analysis.evidence` now stores them under the past date. Withhold them, or mark them as current [PRIORITY: LOW]
 
 ## 4. Measure, then improve what exists (needs settled outcomes)
 - [ ] The recommendation was frozen from 2026-11-13 to 11-27 (identical score per symbol): its only daily weighted input is `valuation`; `technicals`, `sentiment` and `market_scanner` change daily but weigh 0, the rest are reused until a report. Decide whether something daily should carry weight (`technicals` had the 2nd-best 5-day record, 58%) once the 20-session outcomes settle; meanwhile `track_report` shows `decisions` (signal changes) next to calls [PRIORITY: HIGH]
+- [ ] The track record in the recommendation's prompt counts every daily row as a call, so the model sees overlapping repeats as evidence; use the independent count of T-32, with an eval report [PRIORITY: HIGH]
+- [ ] Feed the user's corrected sector (T-45) to the valuation too: the provider's label picks the EV/EBITDA multiple and decides whether a cash-flow DCF fits, so a wrong label distorts it. With an eval report [PRIORITY: MED]
 - [ ] Skip the recommendation's model call when every input is unchanged since the last run (reuse the reply) [PRIORITY: LOW]
 Change a prompt, model, weight or skill only on evidence: an eval report or an out-of-sample backtest win.
 - [ ] Quality vs price — watch it in the settled outcomes: on 2026-11-02 four of five symbols were BUY although valuation was bearish on three of them (AAPL 90%, NVDA 75%, JNJ 85%). The quality agents (financial_history 20, moat 15, broad_analysis 10, growth 10 = 55 of the 100 weight points) favour great companies whatever their price, against valuation's 20. Once ~20 sessions have settled, check with `track_report` and backtest A whether the overvalued BUYs underperform; if they do, test a valuation cap like the risk cap [PRIORITY: HIGH]
@@ -138,10 +142,12 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] CompsAgent — comparable company analysis (see skills/comparable_companies.md) [PRIORITY: LOW]
 - [ ] Fund-specific agents: holdings concentration, expense ratio, tracking error, flows — then a fund recommendation [PRIORITY: LOW]
 - [ ] Personality agents (Warren Buffett, Charlie Munger style) using ai-hedge-fund patterns [PRIORITY: LOW]
+- [ ] Testable assumptions proposed by the model from a fixed list of metrics, beside the ones code writes (T-34), with an eval report [PRIORITY: LOW]
 - [ ] Hit rate per analyst agent in its own prompt ("your bullish calls on this symbol were right 3/7 times") — measure with the outcome suite first [PRIORITY: LOW]
 - [ ] Valuation: analyst forward estimates next to the revenue history; risk-free rate from the 10-year Treasury instead of a constant [PRIORITY: LOW]
 
 ### Data
+- [ ] A free source of quarterly statements, so growth, margin and debt assumptions (T-34) resolve every quarter and not once a year; the architect checks it in T-33 [PRIORITY: MED]
 - [ ] Alpha Vantage as a fallback source when yfinance is unavailable [PRIORITY: MED]
 - [ ] Sector-ETF benchmark (XLK, XLV, ...) as a second alpha in `decision_outcomes`, to separate stock picking from sector beta [PRIORITY: LOW]
 - [ ] Per-market benchmark for alpha by ticker suffix (SPY, `.TA` → TA-35, `.L` → FTSE, ...) [PRIORITY: LOW]
@@ -173,6 +179,9 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Optional LLM second-pass compliance review for subtler issues (cherry-picking, unbalanced framing) [PRIORITY: LOW]
 
 ### API & frontend
+- [ ] A saved layout of the regular stock page per stock or per sector, not one for all (T-43) [PRIORITY: LOW]
+- [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
+- [ ] Try stratgen-skill in an isolated throwaway project, for timing rules on long-history symbols only: `docs/plans/verification-lab.md` [PRIORITY: LOW]
 - [ ] Real login (OIDC / NextAuth) instead of Basic auth once there is more than one user [PRIORITY: MED]
 - [ ] Scoped API keys (read-only vs. can trigger runs) and per-key rate limiting [PRIORITY: LOW]
 - [ ] Endpoint / report listing recommendations that were flagged or failed compliance [PRIORITY: LOW]
