@@ -64,6 +64,7 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [ ] A valuation that doesn't fit can still be quoted in words: the stored reasoning and rule check repeat a margin above +100%, and a result stored before the fit rules can keep a bullish or bearish signal above the panel's "gives no signal" [PRIORITY: MEDIUM]
 - [ ] `domain/stats.cagr` (and `margin_profile`) pass a NaN row through to the result's top-level figures, which Postgres would reject; no provider sends NaN today (yahoo_statements filters it), so treat non-finite as missing there [PRIORITY: LOW]
 - [ ] Point-in-time runs keep today's `ceo`, `employees` and `description` from the company profile (`LIVE_PROFILE_FIELDS` doesn't list them); the prompt already carried them and `broad_analysis.evidence` now stores them under the past date. Withhold them, or mark them as current [PRIORITY: LOW]
+- [ ] Call explanation (T-30): a score that says SELL, a model HOLD and `risk_override_applied` (only the confidence was capped) get the code `risk_cap`, so the sentence blames the risk analyst for a HOLD the model chose; `risk_cap` should need a score that says BUY [MEDIUM]
 
 ## 4. Measure, then improve what exists (needs settled outcomes)
 - [ ] The recommendation was frozen from 2026-11-13 to 11-27 (identical score per symbol): its only daily weighted input is `valuation`; `technicals`, `sentiment` and `market_scanner` change daily but weigh 0, the rest are reused until a report. Decide whether something daily should carry weight (`technicals` had the 2nd-best 5-day record, 58%) once the 20-session outcomes settle; meanwhile `track_report` shows `decisions` (signal changes) next to calls [PRIORITY: HIGH]
@@ -131,6 +132,7 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] ESLint 10: eslint-plugin-react / -import / -jsx-a11y (inside eslint-config-next 16) still declare `eslint ≤9` peers, so `npm ci` prints ERESOLVE warnings; their rules were checked to fire under 10 [PRIORITY: LOW]
 - [ ] Unpin aiosqlite (held at 0.20.0, test-only): with SQLAlchemy 2.1.6, 0.22.1 hangs the event loop at teardown after a session is cancelled mid-query. Retry when either library fixes it — check with `pytest tests/integration/test_api.py`, and drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] Dependabot `cooldown` (≥7 days before a new release gets a PR), then consider auto-merging patch updates of dev dependencies once CI is green [PRIORITY: LOW]
+- [ ] Watchlist table at 390px is about 13px wider than its card, so it scrolls sideways slightly (seen before T-30's marker, which adds no width) [LOW]
 
 ## 6. Parked — new capabilities (not now)
 Revisit once sections 1–4 are done. Priorities are relative within this section.

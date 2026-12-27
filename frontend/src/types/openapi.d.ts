@@ -568,6 +568,25 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** CallExplanation */
+        CallExplanation: {
+            /** Against Score */
+            against_score: boolean;
+            /** Analysts Reported */
+            analysts_reported: number;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "thin_evidence" | "rule" | "risk_cap" | "model";
+            /**
+             * Score Action
+             * @enum {string}
+             */
+            score_action: "BUY" | "SELL" | "HOLD";
+            /** Text */
+            text: string;
+        };
         /** ComplianceFindingView */
         ComplianceFindingView: {
             /** Phrase */
@@ -1084,9 +1103,9 @@ export interface components {
         Recommendation: {
             /**
              * Action
-             * @enum {string}
+             * @description None when the stored action is unknown
              */
-            action: "BUY" | "SELL" | "HOLD";
+            action: ("BUY" | "SELL" | "HOLD") | null;
             /** Agent Breakdown */
             agent_breakdown: components["schemas"]["ContributionView"][];
             /** Agents Available */
@@ -1098,6 +1117,8 @@ export interface components {
             confidence: number;
             /** Disclaimer */
             disclaimer: string;
+            /** @description Why the call matches or differs from the score; None when it can't be told */
+            explanation: components["schemas"]["CallExplanation"] | null;
             /**
              * Needs Review
              * @description Why to check this call before trusting it; empty = none
@@ -1126,8 +1147,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /** Weighted Score */
-            weighted_score: number;
+            /**
+             * Weighted Score
+             * @description None when the stored result has none
+             */
+            weighted_score: number | null;
         };
         /** RiskOut */
         RiskOut: {

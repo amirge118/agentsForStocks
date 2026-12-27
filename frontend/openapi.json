@@ -380,6 +380,50 @@
         "title": "CallChangeOut",
         "type": "object"
       },
+      "CallExplanation": {
+        "properties": {
+          "against_score": {
+            "title": "Against Score",
+            "type": "boolean"
+          },
+          "analysts_reported": {
+            "title": "Analysts Reported",
+            "type": "integer"
+          },
+          "code": {
+            "enum": [
+              "thin_evidence",
+              "rule",
+              "risk_cap",
+              "model"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "score_action": {
+            "enum": [
+              "BUY",
+              "SELL",
+              "HOLD"
+            ],
+            "title": "Score Action",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "score_action",
+          "against_score",
+          "analysts_reported",
+          "text"
+        ],
+        "title": "CallExplanation",
+        "type": "object"
+      },
       "ComplianceFindingView": {
         "properties": {
           "phrase": {
@@ -1714,13 +1758,21 @@
       "Recommendation": {
         "properties": {
           "action": {
-            "enum": [
-              "BUY",
-              "SELL",
-              "HOLD"
+            "anyOf": [
+              {
+                "enum": [
+                  "BUY",
+                  "SELL",
+                  "HOLD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Action",
-            "type": "string"
+            "description": "None when the stored action is unknown",
+            "title": "Action"
           },
           "agent_breakdown": {
             "items": {
@@ -1750,6 +1802,17 @@
           "disclaimer": {
             "title": "Disclaimer",
             "type": "string"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the call matches or differs from the score; None when it can't be told"
           },
           "needs_review": {
             "description": "Why to check this call before trusting it; empty = none",
@@ -1795,8 +1858,16 @@
             "type": "string"
           },
           "weighted_score": {
-            "title": "Weighted Score",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the stored result has none",
+            "title": "Weighted Score"
           }
         },
         "required": [
@@ -1814,7 +1885,8 @@
           "risk_override_applied",
           "compliance",
           "disclaimer",
-          "agent_breakdown"
+          "agent_breakdown",
+          "explanation"
         ],
         "title": "Recommendation",
         "type": "object"

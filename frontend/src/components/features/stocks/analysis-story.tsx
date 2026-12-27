@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { BaseAgentResultSchema, type AgentResult } from "@/types/api"
 
 import { AgentDetail } from "./agent-panels/variants"
+import { CallWithReasoning } from "./call-explanation"
 import { ScoreScale } from "./score-scale"
 
 const TONE: Record<string, string> = { bullish: "text-ok", bearish: "text-bad", neutral: "text-ink-2" }
@@ -92,23 +93,25 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
 
           <section data-act={rows.length} aria-label="The verdict" className="story-act story-peak flex min-h-[90vh] flex-col justify-center gap-8">
             <p className="text-sm text-muted">The verdict</p>
-            <p className={cn("font-mono text-7xl leading-none tracking-tight sm:text-9xl", ACTION_TONE[v.action])}>
-              {v.action}
+            <p className={cn("font-mono text-7xl leading-none tracking-tight sm:text-9xl", ACTION_TONE[v.action ?? "HOLD"])}>
+              {v.action ?? "N/A"}
             </p>
             <div className="grid max-w-xl gap-6 sm:grid-cols-[auto_1fr] sm:items-end">
               <dl className="flex gap-8">
                 <div>
                   <dt className="text-xs text-muted">Score</dt>
-                  <dd className="font-mono text-2xl">{formatScore(v.weighted_score)}</dd>
+                  <dd className="font-mono text-2xl">
+                    {v.weighted_score === null ? "N/A" : formatScore(v.weighted_score)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted">Confidence</dt>
                   <dd className="font-mono text-2xl">{formatConfidence(v.confidence)}</dd>
                 </div>
               </dl>
-              <ScoreScale score={v.weighted_score} />
+              {v.weighted_score !== null && <ScoreScale score={v.weighted_score} />}
             </div>
-            <p className="max-w-prose text-lg text-ink-2">{v.reasoning}</p>
+            <CallWithReasoning explanation={v.explanation} reasoning={v.reasoning} className="text-lg" />
             {v.risk_override_applied && (
               <p className="max-w-prose text-sm text-bad">A high-confidence bearish risk signal capped this call.</p>
             )}

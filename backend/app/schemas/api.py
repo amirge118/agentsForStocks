@@ -2,13 +2,14 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.agents.recommendation import ComplianceView, ContributionView, RecommendationResult
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
+from app.domain.explanations.call import CallExplanation, explain_call
 from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
 from app.domain.portfolio import Kind
 from app.domain.scoring import Action
@@ -54,10 +55,10 @@ class Recommendation(BaseModel):
     symbol: str
     run_date: date
     updated_at: datetime
-    action: Action
+    action: Action | None = Field(description="None when the stored action is unknown")
     signal: SignalLabel
     confidence: float
-    weighted_score: float
+    weighted_score: float | None = Field(description="None when the stored result has none")
     reasoning: str
     summary: str
     agents_available: int
@@ -69,17 +70,38 @@ class Recommendation(BaseModel):
     needs_review: list[str] = Field(
         default_factory=list, description="Why to check this call before trusting it; empty = none"
     )
+    explanation: CallExplanation | None = Field(
+        description="Why the call matches or differs from the score; None when it can't be told"
+    )
 
     @classmethod
     def from_row(
         cls, symbol: str, run_date: date, updated_at: datetime, result_json: dict[str, Any]
     ) -> "Recommendation":
-        result = RecommendationResult.model_validate(result_json)
+        action = next((a for a in get_args(Action) if a == result_json.get("action")), None)
+        score = result_json.get("weighted_score")
+        if not isinstance(score, int | float):
+            score = None
+        # A result with an unknown action or no score is still shown, without those two
+        result = RecommendationResult.model_validate(
+            {**result_json, "action": action or "HOLD", "weighted_score": score or 0.0}
+        )
         return cls(
             symbol=symbol,
             run_date=run_date,
             updated_at=updated_at,
-            **result.model_dump(exclude={"agent_breakdown", "compliance"}),
+            action=action,
+            weighted_score=score,
+            explanation=explain_call(
+                action=action,
+                score=score,
+                analysts_reported=result.agents_available,
+                risk_override_applied=result.risk_override_applied,
+                reasoning_replaced=result.compliance.status == "fail",
+            ),
+            **result.model_dump(
+                exclude={"action", "weighted_score", "agent_breakdown", "compliance"}
+            ),
             compliance=result.compliance,
             agent_breakdown=result.agent_breakdown,
         )

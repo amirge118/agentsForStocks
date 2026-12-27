@@ -16,6 +16,8 @@ BUY_THRESHOLD = 15.0
 SELL_THRESHOLD = -15.0
 RISK_OVERRIDE_CONFIDENCE = 70.0
 RISK_OVERRIDE_MAX_CONFIDENCE = 55.0
+# Fewer analysts than this is too little evidence for a call
+MIN_ANALYSTS_FOR_CONVICTION = 4
 
 Action = Literal["BUY", "SELL", "HOLD"]
 ComplianceStatus = Literal["pass", "flag", "fail"]
@@ -83,12 +85,7 @@ def weighted_score(
             )
         )
 
-    if total > buy_threshold:
-        base: SignalLabel = "bullish"
-    elif total < sell_threshold:
-        base = "bearish"
-    else:
-        base = "neutral"
+    base = threshold_signal(total, buy_threshold, sell_threshold)
     confidence = min(abs(total) * 3, 90.0)
 
     base, confidence, override = risk_capped(base, confidence, results, risk_agent)
@@ -101,6 +98,17 @@ def weighted_score(
         base_confidence=confidence,
         risk_override_applied=override,
     )
+
+
+def threshold_signal(
+    score: float, buy_threshold: float = BUY_THRESHOLD, sell_threshold: float = SELL_THRESHOLD
+) -> SignalLabel:
+    """The signal the score alone gives; a score exactly on a threshold is neutral."""
+    if score > buy_threshold:
+        return "bullish"
+    if score < sell_threshold:
+        return "bearish"
+    return "neutral"
 
 
 def risk_capped(

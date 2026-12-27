@@ -24,6 +24,7 @@ import Link from "next/link"
 import { useState, type ReactNode } from "react"
 
 import { ActionBadge } from "@/components/features/stocks/action-badge"
+import { CallMarker } from "@/components/features/stocks/call-explanation"
 import { ComplianceMarker } from "@/components/features/stocks/compliance-marker"
 import { ReviewMarker } from "@/components/features/stocks/review-marker"
 import { Button } from "@/components/ui/button"
@@ -133,14 +134,15 @@ export function WatchlistTable() {
                           <ComplianceMarker status={rec.compliance.status} findings={rec.compliance.findings} />
                           <ReviewMarker reasons={rec.needs_review} />
                         </div>
+                        <CallMarker explanation={rec.explanation} reasoning={rec.reasoning} />
                         {/* Their own columns are hidden on a phone */}
                         <div className="mt-1 whitespace-normal font-mono text-xs text-muted sm:hidden">
                           {`${formatConfidence(rec.confidence)} · ${formatDate(rec.run_date)}`}
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-mono">
-                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(rec.weighted_score))}>
-                          {formatScore(rec.weighted_score)}
+                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(rec.weighted_score ?? 0))}>
+                          {rec.weighted_score === null ? "N/A" : formatScore(rec.weighted_score)}
                         </span>
                       </TableCell>
                       <TableCell className="hidden text-right font-mono sm:table-cell">

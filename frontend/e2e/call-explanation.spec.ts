@@ -1,0 +1,78 @@
+import { expect, test, type Page } from "@playwright/test"
+
+import { recommendation } from "../src/test/fixtures"
+import type { Recommendation } from "../src/types/api"
+
+const RISK_CAP: Recommendation = {
+  ...recommendation,
+  action: "HOLD",
+  signal: "neutral",
+  weighted_score: 69,
+  risk_override_applied: true,
+  explanation: {
+    code: "risk_cap",
+    score_action: "BUY",
+    against_score: false,
+    analysts_reported: 7,
+    text: "The score alone says BUY (+69.0). The call is HOLD because the risk analyst is bearish with high confidence.",
+  },
+}
+
+const MODEL: Recommendation = {
+  ...recommendation,
+  symbol: "JPM",
+  action: "SELL",
+  signal: "bearish",
+  weighted_score: 9.75,
+  reasoning: "Credit losses are rising faster than income.",
+  explanation: {
+    code: "model",
+    score_action: "HOLD",
+    against_score: true,
+    analysts_reported: 7,
+    text: "The score alone says HOLD (+9.8). The call goes against the direction of the score. The model chose SELL; the reason it gave:",
+  },
+}
+
+async function mockApi(page: Page): Promise<void> {
+  const list = [RISK_CAP, MODEL]
+  await page.route("**/api/backend/**", (route) => route.fulfill({ json: [] }))
+  await page.route("**/api/backend/symbols", (route) =>
+    route.fulfill({ json: list.map((rec) => ({ symbol: rec.symbol, recommendation: rec })) }),
+  )
+  for (const rec of list) {
+    await page.route(`**/api/backend/symbols/${rec.symbol}/recommendation`, (route) => route.fulfill({ json: rec }))
+  }
+}
+
+for (const rec of [RISK_CAP, MODEL]) {
+  test(`a ${rec.weighted_score} ${rec.action} says why on the stock page and in the story`, async ({ page }) => {
+    await mockApi(page)
+    for (const path of [`/symbols/${rec.symbol}`, `/symbols/${rec.symbol}/story`]) {
+      await page.goto(path)
+      await expect(page.getByText(rec.explanation!.text)).toBeVisible()
+      await expect(page.getByText(rec.reasoning).first()).toBeVisible()
+    }
+  })
+}
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test("a watchlist marker opens by tap and by keyboard", async ({ page }) => {
+    await mockApi(page)
+    await page.goto("/")
+
+    await page.getByText("Why? Risk cap").tap()
+    await expect(page.getByText(RISK_CAP.explanation!.text)).toBeVisible()
+
+    const model = page.getByRole("group").filter({ hasText: "Why? Model’s call" })
+    await model.locator("summary").focus()
+    await page.keyboard.press("Enter")
+    await expect(model).toContainText(MODEL.explanation!.text)
+    await expect(model.getByText(MODEL.reasoning)).toBeVisible()
+
+    // The open text stays inside the page
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  })
+})
