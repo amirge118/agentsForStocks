@@ -2,6 +2,7 @@
 Symbol endpoints:
   GET /symbols                          — watchlist with each symbol's latest recommendation
   GET /symbols/{symbol}/recommendation  — latest recommendation for one symbol
+  GET /symbols/{symbol}/explanations    — Hebrew sentences over the latest stored results
   GET /symbols/{symbol}/results         — stored agent results (filter by agent / date)
   GET /symbols/{symbol}/prices          — daily OHLCV + SMA20/50 + RSI14 for the price chart
   GET /symbols/{symbol}/outcomes        — how past recommendations turned out (track record)
@@ -16,6 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_container, get_session, symbol_param
 from app.api.v1.endpoints.outcomes import horizon_param
 from app.container import Container
+from app.core.clock import market_today
+from app.domain.explanations.page import explain_symbol
+from app.domain.explanations.questions import StoredResult
 from app.domain.outcomes import evidence, independent_calls
 from app.domain.price_chart import fetch_period, price_bars
 from app.providers.errors import ProviderError
@@ -24,6 +28,7 @@ from app.repositories.decision_outcomes import DecisionOutcomeRepository
 from app.repositories.watchlist import WatchlistRepository
 from app.schemas.api import (
     AgentResultOut,
+    ExplanationsOut,
     OutcomeCallOut,
     PriceBarOut,
     PriceHistory,
@@ -65,6 +70,18 @@ async def get_recommendation(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No recommendation for {symbol} yet")
     return Recommendation.from_row(symbol, row.run_date, row.updated_at, row.result_json)
+
+
+@router.get("/{symbol}/explanations", response_model=ExplanationsOut)
+async def get_explanations(
+    symbol: str = Depends(symbol_param),
+    session: AsyncSession = Depends(get_session),
+) -> ExplanationsOut:
+    rows = await AgentResultRepository(session).latest_per_agent(symbol)
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"No analysis for {symbol} yet")
+    stored = {name: StoredResult(row.run_date, row.result_json) for name, row in rows.items()}
+    return ExplanationsOut.model_validate(explain_symbol(symbol, stored, market_today()))
 
 
 @router.get("/{symbol}/results", response_model=list[AgentResultOut])

@@ -1,0 +1,621 @@
+"""
+The sentences under the page's questions, from the stored results of one symbol.
+
+Stored results are read defensively: they were written by older code too. A missing
+figure is "אין נתון" with a reason, never a 0.
+"""
+
+import math
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+from app.domain.explanations import thresholds as limit
+from app.domain.explanations.sentence import (
+    Figure,
+    Sentence,
+    Tone,
+    day,
+    decimal,
+    money,
+    number,
+    percent,
+    provider_text,
+    signed,
+    whole,
+)
+from app.domain.sentiment import INSIDER_LOOKBACK_DAYS
+
+# Above this the valuation model doesn't fit (T-31; the valuation agent's own limit,
+# IMPLAUSIBLE_MARGIN_OF_SAFETY — a test keeps the two equal)
+UNFIT_MARGIN_ABOVE = 1.0
+
+
+@dataclass(frozen=True)
+class StoredResult:
+    """One agent's latest stored result."""
+
+    run_date: date
+    result: Mapping[str, Any]
+
+    @property
+    def data_date(self) -> date:
+        """The day it was really produced: a reused result is a copy of an older one."""
+        try:
+            return date.fromisoformat(str(self.result.get("reused_from")))
+        except ValueError:
+            return self.run_date
+
+
+Results = Mapping[str, StoredResult]
+
+_AGENT_WORDS = {
+    "broad_analysis": "סקירת החברה",
+    "financial_history": "ההיסטוריה הפיננסית",
+    "moat": "היתרון התחרותי",
+    "fundamentals": "המדדים הפיננסיים",
+    "growth": "הצמיחה",
+    "earnings": "הדוחות מול התחזיות",
+    "valuation": "הערכת השווי",
+    "risk": "הסיכונים",
+    "technicals": "הניתוח הטכני",
+    "sentiment": "החדשות והמנהלים",
+    "market_scanner": "סורק השוק",
+    "institutional": "הגופים המוסדיים",
+}
+
+# The names AgentRunner records in data_gaps → what a reader calls them
+_INPUT_WORDS = {
+    "info": "נתוני השוק",
+    "profile": "פרופיל החברה",
+    "ratios": "היחסים הפיננסיים",
+    "balance": "המאזן",
+    "income": "דוחות הרווח",
+    "cash_flow": "דוחות תזרים המזומנים",
+    "fmp_cash_flow": "דוחות תזרים המזומנים",
+    "fmp_profile": "פרופיל החברה",
+    "fmp_income": "דוחות הרווח",
+    "surprises": "הדוחות הרבעוניים",
+    "earnings_dates": "לוח הדוחות",
+    "history": "מחירי המניה",
+    "insider_trades": "עסקאות המנהלים",
+    "headlines": "כותרות החדשות",
+    "holders": "רשימת הגופים המוסדיים",
+}
+
+
+class _Agent:
+    """Builds one agent's sentences: its id prefix, date and data gaps."""
+
+    def __init__(self, question: str, name: str, stored: StoredResult) -> None:
+        self.question = question
+        self.name = name
+        self.result = stored.result
+        self.data_date = stored.data_date
+
+    def say(self, finding: str, tone: Tone, text: str, *figures: Figure) -> Sentence:
+        return Sentence(
+            f"{self.question}.{finding}", self.name, self.data_date, tone, text, figures
+        )
+
+    def missing(self, finding: str, what: str, *inputs: str, why: str = "") -> Sentence:
+        """ "אין נתון", with the empty inputs behind it when the run recorded any."""
+        gaps = self.result.get("data_gaps")
+        gaps = gaps if isinstance(gaps, list) else []
+        empty = [_INPUT_WORDS[i] for i in inputs if i in gaps and i in _INPUT_WORDS]
+        if empty:
+            why = f"לא התקבלו: {', '.join(dict.fromkeys(empty))}"
+        reason = f", כי {why}" if why else ""
+        return self.say(finding, "no_data", f"אין נתון על {what}{reason}.")
+
+
+def _agent(
+    results: Results, question: str, name: str, body: Callable[[_Agent], list[Sentence]]
+) -> list[Sentence]:
+    """The agent's sentences, or one saying its analysis isn't there."""
+    stored = results.get(name)
+    if stored is None:
+        text = f"אין נתון: הניתוח של {_AGENT_WORDS[name]} עוד לא רץ."
+        return [Sentence(f"{question}.{name}_not_run", name, None, "no_data", text, ())]
+    return body(_Agent(question, name, stored))
+
+
+def _mapping(value: object) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _rows(value: object) -> list[Mapping[str, Any]]:
+    return [_mapping(row) for row in value] if isinstance(value, list) else []
+
+
+def _on(value: float) -> float:
+    return round(value, limit.COMPARE_PLACES)
+
+
+# 1. What does the company do?
+def _profile(a: _Agent, symbol: str) -> list[Sentence]:
+    name = provider_text("name", a.result.get("company_name"))
+    if name and name.display.upper() == symbol.upper():  # what's stored when there is no name
+        name = None
+    industry = provider_text("industry", a.result.get("industry"))
+    sector = provider_text("sector", a.result.get("sector"))
+    cap = number(a.result.get("market_cap_b"))
+    market_cap = money("market_cap", cap) if cap is not None and cap > 0 else None
+    if not (industry or sector or market_cap):
+        return [a.missing("profile", "תחום הפעילות ושווי השוק", "profile", "info")]
+
+    subject = "החברה {name}" if name else "החברה"
+    where = ", ".join(
+        part
+        for part, figure in (("בענף {industry}", industry), ("בסקטור {sector}", sector))
+        if figure
+    )
+    parts = [f"{subject} פועלת {where}."] if where else []
+    if market_cap:
+        cap_subject = "שלה" if where else f"של {subject}"
+        parts.append(f"שווי השוק {cap_subject} הוא {{market_cap}}.")
+    for what, figure in (("הענף", industry), ("הסקטור", sector), ("שווי השוק", market_cap)):
+        if not figure:
+            parts.append(f"אין נתון על {what}.")
+    text = " ".join(parts)
+    figures = [f for f in (name, industry, sector, market_cap) if f]
+    return [a.say("profile", "neutral", text, *figures)]
+
+
+# 2. Is the business good?
+def _gross_margin(a: _Agent) -> list[Sentence]:
+    # 0 is what an empty list of margins averages to (banks, insurers): unknown
+    margin = number(a.result.get("avg_gross_margin"))
+    if not margin:
+        return [a.missing("gross_margin", "הרווח הגולמי", "ratios")]
+    if _on(margin) >= limit.GROSS_MARGIN_HIGH_FROM:
+        tone, band = "good", "גבוהה"
+    elif _on(margin) >= limit.GROSS_MARGIN_MEDIUM_FROM:
+        tone, band = "neutral", "בינונית"
+    else:
+        tone, band = "bad", "נמוכה"
+    sentences = [
+        a.say(
+            "gross_margin",
+            tone,
+            f"הרווח הגולמי הממוצע הוא {{margin}} מההכנסות, רמה {band}.",
+            percent("margin", margin, sign=False),
+        )
+    ]
+    # A variance of 0 is what fewer than two years give: unknown, not perfectly steady
+    variance = number(a.result.get("gross_margin_variance"))
+    if variance is None or variance <= 0:
+        why = "צריך לפחות שתי שנים של נתונים"
+        sentences.append(a.missing("margin_swing", "יציבות הרווח הגולמי", "ratios", why=why))
+        return sentences
+    swing = _on(math.sqrt(variance))
+    if swing <= limit.MARGIN_SWING_STEADY_UP_TO:
+        tone, words = "good", "יציב משנה לשנה"
+    elif swing <= limit.MARGIN_SWING_MODERATE_UP_TO:
+        tone, words = "neutral", "משתנה במידה מתונה משנה לשנה"
+    else:
+        tone, words = "bad", "לא יציב משנה לשנה"
+    sentences.append(
+        a.say(
+            "margin_swing",
+            tone,
+            f"הרווח הגולמי {words}. התנודה האופיינית היא {{swing}} נקודות אחוז.",
+            Figure("swing", swing, decimal("swing", swing * 100, 1).display),
+        )
+    )
+    return sentences
+
+
+def _cash_flow(a: _Agent) -> list[Sentence]:
+    cagr = number(a.result.get("fcf_cagr"))
+    if cagr is None:
+        why = "צריך לפחות שתי שנים, ותזרים חיובי בתחילת התקופה ובסופה"
+        return [a.missing("cash_flow", "קצב השינוי בתזרים המזומנים", "cash_flow", why=why)]
+    growing = _on(cagr) >= limit.CASH_FLOW_GROWING_FROM
+    words = "גדל" if growing else "קטן"
+    return [
+        a.say(
+            "cash_flow",
+            "good" if growing else "bad",
+            f"תזרים המזומנים החופשי, הכסף שנשאר אחרי ההשקעות, {words}. "
+            "השינוי הממוצע בשנה הוא {cagr}.",
+            percent("cagr", cagr),
+        )
+    ]
+
+
+def _factors(a: _Agent) -> list[Sentence]:
+    factors = _rows(a.result.get("factors"))
+    known = [f for f in factors if not str(f.get("detail", "")).endswith("(no data)")]
+    if not known:
+        return [a.missing("factors", "המדדים הפיננסיים", "data", why="לא התקבלו נתוני השוק")]
+    positive = sum(f.get("signal") == "bullish" for f in known)
+    text = (
+        "נבדקו ארבעה מדדים: רווחיות, צמיחה, חוסן פיננסי ומחיר. "
+        "מספר המדדים החיוביים הוא {positive}."
+    )
+    figures = [whole("positive", positive)]
+    if unknown := len(factors) - len(known):
+        text += " מספר המדדים בלי נתון הוא {unknown}."
+        figures.append(whole("unknown", unknown))
+    tone: Tone = "neutral"
+    if positive >= limit.FACTORS_GOOD_FROM:
+        tone = "good"
+    elif positive <= limit.FACTORS_BAD_UP_TO and len(known) == len(factors):
+        tone = "bad"
+    return [a.say("factors", tone, text, *figures)]
+
+
+# 3. Is it growing?
+def _growth_band(rate: float) -> tuple[Tone, str]:
+    if _on(rate) >= limit.GROWTH_FAST_FROM:
+        return "good", "צמחו בקצב מהיר"
+    if _on(rate) >= limit.GROWTH_MODERATE_FROM:
+        return "good", "צמחו בקצב בינוני"
+    if _on(rate) >= limit.GROWTH_SLOW_FROM:
+        return "neutral", "צמחו לאט"
+    return "bad", "ירדו"
+
+
+def _latest_growth(a: _Agent) -> list[Sentence]:
+    rows = _rows(_mapping(a.result.get("evidence")).get("revenue_growth"))
+    rate = number(rows[0].get("growth")) if rows else None
+    year = str(rows[0].get("year") or "") if rows else ""
+    if rate is None or not year.isdecimal():
+        return [a.missing("latest_revenue", "השינוי בהכנסות בשנה האחרונה", "income")]
+    tone, words = _growth_band(rate)
+    return [
+        a.say(
+            "latest_revenue",
+            tone,
+            f"בשנת {{year}} ההכנסות {words}. השינוי לעומת השנה הקודמת הוא {{growth}}.",
+            Figure("year", year, year),
+            percent("growth", rate),
+        )
+    ]
+
+
+def _average_growth(a: _Agent) -> list[Sentence]:
+    cagr = number(a.result.get("revenue_cagr"))
+    if cagr is None:
+        why = "צריך לפחות שתי שנים של הכנסות"
+        return [a.missing("revenue_trend", "קצב הצמיחה הרב שנתי", "income", why=why)]
+    tone, words = _growth_band(cagr)
+    return [
+        a.say(
+            "revenue_trend",
+            tone,
+            f"לאורך כמה שנים ההכנסות {words}. השינוי הממוצע בשנה הוא {{cagr}}.",
+            percent("cagr", cagr),
+        )
+    ]
+
+
+def _beats(a: _Agent) -> list[Sentence]:
+    quarters = number(a.result.get("quarters_analyzed"))
+    rate = number(a.result.get("beat_rate"))
+    # With no quarters the stored beat rate is 0: unknown, not "never beats"
+    if not quarters or rate is None:
+        return [a.missing("beats", "הדוחות מול תחזיות האנליסטים", "surprises")]
+    count = int(quarters)
+    if count < limit.BEAT_MIN_QUARTERS:
+        return [
+            a.say(
+                "beats",
+                "no_data",
+                "יש פחות מדי דוחות כדי לדעת אם החברה עוקפת את תחזיות האנליסטים. "
+                "מספר הדוחות שנבדקו הוא {quarters}.",
+                whole("quarters", count),
+            )
+        ]
+    if _on(rate) >= limit.BEATS_USUALLY_FROM:
+        tone, words = "good", "לרוב עוקפת את תחזיות האנליסטים"
+    elif _on(rate) <= limit.BEATS_RARELY_UP_TO:
+        tone, words = "bad", "רק לעתים רחוקות עוקפת את תחזיות האנליסטים"
+    else:
+        tone, words = "neutral", "לפעמים עוקפת את תחזיות האנליסטים ולפעמים לא"
+    beats = Figure("beats", rate, f"{round(rate * count)}/{count}")
+    return [a.say("beats", tone, f"החברה {words}. זה קרה ב-{{beats}} מהדוחות האחרונים.", beats)]
+
+
+# 4. Is it expensive?
+def _price(a: _Agent) -> list[Sentence]:
+    value = number(a.result.get("avg_intrinsic_value"))
+    margin = number(a.result.get("margin_of_safety"))
+    cap = number(a.result.get("market_cap"))
+    inputs = ("info", "fmp_income", "fmp_cash_flow", "fmp_profile")
+    if value is None or value <= 0:
+        why = "לא ניתן היה לחשב לחברה שווי מוערך"
+        return [a.missing("margin", "מחיר המניה מול השווי", *inputs, why=why)]
+    # Without a market cap there is nothing to compare: a stored 0 means unknown
+    if margin is None or (cap is not None and cap <= 0):
+        why = "שווי השוק של החברה לא ידוע"
+        return [a.missing("margin", "מחיר המניה מול השווי", *inputs, why=why)]
+    if _on(margin) > UNFIT_MARGIN_ABOVE:
+        return [
+            a.say(
+                "model_unfit",
+                "no_data",
+                "אין נתון: מודל הערכת השווי לא מתאים לחברה הזאת, ולכן הוא לא נותן סימן.",
+            )
+        ]
+    if _on(margin) > limit.MARGIN_OF_SAFETY_NEAR_UP_TO:
+        tone, words = "good", "נמוך מההערכה שלנו לשווי החברה"
+    elif _on(margin) >= -limit.MARGIN_OF_SAFETY_NEAR_UP_TO:
+        tone, words = "neutral", "קרוב להערכה שלנו לשווי החברה"
+    else:
+        tone, words = "bad", "גבוה מההערכה שלנו לשווי החברה"
+    fits = a.result.get("cash_flow_dcf_fits") is not False  # absent: stored before the flag
+    sentences = [
+        a.say(
+            "margin",
+            tone if fits else "neutral",
+            f"המחיר בשוק {words}. מרווח הביטחון הוא {{margin}}.",
+            percent("margin", margin),
+        )
+    ]
+    if not fits:
+        sentences.append(
+            a.say(
+                "weak_fit",
+                "neutral",
+                "ההתאמה של המודל חלשה: הוא מבוסס על תזרים מזומנים, "
+                "ולכן מתאים פחות לבנקים ולחברות ביטוח.",
+            )
+        )
+    sentences.append(_implied_growth(a, fits))
+    return sentences
+
+
+def _implied_growth(a: _Agent, fits: bool) -> Sentence:
+    implied = number(a.result.get("implied_growth"))
+    own = number(a.result.get("growth_rate"))
+    # A default stands in without a revenue history: that isn't the company's own growth
+    if str(a.result.get("growth_source", "")).startswith("no revenue history"):
+        own = None
+    if implied is None or own is None:
+        why = "אין היסטוריית הכנסות" if implied is not None else "לא ניתן היה לחשב אותה"
+        return a.missing("implied_growth", "הצמיחה שהמחיר מניח", "fmp_income", why=why)
+    above = _on(implied) > _on(own)
+    words = "יותר מקצב" if above else "לא יותר מקצב"
+    tone: Tone = "bad" if above else "good"
+    return a.say(
+        "implied_growth",
+        tone if fits else "neutral",
+        f"המחיר מניח צמיחה של {{implied}} בשנה. זה {words} הצמיחה של החברה עצמה, " "שהוא {own}.",
+        percent("implied", implied),
+        percent("own", own),
+    )
+
+
+def _multiples(a: _Agent) -> list[Sentence]:
+    factor = next((f for f in _rows(a.result.get("factors")) if f.get("name") == "valuation"), {})
+    sentences: dict[str, tuple[Tone, str]] = {
+        "bullish": ("good", "לפי מכפילי המחיר, לרווח, להון ולמכירות, המניה לא נראית יקרה."),
+        "neutral": ("neutral", "מכפילי המחיר, לרווח, להון ולמכירות, נותנים תמונה מעורבת."),
+        "bearish": ("bad", "לפי מכפילי המחיר, לרווח, להון ולמכירות, המניה נראית יקרה."),
+    }
+    found = sentences.get(str(factor.get("signal")))
+    if found is None or str(factor.get("detail", "")).endswith("(no data)"):
+        return [a.missing("multiples", "מכפילי המחיר", "data", why="לא התקבלו נתוני השוק")]
+    return [a.say("multiples", *found)]
+
+
+# 5. What can go wrong?
+def _debt(a: _Agent) -> list[Sentence]:
+    ratio = number(a.result.get("debt_to_equity"))
+    if ratio is None:
+        return [a.missing("debt", "היחס בין החוב להון", "ratios", "info")]
+    figure = decimal("ratio", ratio)
+    if ratio < 0:  # negative equity: a low number here would read as little debt
+        return [
+            a.say(
+                "debt",
+                "bad",
+                "ההון העצמי שלילי, ולכן היחס בין חוב להון לא מלמד על גודל החוב. "
+                "היחס הוא {ratio}.",
+                figure,
+            )
+        ]
+    if _on(ratio) > limit.DEBT_HEAVY_ABOVE:
+        tone, words = "bad", "כבד"
+    elif _on(ratio) >= limit.DEBT_MODERATE_FROM:
+        tone, words = "neutral", "מתון"
+    else:
+        tone, words = "good", "נמוך"
+    text = f"החוב {words} ביחס להון של בעלי המניות. היחס בין חוב להון הוא {{ratio}}."
+    return [a.say("debt", tone, text, figure)]
+
+
+def _current_ratio(a: _Agent) -> list[Sentence]:
+    ratio = number(a.result.get("current_ratio"))
+    if ratio is None:
+        return [a.missing("current_ratio", "היחס השוטף", "ratios", "info")]
+    if _on(ratio) >= limit.CURRENT_RATIO_HEALTHY_FROM:
+        tone, words = "good", "מכסים היטב את החובות הקרובים"
+    elif _on(ratio) >= limit.CURRENT_RATIO_TIGHT_FROM:
+        tone, words = "neutral", "מכסים את החובות הקרובים בקושי"
+    else:
+        tone, words = "bad", "לא מספיקים לכיסוי כל החובות הקרובים"
+    text = f"הנכסים לטווח קצר {words}. היחס השוטף הוא {{ratio}}."
+    return [a.say("current_ratio", tone, text, decimal("ratio", ratio))]
+
+
+def _beta(a: _Agent) -> list[Sentence]:
+    beta = number(a.result.get("beta"))
+    if beta is None:
+        return [a.missing("beta", "התנודתיות של המניה מול השוק", "info")]
+    if _on(beta) > limit.BETA_MORE_THAN_MARKET_ABOVE:
+        tone, words = "bad", "יותר מהשוק"
+    elif _on(beta) >= limit.BETA_LIKE_MARKET_FROM:
+        tone, words = "neutral", "בערך כמו השוק"
+    else:
+        tone, words = "good", "פחות מהשוק"
+    text = f"המניה נוטה לזוז {words}. הביטא היא {{beta}}."
+    return [a.say("beta", tone, text, decimal("beta", beta))]
+
+
+# 6. What is happening now?
+def _trend(a: _Agent) -> list[Sentence]:
+    composite = number(a.result.get("composite"))
+    # Without enough price history the stored composite is 0 and there are no strategies
+    if composite is None or not a.result.get("strategies"):
+        why = "אין מספיק היסטוריית מחירים"
+        return [a.missing("trend", "מגמת המחיר", "data", why=why)]
+    if _on(composite) >= limit.COMPOSITE_UP_FROM:
+        tone, words = "good", "מגמת עלייה"
+    elif _on(composite) <= limit.COMPOSITE_DOWN_UP_TO:
+        tone, words = "bad", "מגמת ירידה"
+    else:
+        tone, words = "neutral", "תנועה בלי כיוון ברור"
+    text = f"מדדי המחיר מראים {words} בתקופה האחרונה. הציון הטכני הוא {{composite}}."
+    return [a.say("trend", tone, text, signed("composite", composite, 2))]
+
+
+_SIGNAL_TONES: dict[str, Tone] = {"bullish": "good", "bearish": "bad", "neutral": "neutral"}
+
+
+def _insiders(a: _Agent) -> list[Sentence]:
+    insider = _mapping(a.result.get("insider"))
+    detail = str(insider.get("detail", ""))
+    signal = str(insider.get("signal"))
+    if signal not in _SIGNAL_TONES or detail == "No insider trade data":
+        return [a.missing("insiders", "עסקאות של מנהלים", "insider_trades")]
+    days = whole("days", INSIDER_LOOKBACK_DAYS)
+    if detail.startswith("No recent insider trades"):
+        text = "לא דווחו קניות או מכירות של מנהלים ב-{days} הימים האחרונים."
+    elif signal == "bullish":
+        text = "רוב העסקאות של המנהלים ב-{days} הימים האחרונים היו קניות."
+    elif signal == "bearish":
+        text = "רוב העסקאות של המנהלים ב-{days} הימים האחרונים היו מכירות."
+    else:
+        text = "בעסקאות של המנהלים ב-{days} הימים האחרונים אין נטייה ברורה."
+    return [a.say("insiders", _SIGNAL_TONES[signal], text, days)]
+
+
+def _news(a: _Agent) -> list[Sentence]:
+    news = _mapping(a.result.get("news"))
+    signal = str(news.get("signal"))
+    detail = str(news.get("detail", ""))
+    if signal not in _SIGNAL_TONES or detail in (
+        "No news available",
+        "News classification unavailable",
+    ):
+        reasons = {
+            "No news available": "לא נמצאו כותרות",
+            "News classification unavailable": "הכותרות לא סווגו",
+        }
+        why = reasons.get(detail, "")
+        return [a.missing("news", "החדשות האחרונות", "headlines", why=why)]
+    words = {"bullish": "חיובי", "bearish": "שלילי", "neutral": "ניטרלי"}[signal]
+    return [a.say("news", _SIGNAL_TONES[signal], f"הטון של הכותרות האחרונות {words}.")]
+
+
+def _sma(a: _Agent) -> list[Sentence]:
+    gap = number(_mapping(a.result.get("metrics")).get("price_vs_sma20_pct"))
+    if gap is None:
+        what = "המחיר מול הממוצע של 20 ימי המסחר"
+        return [a.missing("price_vs_average", what, "history", "info")]
+    if gap > 0:
+        words = "מעל הממוצע"
+    elif gap < 0:
+        words = "מתחת לממוצע"
+    else:
+        words = "שווה לממוצע"
+    text = f"המחיר {words} של 20 ימי המסחר האחרונים. הפער הוא {{gap}}."
+    figure = percent("gap", gap / 100)  # stored in percent units
+    return [a.say("price_vs_average", "neutral", text, figure)]
+
+
+def _institutions(a: _Agent) -> list[Sentence]:
+    sentences: dict[str, tuple[Tone, str]] = {
+        "accumulating": ("good", "גופים מוסדיים גדולים הגדילו לאחרונה את האחזקות שלהם."),
+        "distributing": ("bad", "גופים מוסדיים גדולים הקטינו לאחרונה את האחזקות שלהם."),
+        "flat": ("neutral", "האחזקות של הגופים המוסדיים הגדולים כמעט לא השתנו לאחרונה."),
+    }
+    found = sentences.get(str(a.result.get("direction")))
+    if found is None:
+        return [a.missing("institutions", "תנועת הגופים המוסדיים", "holders")]
+    return [a.say("institutions", *found)]
+
+
+def _next_report(a: _Agent, today: date) -> list[Sentence]:
+    try:
+        report = date.fromisoformat(str(a.result.get("next_earnings"))[:10])
+    except ValueError:
+        return [a.missing("next_report", "מועד הדוח הבא", "earnings_dates")]
+    if report < today:
+        why = "התאריך שנשמר כבר עבר"
+        return [a.missing("next_report", "מועד הדוח הבא", why=why)]
+    text = "הדוח הבא צפוי בתאריך {date}."
+    return [a.say("next_report", "neutral", text, day("date", report))]
+
+
+# id → (agent, its sentences), in page order
+_SECTIONS: dict[str, tuple[tuple[str, Callable[[_Agent], list[Sentence]]], ...]] = {
+    "company": (),  # the profile needs the symbol: added per page
+    "business": (
+        ("moat", _gross_margin),
+        ("financial_history", _cash_flow),
+        ("fundamentals", _factors),
+    ),
+    "growth": (
+        ("growth", _latest_growth),
+        ("financial_history", _average_growth),
+        ("earnings", _beats),
+    ),
+    "price": (("valuation", _price), ("fundamentals", _multiples)),
+    "risk": (("risk", _debt), ("risk", _current_ratio), ("risk", _beta)),
+    "now": (("technicals", _trend), ("sentiment", _insiders), ("sentiment", _news)),
+    # T-39: "what would change our mind" adds its sentences here
+    "change_mind": (),
+}
+
+QUESTION_IDS: tuple[str, ...] = tuple(_SECTIONS)
+
+
+def company_questions(
+    symbol: str, results: Results, today: date
+) -> list[tuple[str, list[Sentence]]]:
+    """All seven questions of a company's page. `today`: a report date before it has passed."""
+    now = (
+        ("market_scanner", _sma),
+        ("institutional", _institutions),
+        ("earnings", lambda a: _next_report(a, today)),
+    )
+    extra = {"company": (("broad_analysis", lambda a: _profile(a, symbol)),), "now": now}
+    return [
+        (question, _section(results, question, (*parts, *extra.get(question, ()))))
+        for question, parts in _SECTIONS.items()
+    ]
+
+
+def fund_questions(results: Results) -> list[tuple[str, list[Sentence]]]:
+    """A fund has no business of its own: only "what is happening now" applies."""
+    now = (*_SECTIONS["now"], ("market_scanner", _sma))
+    text = "השאלה הזאת לא רלוונטית לקרן, כי אין לה עסק משלה."
+    return [
+        (
+            question,
+            (
+                _section(results, question, now)
+                if question == "now"
+                else [Sentence(f"fund.{question}", None, None, "no_data", text, ())]
+            ),
+        )
+        for question in QUESTION_IDS
+    ]
+
+
+def _section(
+    results: Results,
+    question: str,
+    parts: tuple[tuple[str, Callable[[_Agent], list[Sentence]]], ...],
+) -> list[Sentence]:
+    found: list[Sentence] = []
+    for name, body in parts:
+        for sentence in _agent(results, question, name, body):
+            if sentence.id not in {s.id for s in found}:  # one "not run" line per agent
+                found.append(sentence)
+    return found

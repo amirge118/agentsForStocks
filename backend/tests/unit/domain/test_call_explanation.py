@@ -76,7 +76,7 @@ def test_call_against_the_direction_of_the_score(action: str, score: float, agai
     found = _explain(action, score)
     assert found is not None
     assert found.against_score is against
-    assert ("goes against the direction of the score" in found.text) is against
+    assert ("הולכת נגד כיוון הציון" in found.text) is against
 
 
 @pytest.mark.unit
@@ -87,20 +87,24 @@ def test_sentences() -> None:
         return found.text
 
     assert text("HOLD", 69.0, capped=True) == (
-        "The score alone says BUY (+69.0). "
-        "The call is HOLD because the risk analyst is bearish with high confidence."
+        "לפי הציון לבדו, שהוא +69.0, הקריאה היא קנייה. "
+        "הקריאה בפועל היא החזקה, כי הסוכן שבודק סיכונים נתן סימן שלילי בביטחון גבוה."
     )
     assert text("BUY", -4.0) == (
-        "The score alone says HOLD (-4.0). The call goes against the direction of the score. "
-        "The model chose BUY; the reason it gave:"
+        "לפי הציון לבדו, שהוא -4.0, הקריאה היא החזקה. הקריאה בפועל הולכת נגד כיוון הציון. "
+        "המודל בחר בקריאת קנייה. זה הנימוק שלו:"
     )
-    assert text("BUY", 69.0) == "The score alone says BUY (+69.0). The call follows it."
+    assert text("BUY", 69.0) == (
+        "לפי הציון לבדו, שהוא +69.0, הקריאה היא קנייה. זו גם הקריאה בפועל."
+    )
     assert text("HOLD", 9.25, analysts=1) == (
-        "The score alone says HOLD (+9.3). Only 1 analyst reported, too few to rely on it: "
-        "a call needs at least 4."
+        "לפי הציון לבדו, שהוא +9.3, הקריאה היא החזקה. רק סוכן אחד דיווח, "
+        "וזה מעט מדי כדי להסתמך על התוצאה. לקריאה נדרשים לפחות 4 סוכנים."
     )
-    assert "(0.0)" not in text("HOLD", 0.0)
-    assert "(+0.0)" in text("HOLD", 0.0)
+    assert "שהוא +0.0" in text("HOLD", 0.0)
+    assert "רק 3 סוכנים דיווחו" in text("HOLD", 69.0, analysts=3)
+    assert text("HOLD", 69.0, analysts=3).endswith("הקריאה בפועל היא החזקה.")
+    assert "אף סוכן לא דיווח" in text("HOLD", 0.0, analysts=0)
 
 
 @pytest.mark.unit
@@ -114,7 +118,7 @@ def test_a_replaced_reason_is_not_called_the_models() -> None:
     )
     assert found is not None
     assert found.text.endswith(
-        "The model chose SELL; its reason failed the compliance review and was replaced with:"
+        "המודל בחר בקריאת מכירה. הנימוק שלו לא עבר את בדיקת התקינות, ובמקומו מופיע הטקסט הזה:"
     )
 
 
