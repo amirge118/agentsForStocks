@@ -3,7 +3,9 @@ Yahoo's annual statements and earnings dates, shaped like FMP's rows — for sym
 FMP's plan doesn't cover, so agents read one vocabulary whichever source answered.
 
 A figure Yahoo doesn't report is left out, never set to 0. Rows carry no filing date,
-so point-in-time runs (app/providers/point_in_time.py) leave them out.
+so point-in-time runs (app/providers/point_in_time.py) leave them out. Statement and
+earnings rows carry `source`, which claims keep: figures from two sources aren't compared
+(app/domain/claims.py). It is never stored with a result or shown to a model.
 """
 
 import math
@@ -23,6 +25,7 @@ HOLDERS = "institutional-ownership/extract-analytics/holder"
 ESTIMATES = "analyst-estimates"
 
 _STALE_HOLDING = timedelta(days=400)  # a holder that hasn't filed in over a year
+_SOURCE = "yahoo"
 
 _INCOME_ROWS = {
     "revenue": "Total Revenue",
@@ -69,7 +72,8 @@ def _rows(frame: pd.DataFrame | None, names: Mapping[str, str]) -> list[dict[str
             if label in frame.index and (number := _number(frame.at[label, period])) is not None
         }
         if figures:
-            rows.append({"date": pd.Timestamp(period).date().isoformat(), **figures})
+            day = pd.Timestamp(period).date().isoformat()
+            rows.append({"date": day, "source": _SOURCE, **figures})
     return rows
 
 
@@ -110,7 +114,7 @@ def ratio_rows(income: pd.DataFrame | None, balance: pd.DataFrame | None) -> lis
         }
         present = {field: value for field, value in figures.items() if value is not None}
         if present:
-            rows.append({"date": inc["date"], **present})
+            rows.append({"date": inc["date"], "source": _SOURCE, **present})
     return rows
 
 
@@ -125,6 +129,7 @@ def earnings_rows(frame: pd.DataFrame | None, today: date) -> list[dict[str, Any
         actual = _number(row.get("Reported EPS"))
         entry = {
             "date": day.isoformat(),
+            "source": _SOURCE,
             "epsActual": actual,
             "epsEstimated": _number(row.get("EPS Estimate")),
         }

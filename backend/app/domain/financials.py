@@ -1,8 +1,12 @@
 """Balance-sheet and multi-year statement metrics (FMP rows, most recent first)."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from app.domain.stats import cagr, mean, sample_variance
+
+# A 10-K comes 60-90 days after the fiscal year ends
+REPORTING_LAG = timedelta(days=90)
 
 MOAT_KEYWORDS: tuple[str, ...] = (
     "patent",
