@@ -19,20 +19,26 @@ export function formatConfidence(n: number): string {
   return `${Math.round(n)}%`
 }
 
+/** Day.month.year, as Hebrew readers write a date: "2026-10-23" → "23.10.2026". */
 export function formatDate(iso: string): string {
   // Market dates are plain YYYY-MM-DD — format in UTC so the day never shifts
-  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", {
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("he-IL", {
     timeZone: "UTC",
-    month: "short",
-    day: "numeric",
+    day: "2-digit",
+    month: "2-digit",
     year: "numeric",
   })
 }
 
+/** A chart tick: the day and month only. */
+export function formatDayMonth(iso: string): string {
+  return formatDate(iso).slice(0, 5)
+}
+
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
+  return new Date(iso).toLocaleString("he-IL", {
+    day: "2-digit",
+    month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   })
@@ -66,22 +72,18 @@ export function formatReturn(fraction: number | null): string {
   return fraction === null ? "—" : formatPercent(fraction * 100)
 }
 
-function count(n: number, one: string): string {
-  return `${n} ${one}${n === 1 ? "" : "s"}`
-}
-
-/** A track record's sample: "9 independent calls", "48 daily rows". */
+/** A track record's sample: "9 קריאות בלתי תלויות", "48 שורות יומיות". */
 export function formatCalls(calls: number): string {
-  return count(calls, "independent call")
+  return calls === 1 ? "קריאה בלתי תלויה אחת" : `${calls} קריאות בלתי תלויות`
 }
 
 export function formatDailyRows(rows: number): string {
-  return count(rows, "daily row")
+  return rows === 1 ? "שורה יומית אחת" : `${rows} שורות יומיות`
 }
 
 /** What is shown instead of a percentage when the sample is too small for one. */
 export function formatTooFew(stats: { hits: number; calls: number; daily_rows: number }): string {
-  return `${stats.hits} right of ${formatCalls(stats.calls)} (${formatDailyRows(stats.daily_rows)}). Too few for a percentage.`
+  return `צדקנו ב-${stats.hits} מתוך ${formatCalls(stats.calls)} (${formatDailyRows(stats.daily_rows)}). מעט מדי לאחוז.`
 }
 
 /** Share of calls that were right: 0.667 → "67%"; null (too few calls) → "—". */

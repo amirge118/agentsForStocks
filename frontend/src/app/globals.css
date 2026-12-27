@@ -22,6 +22,8 @@
   --color-muted: oklch(71% 0.01 250);
   --color-rule: oklch(31% 0.01 250);
   --color-rule-2: oklch(42% 0.012 250);
+  /* The border that shows where a control is (3:1); rule and rule-2 only divide */
+  --color-control: oklch(54% 0.012 250);
   --color-accent: oklch(82% 0.15 80);
   --color-accent-ink: oklch(18% 0.04 75);
   --color-accent-soft: oklch(29% 0.05 80);
@@ -33,6 +35,18 @@
   --color-bad: oklch(70% 0.17 25);
   --color-bad-soft: oklch(24.5% 0.035 25);
 
+  /* Hebrew needs more than Tailwind's 12px and 14px */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 1.25;
+  --text-call: 2.5rem;
+  --text-call--line-height: 1.1;
+
   --radius-card: 10px;
   --radius-control: 6px;
   --radius-chip: 4px;
@@ -42,7 +56,7 @@
 
 /* Faces come from next/font (layout.tsx), so the theme reads their CSS variables */
 @theme inline {
-  --font-sans: var(--font-host-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex-hebrew), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-atkinson-mono), ui-monospace, monospace;
 }
 
@@ -50,7 +64,8 @@
   color-scheme: dark;
   --dur-micro: 120ms;
   --dur-short: 220ms;
-  --tracking-display: -0.03em;
+  /* Hebrew letters are not tightened */
+  --tracking-display: 0;
 }
 
 @layer base {
@@ -92,9 +107,9 @@
   h1,
   h2,
   h3 {
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: var(--tracking-display);
-    line-height: 1.1;
+    line-height: 1.25;
     overflow-wrap: break-word;
     min-width: 0;
     text-wrap: balance;
@@ -154,6 +169,11 @@
       transform-origin: 0 50%;
       animation: story-progress linear both;
       animation-timeline: scroll(root);
+    }
+
+    /* The bar fills in the reading direction */
+    [dir="rtl"] .story-progress {
+      transform-origin: 100% 50%;
     }
   }
 }

@@ -2,10 +2,14 @@
 
 /** TanStack Query v5 hooks — the only way components read or change server data. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { createElement } from "react"
+
+import { English } from "@/components/ui/bidi"
 
 import { useRepositories } from "@/lib/api/repository-context"
 import type { RunFilters } from "@/lib/api/repositories"
 import { toast } from "@/lib/hooks/use-toast"
+import { he } from "@/lib/i18n/he"
 import type {
   AgentResult,
   Horizon,
@@ -14,6 +18,9 @@ import type {
   SymbolOverview,
   UsageGroup,
 } from "@/types/api"
+
+/** An API error message is the backend's English. */
+const errorText = (error: Error) => createElement(English, null, error.message)
 
 export const queryKeys = {
   symbols: ["symbols"] as const,
@@ -122,20 +129,20 @@ export function useWatchlistMutations() {
   const { watchlist } = useRepositories()
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.symbols })
-  const fail = (title: string) => (error: Error) => toast({ variant: "destructive", title, description: error.message })
+  const fail = (title: string) => (error: Error) => toast({ variant: "destructive", title, description: errorText(error) })
   return {
     add: useMutation({
       mutationFn: (symbol: string) => watchlist.add(symbol),
       onSuccess: async (item) => {
         await refresh()
-        toast({ title: `${item.symbol} added`, description: "It is analysed in the next daily run, or run it now." })
+        toast({ title: he.toasts.added(item.symbol), description: he.toasts.addedDetail })
       },
-      onError: fail("Could not add the symbol"),
+      onError: fail(he.toasts.addFailed),
     }),
     remove: useMutation({
       mutationFn: (symbol: string) => watchlist.remove(symbol),
       onSuccess: refresh,
-      onError: fail("Could not remove the symbol"),
+      onError: fail(he.toasts.removeFailed),
     }),
     // Optimistic: the rows move at once (a drop or an arrow), and snap back if the API refuses
     reorder: useMutation({
@@ -152,7 +159,7 @@ export function useWatchlistMutations() {
       },
       onError: (error: Error, _symbols, context) => {
         if (context?.previous) queryClient.setQueryData(queryKeys.symbols, context.previous)
-        fail("Could not reorder the watchlist")(error)
+        fail(he.toasts.reorderFailed)(error)
       },
       onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.symbols, exact: true }),
     }),
@@ -169,12 +176,12 @@ export function useStartPipelineRun() {
       await queryClient.invalidateQueries({ queryKey: ["llm"] })
       await queryClient.invalidateQueries({ queryKey: queryKeys.symbols })
       toast({
-        title: "Pipeline started",
-        description: `${accepted.symbols.length} symbols · ${accepted.agents.length} agents`,
+        title: he.pipeline.started,
+        description: he.pipeline.startedDetail(accepted.symbols.length, accepted.agents.length),
       })
     },
     onError: (error) => {
-      toast({ variant: "destructive", title: "Could not start pipeline", description: error.message })
+      toast({ variant: "destructive", title: he.pipeline.startFailed, description: errorText(error) })
     },
   })
 }
