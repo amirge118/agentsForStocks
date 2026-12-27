@@ -60,7 +60,8 @@ def explain_call(
         code = "thin_evidence"
     elif known == score_action:
         code = "rule"
-    elif risk_override_applied and known == "HOLD":
+    elif risk_override_applied and known == "HOLD" and score_action == "BUY":
+        # The cap only holds back a BUY: against a SELL score, HOLD was the model's choice
         code = "risk_cap"
     else:
         code = "model"

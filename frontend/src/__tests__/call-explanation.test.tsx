@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 
 import { WatchlistTable } from "@/components/features/dashboard/watchlist-table"
 import { CallMarker, CallWithReasoning, NO_EXPLANATION } from "@/components/features/stocks/call-explanation"
+import { AnalysisStory } from "@/components/features/stocks/analysis-story"
 import { RecommendationCard } from "@/components/features/stocks/recommendation-card"
 import type { SymbolRepository } from "@/lib/api/repositories"
 import { recommendation } from "@/test/fixtures"
@@ -69,6 +70,28 @@ describe("a call on the dashboard", () => {
   it("is explained on the stock page", async () => {
     renderWithProviders(<RecommendationCard symbol="AAPL" />, { symbols: symbols(recommendation) })
     expect(await screen.findByText(recommendation.explanation!.text)).toBeInTheDocument()
+  })
+
+  it.each([
+    ["risk_cap", false],
+    ["rule", true],
+    ["model", true],
+    ["thin_evidence", true],
+  ] as const)("with a %s code and the cap applied, shows the override box: %s", async (code, boxed) => {
+    const rec = { ...recommendation, risk_override_applied: true, explanation: why(code) }
+    renderWithProviders(<RecommendationCard symbol="AAPL" />, { symbols: symbols(rec) })
+    expect(await screen.findByText(`sentence for ${code}`)).toBeInTheDocument()
+    expect(screen.queryByText(/^Risk override applied/) !== null).toBe(boxed)
+  })
+
+  it.each([
+    ["risk_cap", false],
+    ["model", true],
+  ] as const)("in the story, with a %s code and the cap applied, shows the override line: %s", async (code, boxed) => {
+    const rec = { ...recommendation, risk_override_applied: true, explanation: why(code) }
+    renderWithProviders(<AnalysisStory symbol="AAPL" />, { symbols: symbols(rec) })
+    expect(await screen.findByText(`sentence for ${code}`)).toBeInTheDocument()
+    expect(screen.queryByText(/bearish risk signal capped/) !== null).toBe(boxed)
   })
 
   it("is marked in the watchlist row when it isn't the score rule's", async () => {

@@ -89,7 +89,7 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
       </CardHeader>
       <CardContent className="space-y-6">
         <CallWithReasoning explanation={rec.explanation} reasoning={rec.reasoning} className="text-base" />
-        {rec.risk_override_applied && (
+        {rec.risk_override_applied && rec.explanation?.code !== "risk_cap" && (
           <p className="rounded-control border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad">
             Risk override applied: a high-confidence bearish risk signal capped this call.
           </p>

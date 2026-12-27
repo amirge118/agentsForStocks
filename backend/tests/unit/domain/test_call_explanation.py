@@ -45,6 +45,8 @@ def test_score_action_is_the_one_the_scoring_uses() -> None:
         # rule wins over the cap: it only lowered the confidence
         ("HOLD", 3.0, 8, True, "rule"),
         ("HOLD", 69.0, 8, True, "risk_cap"),
+        # the cap only holds back a BUY: a HOLD against a SELL score is the model's
+        ("HOLD", -69.0, 8, True, "model"),
         ("BUY", 3.0, 8, True, "model"),
         ("HOLD", 69.0, 8, False, "model"),
         ("SELL", 9.75, 8, False, "model"),

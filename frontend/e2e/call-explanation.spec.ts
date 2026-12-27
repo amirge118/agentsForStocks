@@ -52,6 +52,8 @@ for (const rec of [RISK_CAP, MODEL]) {
       await page.goto(path)
       await expect(page.getByText(rec.explanation!.text)).toBeVisible()
       await expect(page.getByText(rec.reasoning).first()).toBeVisible()
+      // One explanation of the cap, not two
+      await expect(page.getByText(/bearish risk signal capped/)).toHaveCount(0)
     }
   })
 }

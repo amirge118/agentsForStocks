@@ -112,7 +112,7 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
               {v.weighted_score !== null && <ScoreScale score={v.weighted_score} />}
             </div>
             <CallWithReasoning explanation={v.explanation} reasoning={v.reasoning} className="text-lg" />
-            {v.risk_override_applied && (
+            {v.risk_override_applied && v.explanation?.code !== "risk_cap" && (
               <p className="max-w-prose text-sm text-bad">A high-confidence bearish risk signal capped this call.</p>
             )}
           </section>
