@@ -294,6 +294,9 @@ def _report(earnings: StoredResult | None, today: date) -> Sentence:
     try:
         report = date.fromisoformat(str(earnings.result.get("next_earnings"))[:10])
     except (AttributeError, ValueError):
+        # As the "now" question words it: a stored "Unknown" is the provider's silence
+        if earnings is not None and earnings.result.get("next_earnings") == "Unknown":
+            unknown = "אין נתון על מועד הדוח הבא, כי ספק הנתונים לא החזיר אותו."
         return _say(earnings, "report", "no_data", unknown, agent="earnings")
     days = (report - today).days
     if days < 0:
