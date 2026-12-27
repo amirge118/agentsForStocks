@@ -55,9 +55,12 @@ export function SignedBar({ label, value }: { label: string; value: number }) {
           style={{ width }}
         />
       </div>
-      <Ltr className={cn("text-end font-mono", clamped >= 0 ? "text-ok" : "text-bad")}>
-        {`${clamped >= 0 ? "+" : ""}${clamped.toFixed(2)}`}
-      </Ltr>
+      {/* The wrapper aligns by the page's direction; the figure's own is left to right */}
+      <span className="text-end">
+        <Ltr className={cn("font-mono", clamped >= 0 ? "text-ok" : "text-bad")}>
+          {`${clamped >= 0 ? "+" : ""}${clamped.toFixed(2)}`}
+        </Ltr>
+      </span>
     </div>
   )
 }

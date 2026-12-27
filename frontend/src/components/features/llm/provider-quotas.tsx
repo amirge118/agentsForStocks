@@ -52,30 +52,30 @@ function ProviderCard({ provider: p }: { provider: LLMProvider }) {
 function Usage({ label, used, limit }: { label: string; used: number; limit: number | null }) {
   const share = limit ? Math.min(100, (100 * used) / limit) : null
   return (
-    <div>
-      <div className="flex justify-between text-xs">
-        <dt className="text-muted">{label}</dt>
-        <dd className="font-mono">
-          <Ltr>
-            {formatTokens(used)}
-            {limit ? ` / ${formatTokens(limit)}` : ""}
-          </Ltr>
-        </dd>
-      </div>
+    <div className="flex flex-wrap justify-between text-xs">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-mono">
+        <Ltr>
+          {formatTokens(used)}
+          {limit ? ` / ${formatTokens(limit)}` : ""}
+        </Ltr>
+      </dd>
       {share !== null && (
-        <div
-          className="mt-1 h-1.5 rounded-full bg-paper-3"
-          role="meter"
-          aria-label={he.providers.ofLimit(label)}
-          aria-valuenow={Math.round(share)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
+        <dd className="w-full">
           <div
-            className={`h-full rounded-full ${share >= 90 ? "bg-bad" : "bg-ok"}`}
-            style={{ width: `${share}%` }}
-          />
-        </div>
+            className="mt-1 h-1.5 rounded-full bg-paper-3"
+            role="meter"
+            aria-label={he.providers.ofLimit(label)}
+            aria-valuenow={Math.round(share)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className={`h-full rounded-full ${share >= 90 ? "bg-bad" : "bg-ok"}`}
+              style={{ width: `${share}%` }}
+            />
+          </div>
+        </dd>
       )}
     </div>
   )

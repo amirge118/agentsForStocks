@@ -1,12 +1,35 @@
+"use client"
+
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** A box that takes keyboard focus only while its table is wider than it and scrolls sideways. */
+function ScrollBox({ children }: { children: React.ReactNode }) {
+  const box = React.useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = React.useState(false)
+
+  React.useEffect(() => {
+    const element = box.current
+    if (!element || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => setScrolls(element.scrollWidth > element.clientWidth))
+    observer.observe(element)
+    if (element.firstElementChild) observer.observe(element.firstElementChild)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={box} className="relative w-full overflow-auto" tabIndex={scrolls ? 0 : undefined}>
+      {children}
+    </div>
+  )
+}
+
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
+    <ScrollBox>
       <table ref={ref} className={cn("w-full caption-bottom text-sm tabular-nums", className)} {...props} />
-    </div>
+    </ScrollBox>
   ),
 )
 Table.displayName = "Table"

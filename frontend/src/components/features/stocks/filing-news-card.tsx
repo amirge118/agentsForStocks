@@ -99,7 +99,7 @@ function Line({ line }: { line: FilingNewsLine }) {
   const shown = <Ltr>{source}</Ltr>
   return (
     <li className="space-y-1.5 px-6 py-3 text-sm">
-      <p lang="en" dir="ltr" className="break-words text-ink-2">
+      <p lang="en" dir="ltr" className="max-w-[70ch] break-words text-ink-2">
         {line.text}
       </p>
       <div className="text-xs text-muted">
@@ -122,7 +122,7 @@ function Line({ line }: { line: FilingNewsLine }) {
               {he.filing.quote} <OriginalMark by="provider" />
             </summary>
             {line.quotes.map((quote) => (
-              <blockquote key={quote} lang="en" dir="ltr" className="mt-2 break-words border-s border-rule-2 ps-3 text-ink-2">
+              <blockquote key={quote} lang="en" dir="ltr" className="mt-2 max-w-[70ch] break-words border-s border-rule-2 ps-3 text-ink-2">
                 {quote}
               </blockquote>
             ))}

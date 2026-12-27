@@ -43,7 +43,7 @@ export function ContributionWaterfall({
             <XAxis
               type="number"
               // Room for the value beside the longest bar on either side
-              padding={{ left: 44, right: 44 }}
+              padding={{ left: 36, right: 36 }}
               domain={[-edge, edge]}
               ticks={ticks}
               tickFormatter={(value: number) => (value > 0 ? `+${value}` : String(value))}
@@ -56,7 +56,7 @@ export function ContributionWaterfall({
               // Names on the side a Hebrew reader starts from
               orientation="right"
               tickFormatter={(agent: string) => he.names.agent(agent)}
-              width={130}
+              width={112}
               tick={{ fill: colors["ink-2"], fontSize: 13 }}
               stroke={colors.rule}
             />

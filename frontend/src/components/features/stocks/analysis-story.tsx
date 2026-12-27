@@ -135,9 +135,9 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
         </div>
         <Link
           href={`/symbols/${symbol}`}
-          className="inline-flex rounded-control border border-control bg-paper-2 px-4 py-2 text-sm hover:bg-paper-3"
+          className="inline-flex gap-1 rounded-control border border-control bg-paper-2 px-4 py-2 text-sm hover:bg-paper-3"
         >
-          {he.story.seeAll} <Ltr className="ms-1">{symbol}</Ltr>
+          {he.story.seeAll} <Ltr>{symbol}</Ltr>
         </Link>
       </footer>
     </article>

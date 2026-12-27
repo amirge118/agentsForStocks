@@ -87,13 +87,13 @@ describe("WatchlistTable controls", () => {
     const repo = watchlist()
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
-    await userEvent.click(await screen.findByRole("button", { name: "הסרת AAPL" }))
+    await userEvent.click(await screen.findByRole("button", { name: "הסרה של AAPL" }))
     await userEvent.click(screen.getByRole("button", { name: "להשאיר" }))
     expect(repo.remove).not.toHaveBeenCalled()
 
-    await userEvent.click(screen.getByRole("button", { name: "הסרת AAPL" }))
+    await userEvent.click(screen.getByRole("button", { name: "הסרה של AAPL" }))
     const row = screen.getByRole("row", { name: /AAPL/ })
-    await userEvent.click(within(row).getByRole("button", { name: "הסרת AAPL" }))
+    await userEvent.click(within(row).getByRole("button", { name: "הסרה של AAPL" }))
     await waitFor(() => expect(repo.remove).toHaveBeenCalledWith("AAPL"))
   })
 
@@ -123,7 +123,7 @@ describe("WatchlistTable on a phone and by drag", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "פעולות עבור MSFT" }))
     await userEvent.click(screen.getByRole("menuitem", { name: "הסרה…" }))
-    await userEvent.click(screen.getByRole("button", { name: "הסרת MSFT" }))
+    await userEvent.click(screen.getByRole("button", { name: "הסרה של MSFT" }))
     await waitFor(() => expect(repo.remove).toHaveBeenCalledWith("MSFT"))
   })
 

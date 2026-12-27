@@ -47,8 +47,8 @@ export function PriceChart({ symbol }: { symbol: string }) {
   return (
     <section aria-labelledby="price-chart-title" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-baseline gap-3">
-          <h2 id="price-chart-title" className="text-base">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 id="price-chart-title" className="whitespace-nowrap text-base">
             {he.price.title}
           </h2>
           {last && (

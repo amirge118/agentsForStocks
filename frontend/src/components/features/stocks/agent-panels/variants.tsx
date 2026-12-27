@@ -104,7 +104,7 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
                   style={{ width: `${(v.dcf[k]! / max) * 100}%` }}
                 />
               </div>
-              <Ltr className="text-end font-mono">{billions(v.dcf[k]!)}</Ltr>
+              <span className="text-end"><Ltr className="font-mono">{billions(v.dcf[k]!)}</Ltr></span>
             </div>
           ))}
           <div className="grid grid-cols-[3rem_1fr_4.5rem] items-center gap-2 text-xs">
@@ -112,7 +112,7 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
             <div className="h-1.5 rounded-full bg-paper-3" aria-hidden>
               <div className="h-full rounded-full bg-ink-2" style={{ width: `${(v.market_cap / max) * 100}%` }} />
             </div>
-            <Ltr className="text-end font-mono">{billions(v.market_cap)}</Ltr>
+            <span className="text-end"><Ltr className="font-mono">{billions(v.market_cap)}</Ltr></span>
           </div>
         </div>
       )}

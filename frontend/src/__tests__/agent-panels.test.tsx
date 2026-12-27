@@ -242,7 +242,7 @@ describe("AgentPanels variants", () => {
     const valuation = await screen.findByRole("article", { name: "ניתוח: הערכת שווי" })
     expect(within(valuation).getByText("-63.00%").closest("dd")).toHaveClass("text-bad")
     expect(within(valuation).getByLabelText("תרחישי תזרים מול שווי השוק")).toBeInTheDocument()
-    expect(within(valuation).queryByText("צמיחה שמגולמת במחיר")).not.toBeInTheDocument()
+    expect(within(valuation).queryByText("צמיחה שהמחיר מניח")).not.toBeInTheDocument()
   })
 })
 
