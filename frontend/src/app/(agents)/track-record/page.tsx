@@ -1,21 +1,21 @@
 import { AgentErrorBoundary } from "@/components/features/agents/agent-error-boundary"
 import { TrackRecordTable } from "@/components/features/outcomes/track-record-table"
+import { Term } from "@/components/ui/bidi"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { he } from "@/lib/i18n/he"
 
 export default function TrackRecordPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Track record</CardTitle>
+        <CardTitle>{he.outcomes.title}</CardTitle>
         <CardDescription>
-          How each agent&apos;s calls turned out against the benchmark. A bullish call is right
-          when the stock beat it, bearish when it lagged, neutral when it stayed close. Counts are
-          of independent calls (windows that don&apos;t overlap); a percentage needs 30 of them over
-          8 market periods.
+          {he.outcomes.pageStart} <Term name="benchmark" />
+          {he.outcomes.pageEnd}
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
-        <AgentErrorBoundary label="The track record">
+        <AgentErrorBoundary label={he.outcomes.what}>
           <TrackRecordTable />
         </AgentErrorBoundary>
       </CardContent>
