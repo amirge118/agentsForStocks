@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { useStartPipelineRun } from "@/lib/hooks/queries"
+import { he } from "@/lib/i18n/he"
 
 export function RunPipelineButton({ symbols }: { symbols?: string[] }) {
   const { mutate, isPending } = useStartPipelineRun()
@@ -10,7 +11,7 @@ export function RunPipelineButton({ symbols }: { symbols?: string[] }) {
       onClick={() => mutate({ symbols: symbols ?? null, agents: null, force: false })}
       disabled={isPending}
     >
-      {isPending ? "Starting…" : "Run analysis"}
+      {isPending ? he.pipeline.starting : he.pipeline.run}
     </Button>
   )
 }

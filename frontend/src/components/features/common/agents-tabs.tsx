@@ -3,14 +3,15 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 
 /** The four views of the agents, one tab each; the main bar shows them as one "Agents". */
 export const AGENT_TABS = [
-  { href: "/agents", label: "Agents" },
-  { href: "/runs", label: "Runs" },
-  { href: "/track-record", label: "Track record" },
-  { href: "/usage", label: "Tokens & cost" },
+  { href: "/agents", label: he.nav.agents },
+  { href: "/runs", label: he.nav.runs },
+  { href: "/track-record", label: he.nav.trackRecord },
+  { href: "/usage", label: he.nav.usage },
 ] as const
 
 export function isAgentsPath(path: string): boolean {
@@ -20,7 +21,7 @@ export function isAgentsPath(path: string): boolean {
 export function AgentsTabs() {
   const pathname = usePathname() ?? ""
   return (
-    <nav aria-label="Agents" className="-mt-2 mb-6 flex gap-1 overflow-x-auto border-b border-rule text-sm">
+    <nav aria-label={he.nav.agents} className="-mt-2 mb-6 flex gap-1 overflow-x-auto border-b border-rule text-sm">
       {AGENT_TABS.map(({ href, label }) => {
         const current = pathname === href || pathname.startsWith(`${href}/`)
         return (
