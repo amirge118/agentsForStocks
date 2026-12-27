@@ -7,6 +7,7 @@ const VARIANT: Record<Action, "gain" | "loss" | "default"> = {
   HOLD: "default",
 }
 
-export function ActionBadge({ action }: { action: Action }) {
+export function ActionBadge({ action }: { action: Action | null }) {
+  if (!action) return <Badge variant="default">N/A</Badge>
   return <Badge variant={VARIANT[action]}>{action}</Badge>
 }

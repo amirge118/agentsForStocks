@@ -36,6 +36,7 @@ from app.domain.compliance import DISCLAIMER, review_recommendation
 from app.domain.outcomes import REVIEW_HORIZON, TrackRecord
 from app.domain.scoring import (
     BUY_THRESHOLD,
+    MIN_ANALYSTS_FOR_CONVICTION,
     SELL_THRESHOLD,
     Action,
     ComplianceStatus,
@@ -60,7 +61,6 @@ INPUT_AGENTS = (
     "institutional",
     "earnings",
 )
-_MIN_AGENTS_FOR_CONVICTION = 4
 # Analysts with nothing to judge holding this share of the weight or more: review
 # (one of the two heaviest analysts, or financial_history and earnings on 2026-11-04)
 NO_EVIDENCE_REVIEW_SHARE = 0.2
@@ -139,7 +139,7 @@ class RecommendationAgent(Agent[RecommendationData, RecommendationResult]):
         score = compute_weighted_score(data.results, registry.weights())
         available = len(data.results)
 
-        if available < _MIN_AGENTS_FOR_CONVICTION:
+        if available < MIN_ANALYSTS_FOR_CONVICTION:
             # Too little evidence for a call — HOLD without spending an LLM request
             judgement = LLMSignal(
                 signal="neutral",
@@ -185,7 +185,7 @@ def _review_reasons(
     weight has no evidence the score leans to HOLD whatever the stock is.
     """
     reasons = []
-    if available < _MIN_AGENTS_FOR_CONVICTION:
+    if available < MIN_ANALYSTS_FOR_CONVICTION:
         reasons.append(f"only {available}/{len(INPUT_AGENTS)} analysts reported")
     else:
         empty = [
