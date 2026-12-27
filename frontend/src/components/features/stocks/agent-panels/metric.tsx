@@ -24,7 +24,7 @@ export function Metric({
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="cursor-help rounded-chip text-start text-xs text-muted underline decoration-control decoration-dotted underline-offset-4"
+              className="min-h-6 cursor-help rounded-chip text-start text-xs text-muted underline decoration-control decoration-dotted underline-offset-4"
             >
               {label}
             </button>

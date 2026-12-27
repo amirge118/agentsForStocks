@@ -161,7 +161,7 @@ describe("a call on the dashboard", () => {
       getResults: async () => agentResults,
     })
     renderWithProviders(<AnalysisStory symbol="AAPL" />, { symbols: repository })
-    const moat = await screen.findByRole("region", { name: /^יתרון תחרותי, אנליסט/ })
+    const moat = await screen.findByRole("region", { name: /^יתרון תחרותי, סוכן/ })
     expect(moat).toHaveTextContent(`${he.story.counts} +12.0`)
     expect(moat.textContent?.includes(he.story.scoreNow)).toBe(shown)
     expect(screen.queryByRole("complementary", { name: "ציון מצטבר" }) !== null).toBe(shown)

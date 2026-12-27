@@ -24,7 +24,7 @@ describe("finance formatting", () => {
 
   it("formats market dates without timezone drift", () => {
     expect(formatDate("2026-10-23")).toBe("23.10.2026")
-    expect(formatDateTime("2026-10-23T22:30:00Z")).toMatch(/23\.10/)
+    expect(formatDateTime("2026-10-23T22:30:00Z")).toMatch(/23\.10\.2026/)
   })
 
   it("maps gain/loss to the theme tokens", () => {

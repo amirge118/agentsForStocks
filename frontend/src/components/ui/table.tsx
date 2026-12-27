@@ -4,8 +4,11 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-/** A box that takes keyboard focus only while its table is wider than it and scrolls sideways. */
-function ScrollBox({ children }: { children: React.ReactNode }) {
+/**
+ * A box that takes keyboard focus only while its table is wider than it and scrolls sideways,
+ * and is then a region named like the table, so the focus stop says what it is.
+ */
+function ScrollBox({ label, children }: { label?: string; children: React.ReactNode }) {
   const box = React.useRef<HTMLDivElement>(null)
   const [scrolls, setScrolls] = React.useState(false)
 
@@ -19,7 +22,13 @@ function ScrollBox({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <div ref={box} className="relative w-full overflow-auto" tabIndex={scrolls ? 0 : undefined}>
+    <div
+      ref={box}
+      className="relative w-full overflow-auto"
+      tabIndex={scrolls ? 0 : undefined}
+      role={scrolls && label ? "region" : undefined}
+      aria-label={scrolls ? label : undefined}
+    >
       {children}
     </div>
   )
@@ -27,7 +36,7 @@ function ScrollBox({ children }: { children: React.ReactNode }) {
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <ScrollBox>
+    <ScrollBox label={props["aria-label"]}>
       <table ref={ref} className={cn("w-full caption-bottom text-sm tabular-nums", className)} {...props} />
     </ScrollBox>
   ),

@@ -108,7 +108,7 @@ export function WatchlistTable() {
           reorder.mutate(arrayMove(symbols, symbols.indexOf(String(active.id)), symbols.indexOf(String(over.id))))
         }}
       >
-        <Table>
+        <Table aria-label={he.watchlist.title}>
           <TableHeader>
             <TableRow>
               <TableHead className="w-8">

@@ -59,7 +59,7 @@ describe("AgentPanels", () => {
     const moat = screen.getByRole("article", { name: "ניתוח: יתרון תחרותי" })
     expect(within(moat).getByText("80%")).toBeInTheDocument() // newest run, not the older 10%
     const note = (label: string) => within(moat).getByText(`${label}:`, { exact: false }).closest("div")
-    expect(note("נתונים חסרים")).toHaveTextContent("נתונים חסרים: דוחות לרשות ניירות ערך")
+    expect(note("נתונים חסרים")).toHaveTextContent("נתונים חסרים: תיאור העסק מהדוחות")
     expect(note("לבדוק לפני שסומכים")).toHaveTextContent(
       "לבדוק לפני שסומכים: מקור באנגלית model unavailable for 1 judgement: a rule-based fallback was used",
     )
@@ -258,8 +258,10 @@ describe("ScoreHistoryChart", () => {
     renderWithProviders(<ScoreHistoryChart symbol="AAPL" />, {
       symbols: symbols(async () => agentResults.filter((r) => r.agent_type === "recommendation")),
     })
-    const chart = await screen.findByRole("group", { name: /ציון מ--20.0 בתאריך 21.10.2026 עד \+42.5 בתאריך 23.10.2026/ })
+    const chart = await screen.findByRole("group", { name: /ציון מ: -20.0 בתאריך 21.10.2026, עד: \+42.5 בתאריך 23.10.2026/ })
     expect(chart).toHaveAttribute("dir", "ltr") // time runs left to right
+    // The threshold is words and a number, with no hyphen against a minus sign
+    expect(screen.getByText(/אזור אדום: מכירה/)).toHaveTextContent("מתחת למינוס 15.")
     expect(screen.getByText("21.10.2026").closest("span")).toHaveTextContent("הרצות: 3, 21.10.2026 עד 23.10.2026")
   })
 
