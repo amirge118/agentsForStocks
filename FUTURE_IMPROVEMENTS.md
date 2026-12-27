@@ -61,6 +61,9 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [x] Show data gaps, contract violations and `needs_review` per agent on the symbol page, so a weak result is visible as weak
 - [x] FMP earnings history: `FMP_EARNINGS_LIMIT` (5 on the free plan; 9 on a paid one gives the full 8-quarter window)
 - [x] Re-review results stored before the per-agent compliance gate existed: `python -m scripts.review_compliance [--dry-run]` (idempotent)
+- [ ] A valuation that doesn't fit can still be quoted in words: the stored reasoning and rule check repeat a margin above +100%, and a result stored before the fit rules can keep a bullish or bearish signal above the panel's "gives no signal" [PRIORITY: MEDIUM]
+- [ ] `domain/stats.cagr` (and `margin_profile`) pass a NaN row through to the result's top-level figures, which Postgres would reject; no provider sends NaN today (yahoo_statements filters it), so treat non-finite as missing there [PRIORITY: LOW]
+- [ ] Point-in-time runs keep today's `ceo`, `employees` and `description` from the company profile (`LIVE_PROFILE_FIELDS` doesn't list them); the prompt already carried them and `broad_analysis.evidence` now stores them under the past date. Withhold them, or mark them as current [PRIORITY: LOW]
 
 ## 4. Measure, then improve what exists (needs settled outcomes)
 - [ ] The recommendation was frozen from 2026-11-13 to 11-27 (identical score per symbol): its only daily weighted input is `valuation`; `technicals`, `sentiment` and `market_scanner` change daily but weigh 0, the rest are reused until a report. Decide whether something daily should carry weight (`technicals` had the 2nd-best 5-day record, 58%) once the 20-session outcomes settle; meanwhile `track_report` shows `decisions` (signal changes) next to calls [PRIORITY: HIGH]
@@ -92,6 +95,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Valuation: the model's confidence can exceed the rule's by far (GOOG, 2026-11-04: +21% margin, rule 42%, model 85%). Measure it on settled outcomes before limiting it [PRIORITY: MED]
 - [ ] Agent card on the dashboard (`/agents/<name>`), from the same `build_card` [PRIORITY: LOW]
 - [ ] Run the outcome eval suite live once a few weeks of recommendations have settled — the baseline for every later prompt / model change [PRIORITY: HIGH]
+- [ ] The recommendation prompt and the outcome review still count every daily row ("right N of M"): count independent calls there too (T-32 did the API and the pages; a prompt change needs an eval report) [PRIORITY: MED]
+- [ ] Market periods use the NYSE holiday rules (`domain/market_calendar.py`), which don't know one-off closures; take the sessions from stored benchmark prices if a period boundary ever matters [PRIORITY: LOW]
 - [ ] Run backtest A once a few weeks have settled; change weights only on a clear out-of-sample win. Includes the weight-0 agents (fundamentals / technicals / sentiment / market_scanner) [PRIORITY: HIGH]
 - [ ] One live model baseline (needs `ANTHROPIC_API_KEY`): the free chain and free_gemini presets vs claude-haiku-5-5 / claude-sonnet-5-5, `--repeats 3 --judge`; then decide the default provider and models [PRIORITY: HIGH]
 - [ ] Decide on the ready experiments with that eval, and make the winners defaults: prompts_v2, haiku55, rule_based_quant (−2 calls per symbol), skills per agent, cheap_alt_news [PRIORITY: MED]

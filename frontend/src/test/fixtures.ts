@@ -98,41 +98,58 @@ export const claude: LLMProvider = {
 }
 export const llmProviders: LLMProvider[] = [claude, gemini]
 
+const stats = (
+  daily_rows: number,
+  calls: number,
+  hits: number,
+  periods: number,
+  hit_rate: number | null = null,
+  mean_alpha_captured: number | null = null,
+) => ({ daily_rows, calls, hits, periods, hit_rate, mean_alpha_captured })
+
+// The recommendation has enough independent calls for rates; financial_history doesn't
 export const trackRecord: TrackRecordReport = {
   horizon: 20, since: null, settled: 12, pending: 4, unavailable: 1,
   agents: [
     {
       agent: "recommendation",
-      overall: { calls: 3, hits: 2, hit_rate: 2 / 3, mean_alpha_captured: 0.0123 },
+      overall: stats(410, 36, 24, 9, 2 / 3, 0.0123),
       by_signal: [
-        { key: "bullish", calls: 2, hits: 2, hit_rate: 1, mean_alpha_captured: 0.025 },
-        { key: "bearish", calls: 1, hits: 0, hit_rate: 0, mean_alpha_captured: -0.0131 },
+        { key: "bullish", ...stats(300, 30, 30, 9, 1, 0.025) },
+        { key: "bearish", ...stats(110, 6, 0, 4) },
       ],
       by_confidence: [
-        { key: "60-80", calls: 2, hits: 1, hit_rate: 0.5, mean_alpha_captured: 0.004 },
-        { key: "80-100", calls: 1, hits: 1, hit_rate: 1, mean_alpha_captured: 0.03 },
+        { key: "60-80", ...stats(260, 31, 20, 8, 20 / 31, 0.004) },
+        { key: "80-100", ...stats(150, 5, 4, 3) },
       ],
     },
     {
       agent: "financial_history",
-      overall: { calls: 3, hits: 1, hit_rate: 1 / 3, mean_alpha_captured: -0.004 },
-      by_signal: [{ key: "neutral", calls: 3, hits: 1, hit_rate: 1 / 3, mean_alpha_captured: 0 }],
-      by_confidence: [{ key: "40-60", calls: 3, hits: 1, hit_rate: 1 / 3, mean_alpha_captured: 0 }],
+      overall: stats(48, 9, 6, 3),
+      by_signal: [{ key: "neutral", ...stats(48, 9, 6, 3) }],
+      by_confidence: [{ key: "40-60", ...stats(48, 9, 6, 3) }],
     },
   ],
 }
 
 export const symbolTrackRecord: SymbolTrackRecord = {
   symbol: "AAPL", horizon: 20, pending: 2,
-  overall: { calls: 2, hits: 1, hit_rate: 0.5, mean_alpha_captured: 0.0045 },
+  overall: stats(3, 2, 1, 2),
   calls: [
     {
-      decision_date: "2026-09-22", exit_date: "2026-10-20", signal: "bearish", confidence: 58,
+      decision_date: "2026-09-30", exit_date: "2026-10-28", signal: "bearish", confidence: 58,
       raw_return: 0.031, benchmark_return: 0.012, alpha: 0.019, hit: false, benchmark: "SPY",
+      counted: true,
     },
     {
-      decision_date: "2026-09-01", exit_date: "2026-09-29", signal: "bullish", confidence: 72,
+      decision_date: "2026-09-02", exit_date: "2026-10-01", signal: "bullish", confidence: 70,
+      raw_return: 0.035, benchmark_return: 0.011, alpha: 0.024, hit: true, benchmark: "SPY",
+      counted: false,
+    },
+    {
+      decision_date: "2026-09-01", exit_date: "2026-09-30", signal: "bullish", confidence: 72,
       raw_return: 0.041, benchmark_return: 0.013, alpha: 0.028, hit: true, benchmark: "SPY",
+      counted: true,
     },
   ],
 }

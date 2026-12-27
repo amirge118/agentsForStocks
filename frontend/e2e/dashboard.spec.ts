@@ -208,9 +208,10 @@ test("track record page and a symbol's past calls", async ({ page }) => {
 
   await page.goto("/symbols/AAPL")
   const calls = page.getByRole("table", { name: "Past recommendations" })
-  await expect(calls).toContainText("Sep 22, 2026")
+  await expect(calls).toContainText("Sep 30, 2026")
+  await expect(calls).toContainText("Not counted")
   await expect(calls).toContainText("Wrong")
-  await expect(page.getByText(/of 2 calls \(50%\)/)).toBeVisible()
+  await expect(page.getByText(/1 right of 2 independent calls \(3 daily rows\)/)).toBeVisible()
 })
 
 test("on a phone, each row's actions are in one menu", async ({ page }) => {

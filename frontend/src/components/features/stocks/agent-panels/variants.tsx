@@ -4,9 +4,11 @@
  * fields every agent has.
  */
 import type { ReactNode } from "react"
+import type { z } from "zod"
 
 import { formatDate, formatPercent } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { valuationFit } from "@/lib/valuation"
 import {
   BroadAnalysisResultSchema,
   EarningsResultSchema,
@@ -31,9 +33,37 @@ function Valuation({ result }: { result: unknown }) {
   const parsed = ValuationResultSchema.safeParse(result)
   if (!parsed.success) return null
   const v = parsed.data
+  const fit = valuationFit(v)
+  if (fit === "no-value") return <p className="text-sm text-ink-2">N/A: no intrinsic value could be calculated</p>
+  if (fit === "unfit") {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-ink-2">The valuation model doesn&apos;t fit this company, so it gives no signal</p>
+        <details>
+          <summary className="cursor-pointer rounded-chip text-xs text-muted hover:text-ink">Show the raw figures</summary>
+          <div className="mt-3 flex flex-col gap-3">
+            <ValuationFigures v={v} toned={false} />
+          </div>
+        </details>
+      </div>
+    )
+  }
+  return (
+    <>
+      {fit === "weak-fit" && (
+        <p className="text-sm text-ink-2">Weak fit: a cash-flow model suits lenders and insurers poorly</p>
+      )}
+      <ValuationFigures v={v} toned={fit === "fits"} />
+    </>
+  )
+}
+
+/** The model's figures; `toned` colours them as gain / loss, only for a model that fits. */
+function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchema>; toned: boolean }) {
   const scenarios = (["bear", "base", "bull"] as const).filter((k) => typeof v.dcf[k] === "number" && v.dcf[k]! > 0)
   const values = [...scenarios.map((k) => v.dcf[k]!), v.market_cap].filter((n) => n > 0)
   const max = Math.max(...values)
+  const tone = (good: boolean) => (toned ? (good ? "ok" : "bad") : undefined)
   return (
     <>
       <dl className="grid grid-cols-2 gap-3">
@@ -41,7 +71,7 @@ function Valuation({ result }: { result: unknown }) {
           label="Margin of safety"
           hint="How far the market value sits below our estimate of what the company is worth. Positive means undervalued."
           value={formatPercent(v.margin_of_safety * 100)}
-          tone={v.margin_of_safety >= 0 ? "ok" : "bad"}
+          tone={tone(v.margin_of_safety >= 0)}
         />
         <Metric label="Intrinsic value" hint="The average of the valuation methods that produced a figure." value={billions(v.avg_intrinsic_value)} />
         {typeof v.implied_growth === "number" && typeof v.growth_rate === "number" && (
@@ -49,7 +79,7 @@ function Valuation({ result }: { result: unknown }) {
             label="Growth priced in"
             hint="The yearly growth (years 1-5) the market value implies, next to the company's own revenue growth. Far above it means the price expects more than the record shows."
             value={`${formatPercent(v.implied_growth * 100)} vs ${formatPercent(v.growth_rate * 100)}`}
-            tone={v.implied_growth > v.growth_rate ? "bad" : "ok"}
+            tone={tone(v.implied_growth <= v.growth_rate)}
           />
         )}
       </dl>
@@ -60,7 +90,7 @@ function Valuation({ result }: { result: unknown }) {
               <span className="text-muted capitalize">{k}</span>
               <div className="h-1.5 rounded-full bg-paper-3" aria-hidden>
                 <div
-                  className={cn("h-full rounded-full", v.dcf[k]! >= v.market_cap ? "bg-ok" : "bg-bad")}
+                  className={cn("h-full rounded-full", !toned ? "bg-muted" : v.dcf[k]! >= v.market_cap ? "bg-ok" : "bg-bad")}
                   style={{ width: `${(v.dcf[k]! / max) * 100}%` }}
                 />
               </div>

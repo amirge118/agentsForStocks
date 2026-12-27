@@ -22,6 +22,8 @@ from typing import Literal
 
 import pandas as pd
 
+from app.domain.market_calendar import session_number
+
 # Trading sessions held: about one week, one month and one quarter
 HORIZONS: tuple[int, ...] = (5, 20, 60)
 # The horizon lessons and track records are judged on (about a month)
@@ -242,25 +244,123 @@ def decisions(calls: Sequence[SettledCall]) -> int:
     return changed
 
 
-def agent_tracks(calls: Sequence[tuple[str, SettledCall]]) -> list[AgentTrack]:
-    """Per agent: overall, per signal and per confidence bucket. Recommendation first."""
+def _by_agent(calls: Sequence[tuple[str, SettledCall]]) -> list[tuple[str, list[SettledCall]]]:
+    """Each agent's calls, the recommendation first, then by name."""
     by_agent: dict[str, list[SettledCall]] = {}
     for agent, call in calls:
         by_agent.setdefault(agent, []).append(call)
-    tracks = []
-    for agent, own in by_agent.items():
-        signals = {s: [c for c in own if c.signal == s] for s in _SIGNAL_ORDER}
-        buckets = {
-            label: [c for c in own if confidence_bucket(c.confidence) == label]
-            for label, _, _ in CONFIDENCE_BUCKETS
-        }
-        tracks.append(
-            AgentTrack(
+    return sorted(by_agent.items(), key=lambda item: (item[0] != "recommendation", item[0]))
+
+
+def _by_signal(calls: Sequence[SettledCall]) -> dict[str, list[SettledCall]]:
+    groups = {s: [c for c in calls if c.signal == s] for s in _SIGNAL_ORDER}
+    return {key: own for key, own in groups.items() if own}
+
+
+def _by_confidence(calls: Sequence[SettledCall]) -> dict[str, list[SettledCall]]:
+    groups = {
+        label: [c for c in calls if confidence_bucket(c.confidence) == label]
+        for label, _, _ in CONFIDENCE_BUCKETS
+    }
+    return {key: own for key, own in groups.items() if own}
+
+
+def agent_tracks(calls: Sequence[tuple[str, SettledCall]]) -> list[AgentTrack]:
+    """Per agent: overall, per signal and per confidence bucket. Recommendation first."""
+    return [
+        AgentTrack(
+            agent=agent,
+            overall=track_stats(own),
+            by_signal={s: track_stats(c) for s, c in _by_signal(own).items()},
+            by_confidence={b: track_stats(c) for b, c in _by_confidence(own).items()},
+            decisions=decisions(own),
+        )
+        for agent, own in _by_agent(calls)
+    ]
+
+
+# ------------------------------------------------------------------ evidence
+# What the API and the pages show. A daily run repeats one judgement over windows that
+# overlap, so only independent calls are evidence (docs/plans/verification-lab.md).
+# The CLI reports, the backtest and the prompts still count every daily row above.
+MIN_INDEPENDENT_CALLS = 30
+MIN_MARKET_PERIODS = 8
+MARKET_PERIODS_START = date(2026, 11, 3)
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """A group of settled calls; rates exist only with enough independent ones."""
+
+    daily_rows: int
+    calls: int  # independent calls
+    hits: int  # of the independent calls
+    periods: int  # market periods the independent calls cover
+    hit_rate: float | None
+    mean_alpha_captured: float | None
+
+
+@dataclass(frozen=True)
+class AgentEvidence:
+    agent: str
+    overall: Evidence
+    by_signal: dict[str, Evidence]
+    by_confidence: dict[str, Evidence]
+
+
+def independent_calls(calls: Sequence[SettledCall]) -> list[SettledCall]:
+    """
+    One agent's calls at one horizon that don't share a window: per symbol by date, the
+    first one, then each next one decided on or after the last counted call's exit.
+    A signal that flips inside an open window is not counted either.
+    """
+    open_until: dict[str, date] = {}
+    counted = []
+    for call in sorted(calls, key=lambda c: (c.symbol, c.decision_date)):
+        if call.symbol not in open_until or call.decision_date >= open_until[call.symbol]:
+            counted.append(call)
+            open_until[call.symbol] = call.exit_date
+    return counted
+
+
+def market_period(decision_date: date, horizon: int) -> int:
+    """Which block of `horizon` sessions, counted from MARKET_PERIODS_START, a call is in."""
+    return session_number(decision_date, MARKET_PERIODS_START) // horizon
+
+
+def evidence(rows: Sequence[SettledCall], counted: Sequence[SettledCall]) -> Evidence:
+    """`counted`: the independent calls among `rows`."""
+    hits = sum(1 for c in counted if c.hit)
+    periods = len({market_period(c.decision_date, c.horizon) for c in counted})
+    enough = len(counted) >= MIN_INDEPENDENT_CALLS and periods >= MIN_MARKET_PERIODS
+    captured = [captured_alpha(c.signal, c.alpha) for c in counted] if enough else []
+    return Evidence(
+        daily_rows=len(rows),
+        calls=len(counted),
+        hits=hits,
+        periods=periods,
+        hit_rate=hits / len(counted) if enough else None,
+        mean_alpha_captured=sum(captured) / len(captured) if captured else None,
+    )
+
+
+def agent_evidence(calls: Sequence[tuple[str, SettledCall]]) -> list[AgentEvidence]:
+    """
+    Per agent: overall, per signal and per confidence bucket. Independence is decided
+    over all of an agent's calls, so a group never counts a call the whole didn't.
+    """
+    result = []
+    for agent, own in _by_agent(calls):
+        counted = independent_calls(own)
+        signals, buckets = _by_signal(counted), _by_confidence(counted)
+        result.append(
+            AgentEvidence(
                 agent=agent,
-                overall=track_stats(own),
-                by_signal={s: track_stats(c) for s, c in signals.items() if c},
-                by_confidence={b: track_stats(c) for b, c in buckets.items() if c},
-                decisions=decisions(own),
+                overall=evidence(own, counted),
+                by_signal={k: evidence(r, signals.get(k, [])) for k, r in _by_signal(own).items()},
+                by_confidence={
+                    k: evidence(r, buckets.get(k, [])) for k, r in _by_confidence(own).items()
+                },
             )
         )
-    return sorted(tracks, key=lambda t: (t.agent != "recommendation", t.agent))
+    return result

@@ -66,7 +66,25 @@ export function formatReturn(fraction: number | null): string {
   return fraction === null ? "—" : formatPercent(fraction * 100)
 }
 
-/** Share of calls that were right: 0.667 → "67%"; null (no calls) → "—". */
+function count(n: number, one: string): string {
+  return `${n} ${one}${n === 1 ? "" : "s"}`
+}
+
+/** A track record's sample: "9 independent calls", "48 daily rows". */
+export function formatCalls(calls: number): string {
+  return count(calls, "independent call")
+}
+
+export function formatDailyRows(rows: number): string {
+  return count(rows, "daily row")
+}
+
+/** What is shown instead of a percentage when the sample is too small for one. */
+export function formatTooFew(stats: { hits: number; calls: number; daily_rows: number }): string {
+  return `${stats.hits} right of ${formatCalls(stats.calls)} (${formatDailyRows(stats.daily_rows)}). Too few for a percentage.`
+}
+
+/** Share of calls that were right: 0.667 → "67%"; null (too few calls) → "—". */
 export function formatHitRate(rate: number | null): string {
   return rate === null ? "—" : `${Math.round(rate * 100)}%`
 }

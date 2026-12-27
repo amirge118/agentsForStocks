@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_container, get_session, symbol_param
 from app.api.v1.endpoints.outcomes import horizon_param
 from app.container import Container
-from app.domain.outcomes import track_stats
+from app.domain.outcomes import evidence, independent_calls
 from app.domain.price_chart import fetch_period, price_bars
 from app.providers.errors import ProviderError
 from app.repositories.agent_results import AgentResultRepository
@@ -111,17 +111,24 @@ async def get_prices(
 async def get_outcomes(
     symbol: str = Depends(symbol_param),
     horizon: int = Depends(horizon_param),
-    limit: int = Query(default=30, ge=1, le=200, description="Most recent settled calls"),
+    limit: int | None = Query(
+        default=None, ge=1, le=200, description="Only the most recent settled calls"
+    ),
     session: AsyncSession = Depends(get_session),
 ) -> SymbolTrackRecord:
     repo = DecisionOutcomeRepository(session)
     rows = await repo.scored_calls(horizon, agent=_RECOMMENDATION, symbol=symbol)
     calls = [call for _, call in rows]
+    counted = independent_calls(calls)
+    counted_days = {c.decision_date for c in counted}
     counts = await repo.status_counts(horizon, symbol=symbol)
     return SymbolTrackRecord(
         symbol=symbol,
         horizon=horizon,
-        overall=TrackStatsOut.from_stats(track_stats(calls)),
+        overall=TrackStatsOut.from_evidence(evidence(calls, counted)),
         pending=counts.get("pending", 0),
-        calls=[OutcomeCallOut.from_call(c) for c in calls[:limit]],
+        calls=[
+            OutcomeCallOut.from_call(c, counted=c.decision_date in counted_days)
+            for c in calls[:limit]
+        ],
     )

@@ -4,7 +4,10 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import BaseModel
+
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
+from app.agents.evidence import Count, Day, Label, Prose
 from app.agents.formatting import iso_day, knowledge_block, plain_number
 from app.agents.registry import register_agent
 from app.llm.untrusted import untrusted
@@ -16,12 +19,24 @@ _DESCRIPTION_CHARS = 1_500
 _SHORT_FIELD_CHARS = 80
 
 
-def _employees(value: object) -> str:
+def _head_count(value: object) -> int | None:
     """FMP sends the head count as a number or a digit string; anything else is unknown."""
     if isinstance(value, str) and value.strip().isdecimal():
         value = int(value.strip()[:12])
     count = plain_number(value)
-    return str(int(count)) if count else "Unknown"
+    return int(count) if count else None
+
+
+def _employees(value: object) -> str:
+    count = _head_count(value)
+    return "Unknown" if count is None else str(count)
+
+
+class BroadEvidence(BaseModel):
+    ceo: Label = None
+    employees: Count = None
+    ipo_date: Day = None
+    description: Prose = None  # the provider's company description, capped as in the prompt
 
 
 class BroadAnalysisResult(AnalysisResult):
@@ -29,6 +44,7 @@ class BroadAnalysisResult(AnalysisResult):
     sector: str
     industry: str
     market_cap_b: float | None  # None: not reported (e.g. withheld in a historical run)
+    evidence: BroadEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)
@@ -95,4 +111,10 @@ Business section from the latest 10-K (SEC EDGAR):
             sector=sector,
             industry=industry,
             market_cap_b=market_cap_b,
+            evidence=BroadEvidence(
+                ceo=p.get("ceo"),
+                employees=_head_count(p.get("fullTimeEmployees")),
+                ipo_date=p.get("ipoDate"),
+                description=p.get("description"),
+            ),
         )
