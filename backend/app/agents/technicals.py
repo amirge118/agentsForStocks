@@ -3,7 +3,7 @@
 from datetime import date
 
 import pandas as pd
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.agents.base import Agent, AnalysisResult, quant_fallback
 from app.agents.evidence import Label
@@ -19,7 +19,7 @@ class TechnicalsEvidence(BaseModel):
 class TechnicalsResult(AnalysisResult):
     strategies: dict[str, float]
     composite: float
-    evidence: TechnicalsEvidence = Field(default_factory=TechnicalsEvidence)
+    evidence: TechnicalsEvidence | None = None  # None: stored before evidence was collected
 
 
 # Twice the label threshold (±0.2): a composite this strong leaves no room for the
@@ -58,6 +58,7 @@ class TechnicalsAgent(Agent[pd.DataFrame, TechnicalsResult]):
                 strategies={},
                 composite=0.0,
                 summary="Technicals: neutral (0%) — insufficient data",
+                evidence=TechnicalsEvidence(),
             )
         judgement = await self.judge(
             _prompt(symbol, snapshot, memory),

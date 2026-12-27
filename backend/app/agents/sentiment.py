@@ -59,7 +59,7 @@ class SentimentEvidence(BaseModel):
 class SentimentResult(AnalysisResult):
     insider: ComponentView
     news: ComponentView
-    evidence: SentimentEvidence = Field(default_factory=SentimentEvidence)
+    evidence: SentimentEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)

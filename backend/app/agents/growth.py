@@ -58,7 +58,7 @@ class GrowthResult(AnalysisResult):
     analyst_coverage: int
     # The SEC earnings release stood in for a transcript (not in FMP's free plan)
     earnings_release_used: bool = False
-    evidence: GrowthEvidence = Field(default_factory=GrowthEvidence)
+    evidence: GrowthEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)

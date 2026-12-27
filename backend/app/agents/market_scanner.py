@@ -37,7 +37,7 @@ class MarketScanResult(AnalysisResult):
     observations: list[str]
     risk_level: Literal["low", "medium", "high"]
     metrics: dict[str, float | None]
-    evidence: MarketScanEvidence = Field(default_factory=MarketScanEvidence)
+    evidence: MarketScanEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)

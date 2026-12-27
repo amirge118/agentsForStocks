@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from app.agents.catalog import load_agents
 from app.agents.evidence import Count, Day, Figure, Label, Link, Prose
+from app.agents.refresh import DEFAULTS
 from app.agents.registry import registry
 from app.agents.runner import AgentRunner
 from app.knowledge.store import NullKnowledgeStore
@@ -327,30 +328,73 @@ async def test_empty_providers_leave_the_evidence_empty(session_factory, name: s
         edgar=FakeEdgar(business=" ", risk=" "),
     )
     evidence = stored["evidence"]
+    assert evidence is not None, "a fresh run says 'nothing returned', not 'not collected'"
+    # The rules' own outputs exist even without data
+    computed = {"cash_flow_source", "rule_signal", "rule_confidence", "majority"}
+    computed |= {"agreeing", "base_confidence"}
     for key, value in evidence.items():
-        if key not in ("cash_flow_source", "rule_signal", "rule_confidence", "majority"):
-            assert value in (None, [], 0, 0.0), (name, key, value)
+        if key not in computed:
+            assert value is None or value == [], (name, key, value)
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("name", WITH_EVIDENCE)
-async def test_a_result_stored_before_evidence_still_copies(session_factory, name: str) -> None:
+async def test_a_result_stored_before_evidence_reads_as_not_collected(
+    session_factory, name: str
+) -> None:
     current = await _stored(session_factory, name)
     old = {k: v for k, v in current.items() if k != "evidence"}
-    model = registry.get(name).agent_cls.result_model
-    assert model.model_validate(old).evidence == type(model.model_validate(old).evidence)()
+    assert registry.get(name).agent_cls.result_model.model_validate(old).evidence is None
 
-    llm = FakeLLM()
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", [n for n in WITH_EVIDENCE if DEFAULTS[n].max_age_days > 0])
+async def test_a_copy_of_an_old_result_keeps_no_evidence(session_factory, name: str) -> None:
+    current = await _stored(session_factory, name)
     async with session_factory() as session:
         row = await session.scalar(select(AgentResult).where(AgentResult.agent_type == name))
-        row.result_json = old
+        row.result_json = {k: v for k, v in current.items() if k != "evidence"}
         await session.commit()
-    runner = AgentRunner(session_factory, NullKnowledgeStore())
+
+    llm = FakeLLM()
     agent = registry.get(name).agent_cls(make_context(llm=llm))
+    runner = AgentRunner(session_factory, NullKnowledgeStore())
     outcome = await runner.run(agent, "AAPL", DAY + timedelta(days=1))
-    if outcome.status == "reused":  # agents with a refresh window copy the old result
-        assert outcome.result is not None and not llm.calls
-        assert outcome.result.evidence == model.model_validate(old).evidence
+
+    assert outcome.status == "reused" and not llm.calls
+    async with session_factory() as session:
+        copy = await session.scalar(
+            select(AgentResult).where(AgentResult.run_date == DAY + timedelta(days=1))
+        )
+    assert copy.result_json["evidence"] is None
+
+
+@pytest.mark.unit
+async def test_the_evidence_keeps_only_the_rows_the_prompt_showed(session_factory) -> None:
+    estimate = {"date": "2027-09-30", "revenueAvg": 1.0}
+    trend = {"date": "2026-06-30", "investorName": "Fund", "sharesNumber": 1}
+    fmp = FakeFmp(estimates=[estimate] * 9, ownership=[trend] * 12)
+    growth = await _stored(session_factory, "growth", fmp=fmp)
+    institutional = await _stored(session_factory, "institutional", fmp=fmp)
+    assert len(growth["evidence"]["estimates"]) == 4
+    assert len(institutional["evidence"]["ownership_trend"]) == 8
+
+
+@pytest.mark.unit
+async def test_a_missing_short_ratio_is_unknown_not_zero(session_factory) -> None:
+    info = {k: v for k, v in INFO.items() if k != "shortRatio"}
+    stored = await _stored(session_factory, "risk", yfinance=FakeYFinance(info=info))
+    assert stored["evidence"]["short_ratio"] is None
+
+
+@pytest.mark.unit
+async def test_a_statement_a_year_ahead_doesnt_push_out_the_oldest_year(session_factory) -> None:
+    fmp = FakeFmp()
+    newer = {"date": "2026-09-30", "totalDebt": 2e11}
+    fmp.data["balance"] = [newer, *fmp.data["balance"][:4]]  # five rows, one year ahead
+    years = (await _stored(session_factory, "financial_history", fmp=fmp))["evidence"]["years"]
+    assert [y["year"] for y in years] == ["2026", "2025", "2024", "2023", "2022", "2021"]
+    assert years[-1]["revenue"] is not None
 
 
 @pytest.mark.unit

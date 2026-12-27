@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.evidence import Count, Day, Label, Prose
@@ -44,7 +44,7 @@ class BroadAnalysisResult(AnalysisResult):
     sector: str
     industry: str
     market_cap_b: float | None  # None: not reported (e.g. withheld in a historical run)
-    evidence: BroadEvidence = Field(default_factory=BroadEvidence)
+    evidence: BroadEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)

@@ -51,7 +51,7 @@ class InstitutionalResult(AnalysisResult):
     net_share_change: float | None
     direction: FlowDirection
     top5_concentration: float | None
-    evidence: InstitutionalEvidence = Field(default_factory=InstitutionalEvidence)
+    evidence: InstitutionalEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)

@@ -45,7 +45,7 @@ class FinancialHistoryResult(AnalysisResult):
     revenue_cagr: float | None
     fcf_cagr: float | None
     net_income_cagr: float | None
-    evidence: FinancialHistoryEvidence = Field(default_factory=FinancialHistoryEvidence)
+    evidence: FinancialHistoryEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)
@@ -88,6 +88,7 @@ class FinancialHistoryAgent(Agent[FinancialHistoryData, FinancialHistoryResult])
                 fcf_cagr=None,
                 net_income_cagr=None,
                 summary=f"Financial history: neutral (0%) — {reason}",
+                evidence=FinancialHistoryEvidence(years=_fiscal_years(data)),
             )
 
         judgement = await self.judge(
@@ -140,11 +141,14 @@ _RATIO_FIELDS = {
     "operating_margin": "operatingProfitMargin",
     "return_on_equity": "returnOnEquity",
 }
-_YEARS = 5
 
 
 def _fiscal_years(d: FinancialHistoryData) -> list[FiscalYear]:
-    """The four tables joined by year; a row without a date can't be placed and is left out."""
+    """
+    The four tables joined by year: every year any of them showed. No cap of its own —
+    one table a year ahead would push the oldest year out; each table is already at
+    most five rows. A row without a date can't be placed and is left out.
+    """
     years: dict[str, dict] = {}
     for rows, names in (
         (d.income, _INCOME_FIELDS),
@@ -158,7 +162,7 @@ def _fiscal_years(d: FinancialHistoryData) -> list[FiscalYear]:
             if len(year) == 4 and year.isdecimal() and year not in seen:
                 seen.add(year)
                 years.setdefault(year, {}).update({f: row.get(k) for f, k in names.items()})
-    return [FiscalYear(year=year, **years[year]) for year in sorted(years, reverse=True)[:_YEARS]]
+    return [FiscalYear(year=year, **years[year]) for year in sorted(years, reverse=True)]
 
 
 def _prompt(symbol: str, d: FinancialHistoryData, rates, memory: list[str]) -> str:

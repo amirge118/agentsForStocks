@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.agents.base import Agent, AnalysisResult, Judgement, quant_fallback
 from app.agents.contracts import NO_DATA_MAX_CONFIDENCE
@@ -43,7 +43,7 @@ class ValuationResult(AnalysisResult):
     discount_rate: float
     implied_growth: float | None
     cash_flow_dcf_fits: bool = True
-    evidence: ValuationEvidence = Field(default_factory=ValuationEvidence)
+    evidence: ValuationEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)

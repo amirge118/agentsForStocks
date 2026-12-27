@@ -45,7 +45,7 @@ class EarningsResult(AnalysisResult):
     avg_surprise_pct: float
     avg_1d_return: float
     next_earnings: str
-    evidence: EarningsEvidence = Field(default_factory=EarningsEvidence)
+    evidence: EarningsEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)

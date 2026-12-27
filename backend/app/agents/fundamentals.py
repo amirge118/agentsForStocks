@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.agents.base import Agent, AnalysisResult, quant_fallback
 from app.agents.evidence import Count, Figure, Label
@@ -26,7 +26,7 @@ class FundamentalsEvidence(BaseModel):
 
 class FundamentalsResult(AnalysisResult):
     factors: list[FactorView]
-    evidence: FundamentalsEvidence = Field(default_factory=FundamentalsEvidence)
+    evidence: FundamentalsEvidence | None = None  # None: stored before evidence was collected
 
 
 def _signal_follows_the_vote(data: dict, result: "FundamentalsResult") -> str | None:
