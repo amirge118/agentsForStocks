@@ -4,7 +4,10 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
+from pydantic import BaseModel, Field
+
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
+from app.agents.evidence import Figure
 from app.agents.formatting import billions, knowledge_block, pct, table
 from app.agents.registry import register_agent
 from app.domain.financials import growth_rates
@@ -13,11 +16,36 @@ from app.knowledge.store import Learning
 _NOTABLE_REVENUE_CAGR = 0.15
 
 
+class FiscalYear(BaseModel):
+    """One fiscal year across the four statements. Margins and ROE are fractions."""
+
+    year: str
+    revenue: Figure = None
+    gross_profit: Figure = None
+    net_income: Figure = None
+    ebitda: Figure = None
+    total_debt: Figure = None
+    cash: Figure = None
+    equity: Figure = None
+    operating_cash_flow: Figure = None
+    capex: Figure = None
+    free_cash_flow: Figure = None
+    gross_margin: Figure = None
+    net_margin: Figure = None
+    operating_margin: Figure = None
+    return_on_equity: Figure = None
+
+
+class FinancialHistoryEvidence(BaseModel):
+    years: list[FiscalYear] = Field(default_factory=list)  # most recent first
+
+
 class FinancialHistoryResult(AnalysisResult):
     # None: not computable from the reported years (one year, or a loss at an end)
     revenue_cagr: float | None
     fcf_cagr: float | None
     net_income_cagr: float | None
+    evidence: FinancialHistoryEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)
@@ -60,6 +88,7 @@ class FinancialHistoryAgent(Agent[FinancialHistoryData, FinancialHistoryResult])
                 fcf_cagr=None,
                 net_income_cagr=None,
                 summary=f"Financial history: neutral (0%) — {reason}",
+                evidence=FinancialHistoryEvidence(years=_fiscal_years(data)),
             )
 
         judgement = await self.judge(
@@ -72,6 +101,7 @@ class FinancialHistoryAgent(Agent[FinancialHistoryData, FinancialHistoryResult])
             revenue_cagr=rates.revenue_cagr,
             fcf_cagr=rates.fcf_cagr,
             net_income_cagr=rates.net_income_cagr,
+            evidence=FinancialHistoryEvidence(years=_fiscal_years(data)),
         )
 
     def learnings(self, symbol: str, result: FinancialHistoryResult) -> list[Learning]:
@@ -86,6 +116,53 @@ class FinancialHistoryAgent(Agent[FinancialHistoryData, FinancialHistoryResult])
                 )
             )
         return learnings
+
+
+# FiscalYear field → the provider's key, per statement
+_INCOME_FIELDS = {
+    "revenue": "revenue",
+    "gross_profit": "grossProfit",
+    "net_income": "netIncome",
+    "ebitda": "ebitda",
+}
+_BALANCE_FIELDS = {
+    "total_debt": "totalDebt",
+    "cash": "cashAndCashEquivalents",
+    "equity": "totalStockholdersEquity",
+}
+_CASH_FLOW_FIELDS = {
+    "operating_cash_flow": "operatingCashFlow",
+    "capex": "capitalExpenditure",
+    "free_cash_flow": "freeCashFlow",
+}
+_RATIO_FIELDS = {
+    "gross_margin": "grossProfitMargin",
+    "net_margin": "netProfitMargin",
+    "operating_margin": "operatingProfitMargin",
+    "return_on_equity": "returnOnEquity",
+}
+
+
+def _fiscal_years(d: FinancialHistoryData) -> list[FiscalYear]:
+    """
+    The four tables joined by year: every year any of them showed. No cap of its own —
+    one table a year ahead would push the oldest year out; each table is already at
+    most five rows. A row without a date can't be placed and is left out.
+    """
+    years: dict[str, dict] = {}
+    for rows, names in (
+        (d.income, _INCOME_FIELDS),
+        (d.balance, _BALANCE_FIELDS),
+        (d.cash_flow, _CASH_FLOW_FIELDS),
+        (d.ratios, _RATIO_FIELDS),
+    ):
+        seen: set[str] = set()
+        for row in rows:  # most recent first: the first row of a year wins
+            year = str(row.get("date") or "")[:4]
+            if len(year) == 4 and year.isdecimal() and year not in seen:
+                seen.add(year)
+                years.setdefault(year, {}).update({f: row.get(k) for f, k in names.items()})
+    return [FiscalYear(year=year, **years[year]) for year in sorted(years, reverse=True)]
 
 
 def _prompt(symbol: str, d: FinancialHistoryData, rates, memory: list[str]) -> str:

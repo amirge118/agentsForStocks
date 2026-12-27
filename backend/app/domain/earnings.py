@@ -22,6 +22,7 @@ class SurpriseStats:
 class PriceReaction:
     avg_1d_return_pct: float
     avg_3d_return_pct: float
+    reports: int = 0  # reports measured; 0: the averages mean nothing
 
 
 def surprise_pct(actual: float | None, estimated: float | None) -> float | None:
@@ -76,7 +77,7 @@ def post_earnings_reaction(surprises: list[dict], history: pd.DataFrame) -> Pric
         if p0 > 0:
             returns_1d.append((p1 - p0) / p0 * 100)
             returns_3d.append((p3 - p0) / p0 * 100)
-    return PriceReaction(mean(returns_1d), mean(returns_3d))
+    return PriceReaction(mean(returns_1d), mean(returns_3d), len(returns_1d))
 
 
 def next_earnings_date(earnings_dates: pd.DataFrame, now: pd.Timestamp | None = None) -> str:

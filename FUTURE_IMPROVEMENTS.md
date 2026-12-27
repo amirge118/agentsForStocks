@@ -61,6 +61,8 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [x] Show data gaps, contract violations and `needs_review` per agent on the symbol page, so a weak result is visible as weak
 - [x] FMP earnings history: `FMP_EARNINGS_LIMIT` (5 on the free plan; 9 on a paid one gives the full 8-quarter window)
 - [x] Re-review results stored before the per-agent compliance gate existed: `python -m scripts.review_compliance [--dry-run]` (idempotent)
+- [ ] `domain/stats.cagr` (and `margin_profile`) pass a NaN row through to the result's top-level figures, which Postgres would reject; no provider sends NaN today (yahoo_statements filters it), so treat non-finite as missing there [PRIORITY: LOW]
+- [ ] Point-in-time runs keep today's `ceo`, `employees` and `description` from the company profile (`LIVE_PROFILE_FIELDS` doesn't list them); the prompt already carried them and `broad_analysis.evidence` now stores them under the past date. Withhold them, or mark them as current [PRIORITY: LOW]
 
 ## 4. Measure, then improve what exists (needs settled outcomes)
 - [ ] The recommendation was frozen from 2026-11-13 to 11-27 (identical score per symbol): its only daily weighted input is `valuation`; `technicals`, `sentiment` and `market_scanner` change daily but weigh 0, the rest are reused until a report. Decide whether something daily should carry weight (`technicals` had the 2nd-best 5-day record, 58%) once the 20-session outcomes settle; meanwhile `track_report` shows `decisions` (signal changes) next to calls [PRIORITY: HIGH]

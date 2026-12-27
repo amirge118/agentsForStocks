@@ -5,8 +5,10 @@ from dataclasses import dataclass
 from datetime import date
 
 import pandas as pd
+from pydantic import BaseModel, Field
 
 from app.agents.base import Agent, AnalysisResult, neutral_fallback
+from app.agents.evidence import Day, Figure
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
 from app.core.clock import market_today
@@ -25,12 +27,25 @@ _CONSISTENT_BEATER = 0.75
 _FREQUENT_MISSER = 0.40
 
 
+class ReportedQuarter(BaseModel):
+    date: Day = None
+    eps_actual: Figure = None
+    eps_estimated: Figure = None
+    surprise_pct: Figure = None  # percent; None without an estimate
+
+
+class EarningsEvidence(BaseModel):
+    quarters: list[ReportedQuarter] = Field(default_factory=list)  # most recent first
+    avg_3d_return_pct: Figure = None
+
+
 class EarningsResult(AnalysisResult):
     quarters_analyzed: int
     beat_rate: float
     avg_surprise_pct: float
     avg_1d_return: float
     next_earnings: str
+    evidence: EarningsEvidence | None = None  # None: stored before evidence was collected
 
 
 @dataclass(frozen=True)
@@ -105,6 +120,10 @@ Next earnings date: {upcoming}
             avg_surprise_pct=stats.avg_surprise_pct,
             avg_1d_return=reaction.avg_1d_return_pct,
             next_earnings=upcoming,
+            evidence=EarningsEvidence(
+                quarters=_quarters(data.surprises),
+                avg_3d_return_pct=reaction.avg_3d_return_pct if reaction.reports else None,
+            ),
         )
 
     def learnings(self, symbol: str, result: EarningsResult) -> list[Learning]:
@@ -128,6 +147,18 @@ Next earnings date: {upcoming}
                 )
             )
         return learnings
+
+
+def _quarters(surprises: list[dict]) -> list[ReportedQuarter]:
+    return [
+        ReportedQuarter(
+            date=s.get("date"),
+            eps_actual=s.get("epsActual"),
+            eps_estimated=s.get("epsEstimated"),
+            surprise_pct=surprise_pct(s.get("epsActual"), s.get("epsEstimated")),
+        )
+        for s in reported(surprises)[:QUARTERS_ANALYZED]
+    ]
 
 
 def _format_surprises(surprises: list[dict]) -> str:
