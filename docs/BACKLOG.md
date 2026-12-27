@@ -453,7 +453,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-33 · Architecture decisions for the information site
 - type: task
-- status: todo
+- status: in-review
 - owner: agent-architect
 - area: architecture
 - priority: P1
@@ -470,6 +470,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a question has no good answer yet → the ADR says so, names the default in use and what would reopen it
 - out of scope: code → T-34 onwards; M1 and M2 don't wait for this item
 - verify by: the ADR merged under `docs/adr/`; `docs/ARCHITECTURE.md` links to it
+- log:
+  - 2026-12-27 agent-architect: `docs/adr/0001-information-site-data.md`; also decides where the Hebrew sentences are built, for T-37 and T-38
 
 ### T-34 · Record testable assumptions with every new result
 - type: story
@@ -480,16 +482,21 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - points: 5
 - milestone: F1
 - blocks: T-46
+- design: `docs/adr/0001-information-site-data.md` section 1 (table, trigger, where it is written)
 - goal: when a report comes out, the system can be checked against what it assumed before it, not after
 - acceptance:
-  - [ ] Given a fresh result, when it is stored, then the version 1 claims in `docs/plans/verification-lab.md` are written with metric, direction, threshold, baseline value, due event and expected date
-  - [ ] Given a result copied by the refresh policy, or a second run the same day, then no new claim is written
-  - [ ] Given a stored claim, when anything tries to change its metric, threshold, direction or date, then it is refused
+  - [ ] Given a fresh result, when it is stored, then the version 1 claims in `docs/plans/verification-lab.md` are written to the new `claims` table (additive migration) with metric, direction, threshold, baseline value, due event and expected date
+  - [ ] Given a result copied by the refresh policy, a second run the same day (also with `--force`), or a claim equal to the latest open one, then no new claim is written
+  - [ ] Given a stored claim, when anything tries to change its metric, threshold, direction or date, then it is refused: by a trigger on Postgres, and by a repository that has no such method
+  - [ ] Given a run of a past date (`as_of`) or a result with `needs_review`, then no claim is written
+  - [ ] EPS and revenue consensus come from the same earnings row, the nearest one without an actual and dated after the run date; a report dated the same day gives no claim. T-50's evidence doesn't hold this figure
+  - [ ] Yahoo's stand-in rows carry their source; they have no revenue estimate, so the growth claim is skipped for them
   - [ ] Given a neutral signal or a missing consensus, then the claims that need them aren't written, and the reason is logged
-  - [ ] No model call, no prompt change and no extra provider call
-- failure case: writing claims fails → the agent's result is still stored, the failure is logged with symbol and run id, and the next fresh run tries again
+  - [ ] No model call and no prompt change; a full pipeline run makes no extra provider call (the earnings rows are already cached)
+- failure case: writing claims fails → the agent's result is already committed and stays `completed`, the failure is logged with symbol and run id and counted. The next fresh run may be up to 90 days away for `earnings`, `growth` and `moat`, so the lead may force one
 - out of scope: resolving and showing claims → T-46; claims the model proposes → `FUTURE_IMPROVEMENTS.md`
-- verify by: unit tests per claim type; a run through `AgentRunner` twice with the claim count unchanged; Postgres test of the write-once rule
+- verify by: unit tests per claim type; a run through `AgentRunner` twice with the claim count unchanged; Postgres test of the write-once rule (edit, second resolution and delete all refused); a claim writer that raises, with the result still stored
+- after merge (team-lead, needs the user): one forced run per symbol, after this item is deployed and before the first January report; without it the agents that reuse results write no claim in time. It can be the same run as T-50's
 - log:
   - 2026-12-26 agent-pm: aim to have it running before mid-January, when the reporting season usually opens
 
