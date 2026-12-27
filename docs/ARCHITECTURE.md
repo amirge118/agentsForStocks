@@ -191,6 +191,7 @@ flowchart TB
 4. בדיקות חוזה: `data_gaps`, תקרת ביטחון 25% כשכל הקלטים ריקים, invariants לכל סוכן, `confidence_limits` (`backend/app/agents/contracts.py`).
 5. שער compliance על הנימוק (סעיף 10.4), ואז `needs_review` אם המודל לא ענה.
 6. upsert ל-`agent_results`, learnings ל-knowledge store (best effort), ורשומת audit ב-`agent_runs` גם בכישלון.
+7. הנחות (`claims`): אחרי שהתוצאה נשמרה, ובטרנזקציה נפרדת. רק לתוצאה טרייה של היום (לא `reused`, לא ריצה של תאריך עבר, לא `needs_review`). כישלון נרשם בלוג ונספר ולא משנה את התוצאה (`backend/app/domain/claims.py`).
 
 ### 5.5 שכבת ה-LLM
 
@@ -341,7 +342,19 @@ erDiagram
         string sector PK
         numeric target_pct
     }
+    claims {
+        string id PK
+        string symbol
+        string agent
+        date run_date
+        string run_id
+        string claim_type
+        float threshold
+        date due_by
+        string status
+    }
     agent_runs ||..o| agent_results : "run_id (logical)"
+    agent_runs ||..o{ claims : "run_id (logical)"
     agent_runs ||..o{ llm_calls : "run_id (logical)"
     agent_results }o..o{ decision_outcomes : "symbol + run_date = decision_date"
     watchlist |o..o{ agent_results : "symbol"
@@ -363,6 +376,9 @@ erDiagram
 | `portfolio_transactions` | ספר עסקאות. מזומן, אחזקות ורווח והפסד נגזרים ממנו | `id` | API portfolio | לצמיתות | `0009` |
 | `daily_closes` | מחיר סגירה של יום שנגמר, נשמר פעם אחת | (`symbol`, `day`) | שכבת הנתונים של הפורטפוליו | לצמיתות | `0010` |
 | `sector_targets` | יעד אחוז לכל סקטור | `sector` | API portfolio | לצמיתות | `0011` |
+| `claims` | הנחה אחת שאפשר לבדוק מאחורי תוצאה. נכתבת פעם אחת ומוכרעת פעם אחת | `uq_claim_symbol_agent_type_date` | `AgentRunner` אחרי שמירת התוצאה (`ClaimRepository.add`), והכרעה ב-`resolve` (T-46) | לצמיתות | `0012` |
+
+ב-Postgres, triggers מהמיגרציה `0012` חוסמים כל מחיקה, `TRUNCATE` וכל עדכון ב-`claims`, חוץ ממעבר אחד מ-`open` לסטטוס סופי שנוגע רק בעמודות ההכרעה. טבלאות שנבנות ב-`create_all` (בדיקות) הן בלי ה-triggers. כללי הכתיבה נמצאים ב-[ADR-0001](adr/0001-information-site-data.md) סעיף 1.
 
 סכומי כסף נשמרים כ-`Numeric(18, 6)` (`backend/app/models/portfolio_transaction.py:16`). המדיניות קובעת שסכומי הפורטפוליו לא נכנסים לפרומפט, ללוג או לריפו (`CLAUDE.md:211`, `docs/plans/portfolio.md` סעיף Privacy).
 
@@ -388,6 +404,7 @@ erDiagram
 | `portfolio_transactions` | `GET /portfolio*` | `POST`/`PUT`/`DELETE /portfolio/transactions` |
 | `sector_targets` | `GET /portfolio/exposure` | `PUT /portfolio/sector-targets` |
 | `daily_closes`, `provider_calls`, `job_runs`, `llm_replies` | עקיף בלבד (`/health`, חישובי פורטפוליו) | אין |
+| `claims` | אין עדיין (T-46) | אין |
 
 ### 7.4 טבלאות מתוכננות (עוד לא קיימות)
 
@@ -395,7 +412,6 @@ erDiagram
 
 | טבלה | מטרה | מפתח / ייחודיות | נכתבת על ידי | קריאה ב-API | כתיבה ב-API | משימה |
 |---|---|---|---|---|---|---|
-| `claims` | הנחה אחת שאפשר לבדוק, נכתבת פעם אחת ומוכרעת פעם אחת (trigger ב-Postgres) | (`symbol`, `agent`, `claim_type`, `run_date`) | `AgentRunner` אחרי שמירת התוצאה, ו-`ClaimResolver` בהכרעה | דפי הנכונות | אין | T-34, T-46 |
 | `page_layouts` | סדר הבלוקים של הדף הרגיל. אין שורה: ברירת המחדל מהקוד | `page` | API | `GET /layouts/stock` | `PUT`, `DELETE /layouts/stock` | T-43 |
 | `symbol_classifications` | תיקוני סקטור ונישה של המשתמש, לתצוגה בלבד | `symbol` | API | `GET /classifications` | `PUT`, `DELETE /symbols/{s}/classification` | T-45 |
 | `experiments` | רישום ניסוי מראש ותוצאת התקופה השמורה, שנפתחת פעם אחת (trigger ב-Postgres) | `id` | פקודת CLI | מספר הקריאות בלבד עד הפתיחה | אין | T-47 |

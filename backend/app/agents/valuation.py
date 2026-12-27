@@ -11,6 +11,7 @@ from app.agents.contracts import NO_DATA_MAX_CONFIDENCE
 from app.agents.evidence import Figure, Label
 from app.agents.formatting import billions, knowledge_block, pct, signed_pct
 from app.agents.registry import register_agent
+from app.domain.claims import ClaimDraft, Consensus, NoClaim, annual_claim, number
 from app.domain.valuation import (
     MARGIN_OF_SAFETY_THRESHOLD,
     ValuationSummary,
@@ -22,6 +23,8 @@ from app.schemas.signals import LLMSignal
 
 IMPLAUSIBLE_MARGIN_OF_SAFETY = 1.0
 UNRELIABLE_MODEL_MAX_CONFIDENCE = 50.0
+# How far below the growth the DCF assumes a year's revenue growth may fall
+_GROWTH_SHORTFALL_ALLOWED = 0.05
 
 
 class ValuationEvidence(BaseModel):
@@ -102,6 +105,29 @@ def _model_doesnt_hold(result: "ValuationResult") -> tuple[float, str] | None:
     return None
 
 
+def _growth_the_dcf_assumes(
+    data: ValuationData, result: ValuationResult, consensus: Consensus
+) -> ClaimDraft | NoClaim:
+    """The next fiscal year's revenue growth against the rate the DCF was built on."""
+    unfit = _no_intrinsic_value(result) or _model_doesnt_hold(result)
+    if unfit is not None:
+        return NoClaim("revenue_growth", unfit[1])
+    if result.dcf.get("base", 0.0) <= 0:
+        return NoClaim("revenue_growth", "no cash-flow DCF: it assumed no growth")
+    latest, previous = [*data.fmp_income[:2], {}, {}][:2]
+    revenue, before = number(latest.get("revenue")), number(previous.get("revenue"))
+    if revenue is None or before is None or before <= 0:
+        return NoClaim("revenue_growth", "no revenue for the last two fiscal years")
+    return annual_claim(
+        "revenue_growth",
+        "revenue_growth_yoy",
+        "gte",
+        result.growth_rate - _GROWTH_SHORTFALL_ALLOWED,
+        latest=latest,
+        baseline=revenue / before - 1,
+    )
+
+
 @register_agent(
     "valuation",
     description="Multi-method intrinsic value and margin of safety",
@@ -109,6 +135,7 @@ def _model_doesnt_hold(result: "ValuationResult") -> tuple[float, str] | None:
     company_only=True,
     invariants=(_signal_matches_margin_of_safety, _margin_of_safety_is_plausible),
     confidence_limits=(_no_intrinsic_value, _model_doesnt_hold),
+    claims=(_growth_the_dcf_assumes,),
 )
 class ValuationAgent(Agent[ValuationData, ValuationResult]):
     result_model = ValuationResult

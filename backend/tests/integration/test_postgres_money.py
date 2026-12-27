@@ -1,7 +1,7 @@
 """
 Round-trips only a real PostgreSQL can answer for the money columns and the upserts:
 Numeric(18,6) ledger amounts, Numeric(5,2) sector targets, the ON CONFLICT writes of
-decision_outcomes and the read-then-insert of daily_closes. SQLite stores Numeric as
+decision_outcomes and daily_closes. SQLite stores Numeric as
 a float, so it cannot tell an exact Decimal from a rounded one. Amounts here are invented.
 Runs when TEST_POSTGRES_URL is set (CI provides a service):
 
@@ -212,14 +212,6 @@ async def test_daily_closes_round_trip_and_rewriting_leaves_one_row(pg_session_f
         assert await repo.latest(["MSFT"]) == {"MSFT": (day2, D("523.880005"))}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=IntegrityError,
-    reason=(
-        "BUG (T-9): DailyCloseRepository.save is select-then-insert with no ON CONFLICT, so two "
-        "requests saving the same close at once collide on the (symbol, day) primary key"
-    ),
-)
 async def test_two_sessions_saving_the_same_close_at_once_do_not_collide(
     pg_session_factory,
 ) -> None:
@@ -247,7 +239,8 @@ async def test_two_sessions_saving_the_same_close_at_once_do_not_collide(
                     b_read.set()
 
             event.listen(conn.sync_connection, "before_cursor_execute", before_insert)
-            await DailyCloseRepository(session).save("MSFT", [(day, 523.0)])
+            # A's row won: B adds nothing and does not fail
+            assert await DailyCloseRepository(session).save("MSFT", [(day, 523.0)]) == 0
             await session.commit()
 
     await asyncio.wait_for(asyncio.gather(writer_a(), writer_b()), 3 * WAIT)

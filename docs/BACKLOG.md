@@ -349,7 +349,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-28 · Remove money from the site
 - type: story
-- status: in-progress
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P0
@@ -369,10 +369,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: an E2E test that visits every route and fails on a `/portfolio` request; desktop and 390px screenshots with mock data
 - log:
   - 2026-12-26 agent-pm: added to the backlog; work started before this plan on branch feat/T-28-remove-money
+  - 2026-12-27 team-lead: merged as #134
 
 ### T-29 · Plan the information site
 - type: task
-- status: in-review
+- status: done
 - owner: agent-pm
 - area: docs
 - priority: P0
@@ -384,10 +385,12 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a decision conflicts with an existing document → the conflict is named in STATUS, not overwritten silently
 - out of scope: code changes → T-30 onwards
 - verify by: review of the PR on branch docs/T-29-information-site-plan
+- log:
+  - 2026-12-27 team-lead: merged as #133
 
 ### T-30 · Explain every call that differs from the score rule
 - type: story
-- status: todo
+- status: in-progress
 - owner: agent-backend
 - area: agents, frontend
 - priority: P0
@@ -406,10 +409,12 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a stored result without a score or with an unknown action → "No explanation available for this call", and the rest of the card still renders
 - out of scope: changing what the model may decide, weights, thresholds or prompts → T-47; Hebrew text → T-37
 - verify by: a table test over all four codes, both conflict directions and ±15.0; component tests; a mocked page with score 69 / HOLD and +9.75 / SELL
+- log:
+  - 2026-12-27 team-lead: branch feat/T-30-explain-call
 
 ### T-31 · Don't show a margin of safety when the valuation model doesn't fit
 - type: bug
-- status: todo
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P0
@@ -426,10 +431,12 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a stored result without `cash_flow_dcf_fits` → treated as fitting, and the margin rules still apply
 - out of scope: changing the valuation itself or its thresholds → `FUTURE_IMPROVEMENTS.md` section 3; Hebrew → T-37
 - verify by: component tests at 0, +20%, +100%, +101% and +3153%, with the fit flag true, false and absent; screenshots
+- log:
+  - 2026-12-27 team-lead: merged as #138
 
 ### T-32 · Count independent calls; no percent without enough of them
 - type: story
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend, frontend
 - priority: P0
@@ -448,12 +455,54 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: no settled call → "No settled calls yet" with the pending count; never 0%
 - out of scope: ranges and comparison with holding → T-46; the numbers inside the recommendation prompt (a prompt change needs an eval) → `FUTURE_IMPROVEMENTS.md`; `scripts.track_report` and `scripts.backtest_weights` → T-47
 - verify by: unit tests: 60 identical daily rows at 20 sessions count as 3; 29 and 30 calls; 7 and 8 periods; a signal flip inside an open window is listed and not counted
+- log:
+  - 2026-12-27 team-lead: merged as #140. Left for T-46: say "none right" instead of "0 right of 0", the calibration table at 390px, a scroll area reachable by keyboard
+
+### T-52 · Security advisories in npm packages block every PR
+- type: bug
+- status: done
+- owner: team-lead
+- area: frontend
+- priority: P0
+- log:
+  - 2026-12-27 team-lead: merged as #136 (es-toolkit 1.54.0, semver 7.8.6); also stops Dependabot proposing a Python 3.15 image
+
+### T-53 · Negative book value counts as a cheap valuation
+- type: bug
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- points: 2
+- evidence: `score_valuation` in `backend/app/domain/fundamentals.py`: a negative price/book passes the "low" test
+- goal: a company whose debts exceed its assets isn't scored as a bargain
+- acceptance:
+  - [ ] Given a price/book of 0 or less, when valuation is scored, then it gives no positive vote and counts as a missing figure
+  - [ ] Every other ratio in the same function is checked for the same mistake (negative P/E, EV/EBITDA)
+- failure case: all ratios are missing or negative → no valuation vote, never a neutral 0 presented as evidence
+- out of scope: changing thresholds or weights → T-47
+- verify by: table tests at negative, 0, low and high values; an eval report if any golden scenario moves
+
+### T-54 · A margin of safety of 0% when the market cap is unknown
+- type: bug
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- points: 2
+- evidence: `backend/app/domain/valuation.py:226` returns 0.0 without a market cap
+- goal: a missing figure isn't shown as "fairly priced"
+- acceptance:
+  - [ ] Given no market cap, then the margin is null, the page shows N/A and the signal isn't based on it
+- failure case: a stored result that already holds 0.0 for this reason → shown as N/A when no market cap was stored
+- out of scope: changing the valuation → `FUTURE_IMPROVEMENTS.md` section 3
+- verify by: unit tests with and without a market cap; the API contract and the panel accept null
 
 ## F1 — assumptions recorded before the reports (foundation, unblocks M6)
 
 ### T-33 · Architecture decisions for the information site
 - type: task
-- status: in-review
+- status: done
 - owner: agent-architect
 - area: architecture
 - priority: P1
@@ -472,10 +521,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: the ADR merged under `docs/adr/`; `docs/ARCHITECTURE.md` links to it
 - log:
   - 2026-12-27 agent-architect: `docs/adr/0001-information-site-data.md`; also decides where the Hebrew sentences are built, for T-37 and T-38
+  - 2026-12-27 team-lead: merged as #137
 
 ### T-34 · Record testable assumptions with every new result
 - type: story
-- status: todo
+- status: in-review
 - owner: agent-backend
 - area: agents
 - priority: P1
@@ -499,12 +549,13 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - after merge (team-lead, needs the user): one forced run per symbol, after this item is deployed and before the first January report; without it the agents that reuse results write no claim in time. It can be the same run as T-50's
 - log:
   - 2026-12-26 agent-pm: aim to have it running before mid-January, when the reporting season usually opens
+  - 2026-12-27 team-lead: PR #141. A repeat now also has to be about the same reporting period (ADR-0001 amended there)
 
 ## M2 — the regular stock page in Hebrew, end to end
 
 ### T-35 · Design the regular stock page, right to left
 - type: task
-- status: todo
+- status: in-progress
 - owner: agent-designer
 - area: design
 - priority: P1
@@ -520,10 +571,12 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: the user asks for changes at Gate 2 → they are listed here and become follow-ups of T-38
 - out of scope: the extended page → T-41; home → T-44
 - verify by: the user reviews the prototype; contrast check of the tokens used
+- log:
+  - 2026-12-27 team-lead: branch docs/T-35-design
 
 ### T-36 · Hebrew, right-to-left shell
 - type: story
-- status: todo
+- status: in-progress
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -543,6 +596,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a text with no Hebrew version → the English text shows, never an empty label or a key name
 - out of scope: a language switch → not planned; translating the agents' reasoning → T-48; analysis sentences → T-37
 - verify by: E2E on every route checks `dir`, no serious or critical axe violation, and no horizontal overflow at 390px; screenshots
+- log:
+  - 2026-12-27 team-lead: branch feat/T-36-hebrew-shell
 
 ### T-37 · Hebrew explanations from code, over the numbers
 - type: story
@@ -618,7 +673,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-50 · Store the evidence the agents fetch and drop
 - type: story
-- status: in-progress
+- status: done
 - owner: agent-backend
 - area: agents
 - priority: P1
@@ -638,6 +693,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - log:
   - 2026-12-26 agent-backend: in progress on branch feat/T-50-store-evidence
   - 2026-12-26 agent-pm: agents that run only after a report (up to 90 days) fill the new fields on their next real run, or on one forced run
+  - 2026-12-27 team-lead: merged as #135
 
 ### T-40 · Data inventory with a visible status
 - type: story
@@ -698,6 +754,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a result stored before T-50 → the block says the data will appear after the next run, not that the company has none
 - out of scope: new sources; comparing companies → T-45
 - verify by: component tests with full, partial, empty and old results; a headline with HTML and a `javascript:` link renders as harmless text
+- log:
+  - 2026-12-27 team-lead: from the security review of T-50, required here: evidence is untrusted text, so render text nodes only; link only http/https, with `rel="noopener noreferrer"` and the host name visible; isolate it with `<bdi>`; show who said it; null means "not stored", never "none"; lists hold only the latest 10
 
 ### T-43 · "Add to the regular page"
 - type: story

@@ -74,11 +74,12 @@ async def test_migrations_create_the_expected_schema(pg_session_factory) -> None
             "portfolio_transactions",
             "daily_closes",
             "sector_targets",
+            "claims",
             "alembic_version",
         }
         assert expected <= set(tables)
         version = (await session.execute(text("select version_num from alembic_version"))).scalar()
-        assert version == "0011"
+        assert version == "0012"
         columns = await conn.run_sync(lambda c: inspect(c).get_columns("llm_calls"))
         assert "provider" in {col["name"] for col in columns}
 
