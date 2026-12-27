@@ -177,6 +177,49 @@ async def test_a_later_day_records_only_what_changed(session_factory) -> None:
 
 
 @pytest.mark.unit
+async def test_the_same_consensus_for_the_next_quarter_is_a_new_claim(session_factory) -> None:
+    harness = _Harness(session_factory)
+    await harness.run(EarningsAgent)
+    (first,) = await harness.claims()
+
+    # The report of 10-30 arrives, nothing resolves the claim yet, and analysts expect
+    # the same EPS of the quarter after
+    upcoming, *past = _earnings_rows()
+    harness.fmp.data["surprises"] = [
+        {**upcoming, "date": "2027-01-29"},
+        {**upcoming, "epsActual": 1.8, "revenueActual": 1.3e11},
+        *past,
+    ]
+    await harness.run(EarningsAgent, date(2026, 11, 2), force=True)
+
+    old, new = await harness.claims()
+    assert (old.id, old.baseline_period, old.due_by, old.status) == (
+        first.id,
+        date(2026, 7, 30),
+        date(2026, 10, 30),
+        "open",
+    )
+    assert (new.threshold, new.baseline_period, new.due_by) == (
+        old.threshold,
+        date(2026, 10, 30),
+        date(2027, 1, 29),
+    )
+
+
+@pytest.mark.unit
+async def test_a_rescheduled_report_is_not_a_second_claim(session_factory) -> None:
+    harness = _Harness(session_factory)
+    await harness.run(EarningsAgent)
+
+    upcoming, *past = _earnings_rows()
+    harness.fmp.data["surprises"] = [{**upcoming, "date": "2026-11-04"}, *past]
+    await harness.run(EarningsAgent, NEXT_DAY, force=True)
+
+    (claim,) = await harness.claims()
+    assert claim.due_by == date(2026, 10, 30)
+
+
+@pytest.mark.unit
 async def test_a_reused_result_records_nothing(session_factory) -> None:
     harness = _Harness(session_factory)
     await harness.run(EarningsAgent)

@@ -41,8 +41,9 @@ is the API key on `/api/v1` (`docs/ARCHITECTURE.md` 7.3).
 - **Not written:** on `reused` or `skipped`; when `as_of` is set (a past date must never create a live claim); when the result has
   `needs_review`; when an input is missing, with the reason logged.
 - **Reruns.** The first claim of a day stands, also under `--force`. A claim equal to the latest open one (same symbol, agent, type,
-  version, direction, and threshold to 6 decimals) is not repeated; without this the daily valuation agent would write about 250 identical
-  rows a year per symbol.
+  version, direction, threshold to 6 decimals, and `baseline_period`, null equal to null) is not repeated; without this the daily
+  valuation agent would write about 250 identical rows a year per symbol. Why the period and not `due_by`: the same figure expected of the
+  next report is a new claim, while a rescheduled report moves `due_by` and is not.
 - **Consensus known that day.** EPS and revenue both come from one row of `FmpClient.get_earnings_surprises`: the nearest row with no
   actual, dated **after** `run_date`. A row dated today is refused, since the report may already be out. The reader is injected like
   `reported` in `container.py`; it is cached for 6 hours and the same pipeline run already uses it, so a normal run adds no call. Two

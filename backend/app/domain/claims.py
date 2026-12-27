@@ -207,10 +207,22 @@ def _a_year_after(day: date) -> date:
     return day.replace(year=day.year + 1)
 
 
-def same_test(draft: ClaimDraft, *, rule_version: int, direction: str, threshold: float) -> bool:
-    """Whether a stored claim of this type already states what `draft` would."""
+def same_test(
+    draft: ClaimDraft,
+    *,
+    rule_version: int,
+    direction: str,
+    threshold: float,
+    baseline_period: date | None,
+) -> bool:
+    """
+    Whether a stored claim of this type already states what `draft` would, about the same
+    report. The period of the last reported figure tells reports apart; `due_by` can't:
+    a company that reschedules a report moves it.
+    """
     return (
         draft.rule_version == rule_version
         and draft.direction == direction
         and round(draft.threshold, 6) == round(threshold, 6)
+        and draft.baseline_period == baseline_period
     )

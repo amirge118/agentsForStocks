@@ -31,12 +31,12 @@ class ClaimRepository:
     ) -> bool:
         """
         Store `draft` as an open claim. False when nothing was written: the latest open
-        claim of this kind states the same test, or this day already has one (the first
-        claim of a day stands).
+        claim of this kind states the same test about the same report, or this day already
+        has one (the first claim of a day stands).
         """
         latest = (
             await self._session.execute(
-                select(Claim.rule_version, Claim.direction, Claim.threshold)
+                select(Claim.rule_version, Claim.direction, Claim.threshold, Claim.baseline_period)
                 .where(
                     Claim.symbol == symbol,
                     Claim.agent == agent,
@@ -52,6 +52,7 @@ class ClaimRepository:
             rule_version=latest.rule_version,
             direction=latest.direction,
             threshold=latest.threshold,
+            baseline_period=latest.baseline_period,
         ):
             return False
         dialect = self._session.get_bind().dialect.name

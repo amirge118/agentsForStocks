@@ -1,5 +1,6 @@
 """Claim rules that don't need an agent: which earnings row is the consensus, and due dates."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -114,7 +115,7 @@ def test_an_annual_claim_needs_the_fiscal_year_it_starts_from() -> None:
 
 
 @pytest.mark.unit
-def test_thresholds_are_the_same_test_to_six_decimals() -> None:
+def test_the_same_test_is_about_the_same_report_to_six_decimals() -> None:
     draft = annual_claim(
         "revenue_growth",
         "revenue_growth_yoy",
@@ -124,7 +125,20 @@ def test_thresholds_are_the_same_test_to_six_decimals() -> None:
         baseline=0.08,
     )
     assert isinstance(draft, ClaimDraft)
-    assert same_test(draft, rule_version=1, direction="gte", threshold=0.03)
-    assert not same_test(draft, rule_version=1, direction="gte", threshold=0.030001)
-    assert not same_test(draft, rule_version=2, direction="gte", threshold=0.03)
-    assert not same_test(draft, rule_version=1, direction="lt", threshold=0.03)
+    stored = {
+        "rule_version": 1,
+        "direction": "gte",
+        "threshold": 0.03,
+        "baseline_period": date(2025, 9, 30),
+    }
+    assert same_test(draft, **stored)
+    for change in (
+        {"threshold": 0.030001},
+        {"rule_version": 2},
+        {"direction": "lt"},
+        {"baseline_period": date(2024, 9, 30)},  # another report
+        {"baseline_period": None},
+    ):
+        assert not same_test(draft, **{**stored, **change})
+    unknown = replace(draft, baseline_period=None)  # nothing reported yet, both times
+    assert same_test(unknown, **{**stored, "baseline_period": None})
