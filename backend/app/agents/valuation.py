@@ -118,7 +118,7 @@ def _growth_the_dcf_assumes(
         return NoClaim("revenue_growth", "no cash-flow DCF: it assumed no growth")
     latest, previous = [*data.fmp_income[:2], {}, {}][:2]
     revenue, before = number(latest.get("revenue")), number(previous.get("revenue"))
-    if revenue is None or before is None or before <= 0:
+    if revenue is None or before is None or min(revenue, before) <= 0:
         return NoClaim("revenue_growth", "no revenue for the last two fiscal years")
     return annual_claim(
         "revenue_growth",

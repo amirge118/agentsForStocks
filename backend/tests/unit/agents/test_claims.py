@@ -520,3 +520,14 @@ async def test_without_a_market_cap_there_is_no_growth_claim(session_factory, ca
     assert await harness.claims() == []
     (record,) = [r for r in caplog.records if r.msg == "No claim recorded"]
     assert "no market cap" in record.reason
+
+
+@pytest.mark.unit
+async def test_a_latest_revenue_of_zero_gives_no_growth_claim(session_factory) -> None:
+    # A 0 beside a real earlier year is a hole in the data, not a fall of 100%
+    latest, *earlier = _fmp().data["income"]
+    harness = _Harness(session_factory, _fmp(income=[{**latest, "revenue": 0}, *earlier]))
+
+    await harness.run(ValuationAgent)
+
+    assert "revenue_growth" not in {c.claim_type for c in await harness.claims()}
