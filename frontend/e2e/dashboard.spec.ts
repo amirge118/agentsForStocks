@@ -3,6 +3,7 @@ import { expect, test, type Page, type Route } from "@playwright/test"
 import {
   agentResults,
   exposure,
+  filingNews,
   llmCalls,
   llmProviders,
   llmUsage,
@@ -52,6 +53,7 @@ async function mockApi(page: Page): Promise<string[]> {
   await page.route(`${API}/portfolio/performance`, (route) => json(route, performance))
   await page.route(`${API}/portfolio/exposure`, (route) => json(route, exposure))
   await page.route(`${API}/symbols/*/outcomes**`, (route) => json(route, symbolTrackRecord))
+  await page.route(`${API}/symbols/*/filing-news`, (route) => json(route, filingNews))
   await page.route(`${API}/pipeline/runs`, async (route) => {
     posted.push(route.request().postData() ?? "")
     return json(
@@ -299,4 +301,19 @@ test("the portfolio is the first page: holdings, the agents' call, and a new ent
   await page.getByRole("link", { name: "Watchlist" }).click()
   await expect(page).toHaveURL(/\/watchlist$/)
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
+})
+
+test("the stock page lists what was filed since the annual report, on a phone too", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockApi(page)
+  await page.goto("/symbols/AAPL")
+
+  const facts = page.getByRole("list", { name: "New facts" })
+  await expect(facts.getByRole("listitem")).toHaveCount(5)
+  await facts.getByText("Quote from the filing").first().click()
+  await expect(facts.getByText("words of the filing 1")).toBeVisible()
+  await page.getByRole("button", { name: "Show all 6" }).click()
+  await expect(facts.getByRole("listitem")).toHaveCount(6)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
 })

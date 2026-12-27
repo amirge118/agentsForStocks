@@ -267,6 +267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/symbols/{symbol}/filing-news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Filing News */
+        get: operations["get_filing_news_api_v1_symbols__symbol__filing_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/symbols/{symbol}/outcomes": {
         parameters: {
             query?: never;
@@ -628,6 +645,28 @@ export interface components {
             risk: components["schemas"]["RiskOut"];
             /** Sectors */
             sectors: components["schemas"]["SectorShareOut"][];
+        };
+        /** FilingNewsLineOut */
+        FilingNewsLineOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Form */
+            form: string;
+            /**
+             * Quotes
+             * @description Parts of the filing, word for word
+             */
+            quotes: string[];
+            /** Text */
+            text: string;
+            /**
+             * Url
+             * @description The filing at the SEC
+             */
+            url: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1193,6 +1232,36 @@ export interface components {
             sector: string;
             /** Target Pct */
             target_pct: number;
+        };
+        /** SymbolFilingNews */
+        SymbolFilingNews: {
+            /**
+             * Checked At
+             * @description Last time new filings were looked for
+             */
+            checked_at: string | null;
+            /**
+             * Lines
+             * @description Most important first; written by a model
+             */
+            lines: components["schemas"]["FilingNewsLineOut"][];
+            /**
+             * Since
+             * @description Filing date of the annual report it starts from
+             */
+            since: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "off" | "ready" | "out_of_date" | "not_prepared" | "not_covered";
+            /** Symbol */
+            symbol: string;
+            /**
+             * Unconfirmed
+             * @description Statements left out: their quote didn't check out
+             */
+            unconfirmed: number;
         };
         /** SymbolOverview */
         SymbolOverview: {
@@ -1920,6 +1989,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SymbolOverview"][];
                 };
+            };
+        };
+    };
+    get_filing_news_api_v1_symbols__symbol__filing_news_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ticker, e.g. AAPL or BRK.B */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymbolFilingNews"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The local ragy service is unavailable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

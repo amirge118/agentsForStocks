@@ -196,6 +196,7 @@ A fund has no 10-K, statements, earnings or moat. `@register_agent(company_only=
 | Decision outcomes (forward returns vs benchmark, 5/20/60 sessions) | `backend/app/domain/outcomes.py`, `backend/app/pipeline/settlement.py`, table `decision_outcomes` |
 | Lessons from settled calls + track record (point-in-time) | `backend/app/agents/outcome_review.py` → `AgentContext.outcomes` → recommendation prompt |
 | Track record read side (API, page, card) | `backend/app/api/v1/endpoints/outcomes.py`, `GET /symbols/{symbol}/outcomes`, `frontend/src/components/features/outcomes/`, `stocks/track-record-card.tsx` |
+| "New since the annual report" on the stock page: read from the local ragy service (off unless `RAGY_URL` is set). For a person only: it leans to bad news, so it must never enter `AgentContext` or a prompt | `backend/app/providers/filing_news.py`, `GET /symbols/{symbol}/filing-news`, `stocks/filing-news-card.tsx` |
 | Point-in-time providers (runs of a past date: no data from after it) | `backend/app/providers/point_in_time.py`, applied by `AgentRunner(as_of=)` when the orchestrator runs a date before today |
 | Plans for larger features | `docs/plans/` |
 | Improving one agent: the loop, the agent card, the journal | `docs/agent-improvement-loop.md`, `backend/app/ops/agent_card.py` (`scripts.agent_card`), `docs/agent-journal.md` |

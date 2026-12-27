@@ -11,6 +11,7 @@ import type {
   LLMUsageReport,
   PriceHistory,
   Recommendation,
+  SymbolFilingNews,
   SymbolOverview,
   SymbolTrackRecord,
   TrackRecordReport,
@@ -319,4 +320,12 @@ export const exposure: Exposure = {
   },
   actions: [{ action: "SELL", value: 5200, weight: 50.99, symbols: ["MSFT"] }],
   changed: [{ symbol: "MSFT", action: "SELL", previous: "HOLD", run_date: "2026-11-13" }],
+}
+
+export const filingNews: SymbolFilingNews = {
+  symbol: "AAPL", status: "ready", since: "2026-02-23", checked_at: "2026-10-23T12:00:00Z", unconfirmed: 1,
+  lines: [1, 2, 3, 4, 5, 6].map((n) => ({
+    date: `2026-09-0${n}`, form: "8-K", text: `New fact number ${n}.`, quotes: [`words of the filing ${n}`],
+    url: `https://www.sec.gov/Archives/${n}.htm`,
+  })),
 }

@@ -34,6 +34,7 @@ const symbols: SymbolRepository = {
   getResults: jest.fn(),
   getPrices: jest.fn(),
   getOutcomes: jest.fn(),
+  getFilingNews: jest.fn(),
 }
 
 describe("PortfolioSummary", () => {
