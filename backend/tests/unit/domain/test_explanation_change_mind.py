@@ -51,10 +51,11 @@ def test_sixteen_with_an_analyst_at_two_points() -> None:
     )
     said = _said(stored)
     assert said["distance"].filled() == (
-        "הציון רחוק 1.0 נקודות מהסף +15. אם הציון היה מגיע לסף הזה, הכלל היה אומר החזקה."
+        "הציון רחוק 1.0 נקודות מהסף לקנייה, +15. "
+        "אם הציון היה מגיע לסף הזה, הקריאה לפי הציון לבדו הייתה משתנה להחזקה."
     )
     assert said["analyst.broad_analysis"].filled() == (
-        "אם סוכן סקירת החברה לבדו היה ניטרלי, הכלל היה אומר החזקה."
+        "אם רק סוכן סקירת החברה היה ניטרלי, לפי הציון לבדו הקריאה הייתה משתנה להחזקה."
     )
     assert "analyst.financial_history" in said
     assert "decided_by" not in said
@@ -64,7 +65,7 @@ def test_sixteen_with_an_analyst_at_two_points() -> None:
 @pytest.mark.unit
 def test_minus_sixteen() -> None:
     said = _said(_with_score(-16))
-    assert said["distance"].filled().startswith("הציון רחוק 1.0 נקודות מהסף -15.")
+    assert said["distance"].filled().startswith("הציון רחוק 1.0 נקודות מהסף למכירה, -15.")
     assert "החזקה" in said["distance"].text
     assert "analyst.financial_history" in said
 
@@ -73,8 +74,8 @@ def test_minus_sixteen() -> None:
 @pytest.mark.parametrize(("score", "beyond"), [(15.0, "קנייה"), (-15.0, "מכירה")])
 def test_exactly_on_a_limit_is_a_hold(score: float, beyond: str) -> None:
     distance = _said(_with_score(score))["distance"]
-    assert distance.filled().startswith(f"הציון נמצא בדיוק על הסף {score:+.0f}.")
-    assert "עדיין אומר החזקה" in distance.text
+    assert distance.filled().startswith(f"הציון נמצא בדיוק על הסף ל{beyond}, {score:+.0f}.")
+    assert "היא עדיין החזקה" in distance.text
     assert distance.text.endswith(f"ל{beyond}.")
 
 
@@ -101,16 +102,20 @@ def test_an_active_risk_cap() -> None:
     assert "מגבלת הסיכון" in said["decided_by"].text
     assert next(iter(said)) == "decided_by"
     # +15 changes nothing under the cap: the limit that does is the other one
-    assert said["distance"].filled().startswith("הציון רחוק 33.0 נקודות מהסף -15.")
-    assert "risk_cap" in said
-    assert said["analyst.risk"].text.endswith("הכלל היה אומר קנייה.")
+    assert said["distance"].filled().startswith("הציון רחוק 33.0 נקודות מהסף למכירה, -15.")
+    assert "לפי הציון ומגבלת הסיכון" in said["distance"].text
+    assert said["risk_cap"].text == (
+        "לפי הציון לבדו הקריאה הייתה קנייה, אבל מגבלת הסיכון חוסמת אותה, "
+        "כי סוכן הסיכונים שלילי בביטחון גבוה."
+    )
+    assert said["analyst.risk"].text.endswith("הקריאה הייתה משתנה לקנייה.")
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
     ("action", "capped", "who"),
     [
-        ("SELL", False, "קבע המודל, ולא הכלל"),
+        ("SELL", False, "קבע המודל, ולא הציון"),
         ("HOLD", True, "קבעו מגבלת הסיכון או המודל"),
     ],
 )
@@ -120,6 +125,15 @@ def test_the_first_sentence_says_who_decided(action: str, capped: bool, who: str
     said = _said({**stored, "action": action, "risk_override_applied": capped})
     assert next(iter(said)) == "decided_by"
     assert who in said["decided_by"].text
+
+
+@pytest.mark.unit
+def test_an_active_cap_below_the_buy_limit_says_it_would_block() -> None:
+    said = _said(_with_score(20, risk=("bearish", 80)))  # +8 after the risk analyst
+    assert said["risk_cap"].filled() == (
+        "מגבלת הסיכון פעילה, כי סוכן הסיכונים שלילי בביטחון גבוה. "
+        "גם אם הציון יעבור את הסף לקנייה, +15, היא תחסום קנייה."
+    )
 
 
 @pytest.mark.unit
@@ -134,7 +148,9 @@ def test_three_analysts_are_too_little_data_and_nothing_else_is_said() -> None:
 @pytest.mark.unit
 def test_no_single_analyst() -> None:
     said = _said(_with_score(60))
-    assert said["no_single_analyst"].text.startswith("אף סוכן לבדו")
+    assert said["no_single_analyst"].text == (
+        "אף סוכן לבדו לא היה משנה את הקריאה שלפי הציון לבדו, גם אם היה ניטרלי."
+    )
     assert not [k for k in said if k.startswith("analyst.")]
 
 
@@ -201,7 +217,7 @@ def test_an_analyst_without_a_hebrew_name_is_a_figure() -> None:
         if row["agent"] == "financial_history":
             row["agent"] = "new_agent"
     sentence = _said(stored)["analyst.new_agent"]
-    assert sentence.text.startswith("אם סוכן {name} לבדו")
+    assert sentence.text.startswith("אם רק סוכן {name} היה ניטרלי")
     assert sentence.figures[0].value == "new_agent"
 
 
@@ -213,7 +229,7 @@ def test_every_variant_starts_in_hebrew_and_fills_every_slot() -> None:
         for sentence in _said(stored).values():
             text = sentence.filled()
             assert "א" <= text[0] <= "ת", text
-            assert "{" not in text and "--" not in text, text
+            assert "{" not in text and "--" not in text and "הכלל" not in text, text
 
 
 @pytest.mark.unit

@@ -41,6 +41,7 @@ QUESTION = "change_mind"
 # More analysts than this and only the heaviest are named, with the count
 ANALYSTS_NAMED = 3
 _SIGNALS = ("bullish", "bearish", "neutral")
+_LIMIT_WORDS = {BUY_THRESHOLD: "הסף לקנייה", SELL_THRESHOLD: "הסף למכירה"}
 _AGENT_ID = re.compile(r"^[a-z_]+$")
 
 
@@ -160,14 +161,10 @@ def change_mind(results: Results, today: date) -> list[Sentence]:
     sentences = []
     action = next(a for a in get_args(Action) if a == stored.get("action"))
     if call.code in ("risk_cap", "model") or action != breakdown.rule_action():
-        sentences.append(_who_decided(recommendation, call.code, action))
+        sentences.append(_who_decided(recommendation, breakdown, call.code, action))
     sentences.append(_distance(recommendation, breakdown))
     if breakdown.cap_active:
-        text = (
-            "מגבלת הסיכון פעילה: כל עוד סוכן הסיכונים שלילי בביטחון גבוה, "
-            "הכלל לא אומר קנייה, גם מעל הסף."
-        )
-        sentences.append(_say(recommendation, "risk_cap", "neutral", text))
+        sentences.append(_cap(recommendation, breakdown))
     sentences.extend(_analysts(recommendation, breakdown))
     sentences.append(report)
     return sentences
@@ -185,16 +182,37 @@ def _say(
     return Sentence(f"{QUESTION}.{finding}", agent, data_date, tone, text, figures)
 
 
-def _who_decided(recommendation: StoredResult, code: str, action: Action) -> Sentence:
+def _basis(breakdown: Breakdown) -> str:
+    """What the distance and the analysts are measured by, in the reader's words."""
+    return "לפי הציון ומגבלת הסיכון" if breakdown.cap_active else "לפי הציון לבדו"
+
+
+def _who_decided(
+    recommendation: StoredResult, breakdown: Breakdown, code: str, action: Action
+) -> Sentence:
     capped = recommendation.result.get("risk_override_applied") is True
     if code == "risk_cap":
         who = "קבעה מגבלת הסיכון, ולא הציון"
     elif capped and action == "HOLD":  # as call.py: the stored result can't tell them apart
         who = "קבעו מגבלת הסיכון או המודל, ולא הציון"
     else:
-        who = "קבע המודל, ולא הכלל"
-    text = f"את הקריאה הנוכחית {who}. מה שכתוב כאן על המרחק ועל הסוכנים מתאר רק את הכלל."
+        who = "קבע המודל, ולא הציון"
+    about = "את הציון ואת מגבלת הסיכון" if breakdown.cap_active else "רק את הציון"
+    text = f"את הקריאה הנוכחית {who}. מה שכתוב כאן על המרחק ועל הסוכנים מתאר {about}."
     return _say(recommendation, "decided_by", "neutral", text)
+
+
+def _cap(recommendation: StoredResult, breakdown: Breakdown) -> Sentence:
+    why = "כי סוכן הסיכונים שלילי בביטחון גבוה"
+    limit = _limit("limit", BUY_THRESHOLD)
+    if breakdown.score() > BUY_THRESHOLD:
+        text = f"לפי הציון לבדו הקריאה הייתה קנייה, אבל מגבלת הסיכון חוסמת אותה, {why}."
+        return _say(recommendation, "risk_cap", "neutral", text)
+    text = (
+        f"מגבלת הסיכון פעילה, {why}. "
+        f"גם אם הציון יעבור את {_LIMIT_WORDS[BUY_THRESHOLD]}, {{limit}}, היא תחסום קנייה."
+    )
+    return _say(recommendation, "risk_cap", "neutral", text, limit)
 
 
 def _points(distance: float) -> Figure:
@@ -216,49 +234,54 @@ def _distance(recommendation: StoredResult, breakdown: Breakdown) -> Sentence:
     points = _points(first.distance)
     if len(limits) == 2:
         text = (
-            f"הציון רחוק {{distance}} {points.unit} משני הספים, {{buy}} וגם {{sell}}. "
-            "רק מעבר לאחד מהם הכלל היה אומר קנייה או מכירה."
+            f"הציון רחוק {{distance}} {points.unit} משני הספים: "
+            f"{_LIMIT_WORDS[BUY_THRESHOLD]}, {{buy}}, ו{_LIMIT_WORDS[SELL_THRESHOLD]}, {{sell}}. "
+            f"רק מעבר לאחד מהם הקריאה {_basis(breakdown)} הייתה משתנה, לקנייה או למכירה."
         )
         figures = (points, _limit("buy", BUY_THRESHOLD), _limit("sell", SELL_THRESHOLD))
         return _say(recommendation, "distance", "neutral", text, *figures)
 
     word = ACTION_WORDS[first.action]
     limit = _limit("limit", first.value)
+    name = _LIMIT_WORDS[first.value]
+    basis = _basis(breakdown)
     if first.distance == 0:
         text = (
-            f"הציון נמצא בדיוק על הסף {{limit}}. כאן הכלל עדיין אומר {ACTION_WORDS[current]}, "
-            f"וכל צעד מעבר לסף היה משנה את זה ל{word}."
+            f"הציון נמצא בדיוק על {name}, {{limit}}. כאן הקריאה {basis} היא עדיין "
+            f"{ACTION_WORDS[current]}, וכל צעד מעבר לסף היה משנה אותה ל{word}."
         )
         return _say(recommendation, "distance", "neutral", text, limit)
-    then = (
-        f"רק מעבר לסף הזה הכלל היה אומר {word}."
-        if current == "HOLD"
-        else f"אם הציון היה מגיע לסף הזה, הכלל היה אומר {word}."
+    when = "רק מעבר לסף הזה" if current == "HOLD" else "אם הציון היה מגיע לסף הזה,"
+    text = (
+        f"הציון רחוק {{distance}} {points.unit} מ{name}, {{limit}}. "
+        f"{when} הקריאה {basis} הייתה משתנה ל{word}."
     )
-    text = f"הציון רחוק {{distance}} {points.unit} מהסף {{limit}}. {then}"
     return _say(recommendation, "distance", "neutral", text, points, limit)
 
 
 def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Sentence]:
     found = changing_analysts(breakdown)
+    basis = _basis(breakdown)
     if not found:
-        text = "אף סוכן לבדו לא היה משנה את מה שהכלל אומר, גם אם היה ניטרלי."
+        of = basis.replace("לפי", "שלפי", 1)
+        text = f"אף סוכן לבדו לא היה משנה את הקריאה {of}, גם אם היה ניטרלי."
         return [_say(recommendation, "no_single_analyst", "neutral", text)]
     sentences = []
     for agent, action in found[:ANALYSTS_NAMED]:
         words = AGENT_WORDS.get(agent)
         name = None if words else provider_text("name", agent)
         text = (
-            f"אם סוכן {words or '{name}'} לבדו היה ניטרלי, "
-            f"הכלל היה אומר {ACTION_WORDS[action]}."
+            f"אם רק סוכן {words or '{name}'} היה ניטרלי, "
+            f"{basis} הקריאה הייתה משתנה ל{ACTION_WORDS[action]}."
         )
         figures = (name,) if name else ()
         sentences.append(
             _say(recommendation, f"analyst.{agent}", "neutral", text, *figures, agent=agent)
         )
     if len(found) > ANALYSTS_NAMED:
+        of = basis.replace("לפי", "שלפי", 1)
         text = (
-            "יש {count} סוכנים שכל אחד מהם לבדו היה משנה את מה שהכלל אומר. "
+            f"יש {{count}} סוכנים שכל אחד מהם לבדו היה משנה את הקריאה {of}. "
             "מוצגים שלושת בעלי המשקל הגדול."
         )
         count = whole("count", len(found))
