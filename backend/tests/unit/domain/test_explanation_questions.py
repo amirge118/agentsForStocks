@@ -12,6 +12,8 @@ from app.domain.explanations.questions import (
     company_questions,
 )
 from app.domain.explanations.sentence import Sentence
+from app.domain.fundamentals import vote
+from app.domain.valuation import MAX_GROWTH, growth_estimate
 from tests.unit.domain.explanation_cases import RUN, TODAY
 
 
@@ -85,17 +87,17 @@ LIMITS = [
     ("risk", {"debt_to_equity": 0.0}, "risk.debt", "good", "נמוך"),
     ("risk", {"debt_to_equity": -2.0}, "risk.debt", "bad", "שלילי"),
     ("risk", {"current_ratio": 1.5}, "risk.current_ratio", "good", "היטב"),
-    ("risk", {"current_ratio": 1.49}, "risk.current_ratio", "neutral", "בקושי"),
-    ("risk", {"current_ratio": 1.0}, "risk.current_ratio", "neutral", "בקושי"),
+    ("risk", {"current_ratio": 1.49}, "risk.current_ratio", "neutral", "בלי מרווח גדול"),
+    ("risk", {"current_ratio": 1.0}, "risk.current_ratio", "neutral", "בלי מרווח גדול"),
     ("risk", {"current_ratio": 0.99}, "risk.current_ratio", "bad", "לא מספיקים"),
     ("risk", {"beta": 1.31}, "risk.beta", "bad", "יותר מהשוק"),
     ("risk", {"beta": 1.3}, "risk.beta", "neutral", "כמו השוק"),
     ("risk", {"beta": 0.8}, "risk.beta", "neutral", "כמו השוק"),
     ("risk", {"beta": 0.79}, "risk.beta", "good", "פחות מהשוק"),
-    ("technicals", _technicals(0.2), "now.trend", "good", "עלייה"),
-    ("technicals", _technicals(0.19), "now.trend", "neutral", "בלי כיוון"),
-    ("technicals", _technicals(-0.19), "now.trend", "neutral", "בלי כיוון"),
-    ("technicals", _technicals(-0.2), "now.trend", "bad", "ירידה"),
+    ("technicals", _technicals(0.2), "now.trend", "good", "כלפי מעלה"),
+    ("technicals", _technicals(0.19), "now.trend", "neutral", "לאף כיוון"),
+    ("technicals", _technicals(-0.19), "now.trend", "neutral", "לאף כיוון"),
+    ("technicals", _technicals(-0.2), "now.trend", "bad", "כלפי מטה"),
     (
         "market_scanner",
         {"metrics": {"price_vs_sma20_pct": 0.1}},
@@ -162,7 +164,7 @@ def test_margin_swing_limits(variance: float, tone: str, word: str) -> None:
 )
 def test_factor_count(positive: int, tone: str) -> None:
     factors = [
-        {"signal": "bullish" if i < positive else "neutral", "detail": "x"} for i in range(4)
+        {"signal": "bullish" if i < positive else "bearish", "detail": "x"} for i in range(4)
     ]
     found = _say("fundamentals", {"factors": factors}, "business.factors")
     assert found.tone == tone
@@ -211,6 +213,8 @@ MISSING = [
         "price.multiples",
     ),
     ("earnings", {"next_earnings": "2026-12-26"}, "now.next_report"),
+    ("risk", {"current_ratio": 0.0}, "risk.current_ratio"),
+    ("risk", {"beta": 0.0}, "risk.beta"),
 ]
 
 
@@ -229,7 +233,7 @@ def test_a_missing_figure_is_no_data_and_never_zero(
 @pytest.mark.unit
 def test_the_reason_names_the_empty_inputs_the_run_recorded() -> None:
     result = {"data_gaps": ["ratios", "balance"]}
-    assert _say("risk", result, "risk.debt").text.endswith("כי לא התקבלו: היחסים הפיננסיים.")
+    assert _say("risk", result, "risk.debt").text.endswith("כי חסרים: היחסים הפיננסיים.")
     # a gap that this figure doesn't depend on isn't offered as its reason
     assert _say("risk", result, "risk.beta").text.endswith("מול השוק.")
 
@@ -300,7 +304,7 @@ def test_a_reused_result_shows_the_day_it_was_produced() -> None:
 
 
 def _multiples(signal: str) -> dict[str, Any]:
-    return {"factors": [{"name": "valuation", "signal": signal, "detail": "P/E=20"}]}
+    return {"factors": [{"name": "valuation", "signal": signal, "detail": "P/E=20 P/B=2"}]}
 
 
 @pytest.mark.unit
@@ -388,7 +392,7 @@ AS_SHOWN = [
     ("risk", {"current_ratio": 1.496}, "risk.current_ratio", "1.50", "היטב"),
     ("risk", {"beta": 0.796}, "risk.beta", "0.80", "כמו השוק"),
     ("risk", {"beta": 1.304}, "risk.beta", "1.30", "כמו השוק"),
-    ("technicals", _technicals(0.196), "now.trend", "+0.20", "עלייה"),
+    ("technicals", _technicals(0.196), "now.trend", "+0.20", "כלפי מעלה"),
 ]
 
 
@@ -437,3 +441,106 @@ def test_factors_say_the_total_and_mention_missing_ones_only_when_there_are() ->
     factors = [{"signal": "bullish", "detail": "x"}] * 4
     found = _say("fundamentals", {"factors": factors}, "business.factors")
     assert found.filled().endswith("מספר המדדים החיוביים הוא 4 מתוך 4.")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("rate", [0.0, MAX_GROWTH])
+@pytest.mark.parametrize("implied", [-0.05, 0.4])
+def test_a_growth_rate_on_a_bound_is_not_compared(rate: float, implied: float) -> None:
+    result = _valuation(growth_rate=rate, implied_growth=implied)
+    found = _say("valuation", result, "price.implied_growth")
+    assert found.tone == "neutral"
+    assert "מגביל את ההנחה" in found.text
+    assert "זה יותר" not in found.text and "זה פחות" not in found.text
+    assert [f.display for f in found.figures][1:] == ["0.0%", "25.0%"]
+
+
+@pytest.mark.unit
+def test_the_bounds_are_the_valuation_models() -> None:
+    shrinking = growth_estimate({}, [80.0, 100.0, 120.0])
+    fast = growth_estimate({}, [300.0, 200.0, 100.0])
+    assert (shrinking.rate, fast.rate) == (0.0, MAX_GROWTH)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("info", "named"),
+    [
+        ({"trailingPE": 9.0, "priceToSalesTrailing12Months": 1.0}, "לרווח ולמכירות"),
+        ({"trailingPE": 9.0, "priceToBook": 1.0}, "לרווח ולהון"),
+        (
+            {"trailingPE": 9.0, "priceToBook": 1.0, "priceToSalesTrailing12Months": 1.0},
+            "לרווח, להון ולמכירות",
+        ),
+        ({"trailingPE": 9.0}, None),
+        # A loss maker with negative equity: only the sales multiple says anything
+        ({"trailingPE": -4.0, "priceToBook": -2.0, "priceToSalesTrailing12Months": 12.0}, None),
+        ({}, None),
+    ],
+)
+def test_only_the_known_multiples_are_named(info: dict, named: str | None) -> None:
+    stored = {"factors": [vars(f) for f in vote(info).factors]}
+    found = _say("fundamentals", stored, "price.multiples")
+    if named is None:
+        assert (found.tone, found.figures) == ("no_data", ())
+        assert "פחות משניים" in found.text
+    else:
+        assert f"מכפילי המחיר, {named}," in found.text
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "factors",
+    [
+        # nothing is negative: not a bad picture
+        [{"signal": "neutral", "detail": "x"}] * 4,
+        # a negative one, but not every factor has data
+        [{"signal": "bearish", "detail": "x"}] * 3 + [{"signal": "neutral", "detail": "(no data)"}],
+    ],
+)
+def test_factors_are_bad_only_with_a_bearish_one_and_all_known(factors: list) -> None:
+    assert _say("fundamentals", {"factors": factors}, "business.factors").tone == "neutral"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("ratio", "lender", "tone", "word"),
+    [
+        (9.0, True, "neutral", "חלק מהעסק"),
+        (0.5, True, "neutral", "חלק מהעסק"),
+        (-2.0, True, "bad", "שלילי"),
+        (9.0, False, "bad", "כבד"),
+    ],
+)
+def test_debt_of_a_lender_is_part_of_the_business(
+    ratio: float, lender: bool, tone: str, word: str
+) -> None:
+    results = {
+        "risk": StoredResult(RUN, {"debt_to_equity": ratio}),
+        "valuation": StoredResult(RUN, _valuation(cash_flow_dcf_fits=not lender)),
+    }
+    risk = dict(company_questions("JPM", results, TODAY))["risk"]
+    assert risk[0].id == "risk.debt"
+    assert (risk[0].tone, word in risk[0].text) == (tone, True), risk[0].text
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("agent", "result", "sentence_id"),
+    [
+        ("risk", {"debt_to_equity": None}, "risk.debt"),
+        ("risk", {"current_ratio": None}, "risk.current_ratio"),
+        ("risk", {"beta": None}, "risk.beta"),
+        (
+            "sentiment",
+            {"insider": {"signal": "neutral", "detail": "No insider trade data"}},
+            "now.insiders",
+        ),
+        ("institutional", {"direction": "unknown"}, "now.institutions"),
+        ("earnings", {"next_earnings": "Unknown"}, "now.next_report"),
+    ],
+)
+def test_the_reason_when_only_the_provider_can_be_behind_it(
+    agent: str, result: dict, sentence_id: str
+) -> None:
+    assert _say(agent, result, sentence_id).text.endswith("כי ספק הנתונים לא החזיר אותו.")
