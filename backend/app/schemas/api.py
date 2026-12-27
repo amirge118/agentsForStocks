@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.agents.recommendation import ComplianceView, ContributionView, RecommendationResult
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
-from app.domain.outcomes import AgentTrack, SettledCall, TrackStats
+from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
 from app.domain.portfolio import Kind
 from app.domain.scoring import Action
 from app.domain.signals import SignalLabel
@@ -246,22 +246,33 @@ class LLMProviderOut(BaseModel):
 
 
 class TrackStatsOut(BaseModel):
-    """Settled calls, how many were right, and what following them earned vs the benchmark."""
+    """
+    The evidence behind a group of settled calls. A call is independent when its window
+    doesn't overlap the last counted one on that symbol; the rates use only those, and
+    are None below 30 independent calls over 8 market periods.
+    """
 
-    calls: int
-    hits: int
-    hit_rate: float | None = Field(description="hits / calls (0-1); None without calls")
+    daily_rows: int = Field(description="Every settled daily call in the group")
+    calls: int = Field(description="Independent calls")
+    hits: int = Field(description="Independent calls that were right")
+    periods: int = Field(
+        description="Blocks of `horizon` trading sessions that the independent calls cover"
+    )
+    hit_rate: float | None = Field(description="hits / calls (0-1); None without enough calls")
     mean_alpha_captured: float | None = Field(
-        description="Mean alpha earned by following each call (long, short or out), as a fraction"
+        description="Mean alpha earned by following each independent call (long, short or out), "
+        "as a fraction; None without enough calls"
     )
 
     @classmethod
-    def from_stats(cls, stats: TrackStats) -> "TrackStatsOut":
+    def from_evidence(cls, found: Evidence) -> "TrackStatsOut":
         return cls(
-            calls=stats.calls,
-            hits=stats.hits,
-            hit_rate=stats.hit_rate,
-            mean_alpha_captured=stats.mean_alpha_captured,
+            daily_rows=found.daily_rows,
+            calls=found.calls,
+            hits=found.hits,
+            periods=found.periods,
+            hit_rate=found.hit_rate,
+            mean_alpha_captured=found.mean_alpha_captured,
         )
 
 
@@ -276,18 +287,18 @@ class AgentTrackRecord(BaseModel):
     by_confidence: list[TrackGroupOut]
 
     @classmethod
-    def from_track(cls, track: AgentTrack) -> "AgentTrackRecord":
-        def groups(items: dict[str, TrackStats]) -> list[TrackGroupOut]:
+    def from_evidence(cls, found: AgentEvidence) -> "AgentTrackRecord":
+        def groups(items: dict[str, Evidence]) -> list[TrackGroupOut]:
             return [
-                TrackGroupOut(key=key, **TrackStatsOut.from_stats(s).model_dump())
-                for key, s in items.items()
+                TrackGroupOut(key=key, **TrackStatsOut.from_evidence(e).model_dump())
+                for key, e in items.items()
             ]
 
         return cls(
-            agent=track.agent,
-            overall=TrackStatsOut.from_stats(track.overall),
-            by_signal=groups(track.by_signal),
-            by_confidence=groups(track.by_confidence),
+            agent=found.agent,
+            overall=TrackStatsOut.from_evidence(found.overall),
+            by_signal=groups(found.by_signal),
+            by_confidence=groups(found.by_confidence),
         )
 
 
@@ -310,9 +321,10 @@ class OutcomeCallOut(BaseModel):
     alpha: float
     hit: bool
     benchmark: str
+    counted: bool = Field(description="One of the independent calls behind `overall`")
 
     @classmethod
-    def from_call(cls, call: SettledCall) -> "OutcomeCallOut":
+    def from_call(cls, call: SettledCall, *, counted: bool) -> "OutcomeCallOut":
         return cls(
             decision_date=call.decision_date,
             exit_date=call.exit_date,
@@ -323,6 +335,7 @@ class OutcomeCallOut(BaseModel):
             alpha=call.alpha,
             hit=call.hit,
             benchmark=call.benchmark,
+            counted=counted,
         )
 
 

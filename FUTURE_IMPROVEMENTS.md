@@ -95,6 +95,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Valuation: the model's confidence can exceed the rule's by far (GOOG, 2026-11-04: +21% margin, rule 42%, model 85%). Measure it on settled outcomes before limiting it [PRIORITY: MED]
 - [ ] Agent card on the dashboard (`/agents/<name>`), from the same `build_card` [PRIORITY: LOW]
 - [ ] Run the outcome eval suite live once a few weeks of recommendations have settled — the baseline for every later prompt / model change [PRIORITY: HIGH]
+- [ ] The recommendation prompt and the outcome review still count every daily row ("right N of M"): count independent calls there too (T-32 did the API and the pages; a prompt change needs an eval report) [PRIORITY: MED]
+- [ ] Market periods use the NYSE holiday rules (`domain/market_calendar.py`), which don't know one-off closures; take the sessions from stored benchmark prices if a period boundary ever matters [PRIORITY: LOW]
 - [ ] Run backtest A once a few weeks have settled; change weights only on a clear out-of-sample win. Includes the weight-0 agents (fundamentals / technicals / sentiment / market_scanner) [PRIORITY: HIGH]
 - [ ] One live model baseline (needs `ANTHROPIC_API_KEY`): the free chain and free_gemini presets vs claude-haiku-5-5 / claude-sonnet-5-5, `--repeats 3 --judge`; then decide the default provider and models [PRIORITY: HIGH]
 - [ ] Decide on the ready experiments with that eval, and make the winners defaults: prompts_v2, haiku55, rule_based_quant (−2 calls per symbol), skills per agent, cheap_alt_news [PRIORITY: MED]

@@ -9,7 +9,9 @@ export default function TrackRecordPage() {
         <CardTitle>Track record</CardTitle>
         <CardDescription>
           How each agent&apos;s calls turned out against the benchmark. A bullish call is right
-          when the stock beat it, bearish when it lagged, neutral when it stayed close.
+          when the stock beat it, bearish when it lagged, neutral when it stayed close. Counts are
+          of independent calls (windows that don&apos;t overlap); a percentage needs 30 of them over
+          8 market periods.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
