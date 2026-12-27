@@ -1,7 +1,7 @@
 import { Ltr, Original } from "@/components/ui/bidi"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
-import type { CallExplanation, ReasonCode } from "@/types/api"
+import type { CallExplanation } from "@/types/api"
 
 /** The backend's sentence: Hebrew as it is, anything else marked as original English. */
 function ExplanationText({ text, className }: { text: string; className?: string }) {

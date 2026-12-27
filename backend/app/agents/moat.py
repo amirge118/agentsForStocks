@@ -51,7 +51,7 @@ def _margin_holds(data: MoatData, result: MoatResult, consensus: Consensus) -> C
         return NoClaim("gross_margin", "no gross margin reported (the average isn't positive)")
     latest = data.ratios[0] if data.ratios else {}
     margin = number(latest.get("grossProfitMargin"))
-    if margin is None:
+    if margin is None or margin <= 0:  # 0 is the provider's "not reported" here too
         return NoClaim("gross_margin", "no gross margin for the latest fiscal year")
     return annual_claim(
         "gross_margin",

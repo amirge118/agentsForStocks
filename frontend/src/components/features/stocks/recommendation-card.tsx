@@ -3,7 +3,7 @@
 import { ActionBadge } from "@/components/features/stocks/action-badge"
 import { ActionWord } from "@/components/features/stocks/action-word"
 import { SignalText } from "@/components/features/stocks/signal-text"
-import { English, Ltr, Original, OriginalMark, Term } from "@/components/ui/bidi"
+import { English, Ltr, OriginalMark, Term } from "@/components/ui/bidi"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError } from "@/lib/api/client"

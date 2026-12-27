@@ -4,12 +4,12 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from app.agents.base import Agent, AnalysisResult, Judgement, quant_fallback
 from app.agents.contracts import NO_DATA_MAX_CONFIDENCE
 from app.agents.evidence import Figure, Label
-from app.agents.formatting import billions, knowledge_block, pct
+from app.agents.formatting import billions, knowledge_block, pct, signed_pct
 from app.agents.registry import register_agent
 from app.domain.claims import ClaimDraft, Consensus, NoClaim, annual_claim, number
 from app.domain.valuation import (
@@ -39,14 +39,21 @@ class ValuationResult(AnalysisResult):
     earnings_power_value: float | None
     ev_ebitda_value: float | None
     avg_intrinsic_value: float
-    margin_of_safety: float
-    market_cap: float
+    margin_of_safety: float | None  # None: no market cap or no intrinsic value
+    market_cap: float  # 0 = unknown
     growth_rate: float
     growth_source: str
     discount_rate: float
     implied_growth: float | None
     cash_flow_dcf_fits: bool = True
     evidence: ValuationEvidence | None = None  # None: stored before evidence was collected
+
+    @model_validator(mode="after")
+    def _no_margin_without_a_market_cap(self) -> "ValuationResult":
+        """Results stored before the margin could be null hold 0.0 here."""
+        if self.market_cap <= 0:
+            self.margin_of_safety = None
+        return self
 
 
 @dataclass(frozen=True)
@@ -57,11 +64,17 @@ class ValuationData:
     fmp_income: list[dict]
 
 
+def _is_implausible(margin_of_safety: float | None) -> bool:
+    return margin_of_safety is not None and margin_of_safety > IMPLAUSIBLE_MARGIN_OF_SAFETY
+
+
 def _signal_matches_margin_of_safety(data: object, result: "ValuationResult") -> str | None:
     """The prompt's rule: bullish only with a clear margin of safety, bearish when overvalued."""
     if result.avg_intrinsic_value <= 0:
         return None  # nothing to compare against — covered by data gaps
     mos = result.margin_of_safety
+    if mos is None:
+        return None if result.signal == "neutral" else f"{result.signal} with no margin of safety"
     if result.signal == "bullish" and mos <= MARGIN_OF_SAFETY_THRESHOLD:
         return f"bullish with a margin of safety of {mos:+.0%} (rule: > +20%)"
     if result.signal == "bearish" and mos > 0:
@@ -70,7 +83,7 @@ def _signal_matches_margin_of_safety(data: object, result: "ValuationResult") ->
 
 
 def _margin_of_safety_is_plausible(data: object, result: "ValuationResult") -> str | None:
-    if result.margin_of_safety > IMPLAUSIBLE_MARGIN_OF_SAFETY:
+    if _is_implausible(result.margin_of_safety):
         return (
             f"margin of safety of {result.margin_of_safety:+.0%}: "
             "a gap this wide is more often a bad input or assumption than a bargain"
@@ -85,7 +98,7 @@ def _no_intrinsic_value(result: "ValuationResult") -> tuple[float, str] | None:
 
 
 def _model_doesnt_hold(result: "ValuationResult") -> tuple[float, str] | None:
-    if result.margin_of_safety > IMPLAUSIBLE_MARGIN_OF_SAFETY:
+    if _is_implausible(result.margin_of_safety):
         return UNRELIABLE_MODEL_MAX_CONFIDENCE, "an implausibly wide margin of safety"
     if not result.cash_flow_dcf_fits:
         return UNRELIABLE_MODEL_MAX_CONFIDENCE, "a cash-flow DCF fits lenders and insurers poorly"
@@ -99,11 +112,13 @@ def _growth_the_dcf_assumes(
     unfit = _no_intrinsic_value(result) or _model_doesnt_hold(result)
     if unfit is not None:
         return NoClaim("revenue_growth", unfit[1])
+    if result.margin_of_safety is None:
+        return NoClaim("revenue_growth", "no market cap: whether the model fits can't be checked")
     if result.dcf.get("base", 0.0) <= 0:
         return NoClaim("revenue_growth", "no cash-flow DCF: it assumed no growth")
     latest, previous = [*data.fmp_income[:2], {}, {}][:2]
     revenue, before = number(latest.get("revenue")), number(previous.get("revenue"))
-    if revenue is None or before is None or before <= 0:
+    if revenue is None or before is None or min(revenue, before) <= 0:
         return NoClaim("revenue_growth", "no revenue for the last two fiscal years")
     return annual_claim(
         "revenue_growth",
@@ -143,10 +158,17 @@ class ValuationAgent(Agent[ValuationData, ValuationResult]):
             with_fmp_fallbacks(data.info, data.fmp_cash_flow, data.fmp_profile),
             revenues=[row.get("revenue") for row in data.fmp_income],
         )
-        if v.margin_of_safety > IMPLAUSIBLE_MARGIN_OF_SAFETY:
+        if v.margin_of_safety is None and v.avg_intrinsic_value > 0:
+            # No market cap: nothing to hold the estimate against, so nothing to judge
+            judgement: Judgement = LLMSignal(
+                signal="neutral",
+                confidence=0.0,
+                reasoning="No market cap to compare the intrinsic value with, so no signal.",
+            )
+        elif _is_implausible(v.margin_of_safety):
             # The DCF doesn't fit this company (tiny or negative cash flow, a lender): no
             # signal, and no model call to dress one up — the recommendation reads this text
-            judgement: Judgement = LLMSignal(
+            judgement = LLMSignal(
                 signal="neutral",
                 confidence=UNRELIABLE_MODEL_MAX_CONFIDENCE,
                 reasoning=(
@@ -162,7 +184,7 @@ class ValuationAgent(Agent[ValuationData, ValuationResult]):
         return ValuationResult.from_judgement(
             "Valuation",
             judgement,
-            detail=f"MoS={v.margin_of_safety:+.1%}",
+            detail=f"MoS={signed_pct(v.margin_of_safety)}",
             dcf=v.dcf,
             earnings_power_value=v.earnings_power_value,
             ev_ebitda_value=v.ev_ebitda_value,
@@ -200,7 +222,7 @@ Intrinsic value estimates:
   Average of DCF base and EV/EBITDA: {billions(v.avg_intrinsic_value or None)}
   No-growth value (earnings power): {billions(v.earnings_power_value)}
 
-Margin of safety: {v.margin_of_safety:+.1%} (positive = undervalued)
+Margin of safety: {signed_pct(v.margin_of_safety)} (positive = undervalued)
 Growth the market cap implies (reverse DCF, years 1-5): {pct(v.implied_growth)} \
 vs the company's own {pct(v.growth.rate)}
 Rule-based signal: {v.signal} ({v.confidence:.0f}%)

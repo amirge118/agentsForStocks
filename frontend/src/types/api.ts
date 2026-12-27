@@ -296,7 +296,8 @@ export const ValuationResultSchema = BaseAgentResultSchema.extend({
   earnings_power_value: z.number().nullable().optional(),
   ev_ebitda_value: z.number().nullable(),
   avg_intrinsic_value: z.number(),
-  margin_of_safety: z.number(),
+  // null: no market cap (market_cap 0) or no intrinsic value; older results hold 0
+  margin_of_safety: z.number().nullable(),
   market_cap: z.number(),
   // Fractions: the company's own years 1-5 growth, its discount rate, and the growth
   // the market cap implies (reverse DCF; null when no growth explains the price)
