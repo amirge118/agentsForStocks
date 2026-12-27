@@ -555,7 +555,7 @@
         "type": "object"
       },
       "ExplanationsOut": {
-        "description": "Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's\n`text` has one `{key}` slot per figure; show each `display` left to right.",
+        "description": "Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's\n`text` has one `{key}` slot per figure; show each `display` left to right. A figure\nshown on its own takes its Hebrew `unit` after it.",
         "properties": {
           "call": {
             "$ref": "#/components/schemas/Sentence"
@@ -638,6 +638,17 @@
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
           },
           "value": {
             "anyOf": [

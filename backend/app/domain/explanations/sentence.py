@@ -22,6 +22,9 @@ class Figure:
     key: str
     value: float | str | None
     display: str
+    # Only a unit that is Hebrew words: the sentence has it beside the slot, and a figure
+    # shown on its own needs it. Signs like % and $ stay inside `display`
+    unit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -91,10 +94,10 @@ def day(key: str, value: date) -> Figure:
     return Figure(key, value.isoformat(), f"{value:%d.%m.%Y}")
 
 
-def money(key: str, billions: float) -> tuple[Figure, str]:
+def money(key: str, billions: float) -> Figure:
     """
-    The number alone, and its Hebrew unit for the text: Hebrew inside a figure that is
-    set left to right would break.
+    The number alone, with its Hebrew unit apart: Hebrew inside a figure that is set left
+    to right would break.
     """
     if _rounded(billions, 1) >= 1000:
         number_shown, unit = _rounded(billions / 1000, 2), "טריליון"
@@ -102,7 +105,7 @@ def money(key: str, billions: float) -> tuple[Figure, str]:
         number_shown, unit = _rounded(billions, 1), "מיליארד"
     else:
         number_shown, unit = _rounded(billions * 1000, 0), "מיליון"
-    return Figure(key, billions, str(number_shown)), f"{unit} דולר"
+    return Figure(key, billions, str(number_shown), f"{unit} דולר")
 
 
 def provider_text(key: str, value: object) -> Figure | None:

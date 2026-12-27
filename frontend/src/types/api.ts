@@ -62,6 +62,7 @@ export const SentenceSchema = z.object({
       key: z.string(),
       value: z.union([z.number(), z.string()]).nullable(),
       display: z.string(),
+      unit: z.string().nullable().optional(),
     }),
   ),
 })
