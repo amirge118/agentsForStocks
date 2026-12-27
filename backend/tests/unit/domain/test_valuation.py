@@ -160,7 +160,7 @@ def test_summary_signals_by_margin_of_safety() -> None:
     assert fair.margin_of_safety == pytest.approx(0.0)
     # A market cap but no intrinsic estimate is no evidence, not a fair price
     unknown = summarize({"marketCap": 100.0})
-    assert (unknown.signal, unknown.confidence, unknown.margin_of_safety) == ("neutral", 0.0, 0.0)
+    assert (unknown.signal, unknown.confidence, unknown.margin_of_safety) == ("neutral", 0.0, None)
 
 
 @pytest.mark.unit
@@ -188,8 +188,15 @@ def test_no_market_cap_means_no_valuation_not_a_huge_margin_of_safety() -> None:
     info = {"regularMarketPrice": 517.0, "freeCashflow": 7e10, "ebitda": 1.5e11}
     v = summarize(info)
     assert v.avg_intrinsic_value > 0
-    assert (v.market_cap, v.margin_of_safety, v.signal, v.confidence) == (0.0, 0.0, "neutral", 0.0)
+    assert (v.market_cap, v.margin_of_safety, v.signal, v.confidence) == (0.0, None, "neutral", 0.0)
     # With shares, the market cap is price x shares again
     assert summarize({**info, "sharesOutstanding": 7.4e9}).market_cap == pytest.approx(
         517.0 * 7.4e9
     )
+
+
+@pytest.mark.unit
+def test_margin_of_safety_is_unknown_without_both_sides_of_the_comparison() -> None:
+    no_cap = summarize({"freeCashflow": 10e9})
+    assert no_cap.avg_intrinsic_value > 0 and no_cap.margin_of_safety is None
+    assert summarize({"marketCap": 100.0}).margin_of_safety is None  # no intrinsic value
