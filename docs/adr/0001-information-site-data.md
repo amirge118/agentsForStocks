@@ -31,7 +31,8 @@ is the API key on `/api/v1` (`docs/ARCHITECTURE.md` 7.3).
 - **Key:** unique (`symbol`, `agent`, `claim_type`, `run_date`). It also serves the stock page and the "latest claim" lookup by prefix. No
   other index: the table stays at a few thousand rows.
 - **Written once, resolved once.** The migration adds a Postgres `BEFORE UPDATE OR DELETE` row trigger. It allows one change only: from
-  `open` to a final status, touching nothing but the last two rows of the table above. Everything else raises, deletes included. The
+  `open` to a final status, touching nothing but the last two rows of the table above. Everything else raises, deletes included, and a
+  `BEFORE TRUNCATE` statement trigger refuses a truncate. The
   repository offers only `add` (`ON CONFLICT DO NOTHING`) and `resolve` (`UPDATE ... WHERE id = ? AND status = 'open'`; 0 rows means already
   resolved). SQLite tests cover the repository; a `TEST_POSTGRES_URL` test in CI covers the trigger (not tried yet; T-34 proves it). It
   guards against bugs, not against the DB owner.
@@ -39,10 +40,12 @@ is the API key on `/api/v1` (`docs/ARCHITECTURE.md` 7.3).
   with its own `try/except` (the `_record` pattern). An error is logged with symbol and run id and counted; the outcome stays `completed`.
   Agents declare claims as pure functions of `(data, result, consensus)`, beside their `invariants`.
 - **Not written:** on `reused` or `skipped`; when `as_of` is set (a past date must never create a live claim); when the result has
-  `needs_review`; when an input is missing, with the reason logged.
+  `needs_review`; when an input is missing, with the reason logged. An annual claim is also refused when the earnings rows hold an actual
+  dated after the next fiscal year end and up to `run_date`: statements lag the announcement, and a claim can't be corrected.
 - **Reruns.** The first claim of a day stands, also under `--force`. A claim equal to the latest open one (same symbol, agent, type,
-  version, direction, and threshold to 6 decimals) is not repeated; without this the daily valuation agent would write about 250 identical
-  rows a year per symbol.
+  version, direction, threshold to 6 decimals, and `baseline_period`, null equal to null) is not repeated; without this the daily
+  valuation agent would write about 250 identical rows a year per symbol. Why the period and not `due_by`: the same figure expected of the
+  next report is a new claim, while a rescheduled report moves `due_by` and is not.
 - **Consensus known that day.** EPS and revenue both come from one row of `FmpClient.get_earnings_surprises`: the nearest row with no
   actual, dated **after** `run_date`. A row dated today is refused, since the report may already be out. The reader is injected like
   `reported` in `container.py`; it is cached for 6 hours and the same pipeline run already uses it, so a normal run adds no call. Two

@@ -12,6 +12,7 @@ from app.agents.evidence import Day, Figure
 from app.agents.formatting import knowledge_block
 from app.agents.registry import register_agent
 from app.core.clock import market_today
+from app.domain.claims import ClaimDraft, Consensus, NoClaim, versus_consensus
 from app.domain.earnings import (
     QUARTERS_ANALYZED,
     next_earnings_date,
@@ -71,12 +72,20 @@ def _signal_follows_the_record(data: object, result: EarningsResult) -> str | No
     return None
 
 
+def _eps_against_consensus(
+    data: object, result: EarningsResult, consensus: Consensus
+) -> ClaimDraft | NoClaim:
+    return versus_consensus("eps_vs_consensus", "eps", result.signal, consensus)
+
+
 @register_agent(
     "earnings",
     description="Earnings surprise history and market reaction",
     recommendation_weight=5,
     company_only=True,
     invariants=(_signal_follows_the_record,),
+    claims=(_eps_against_consensus,),
+    claims_use_consensus=True,
 )
 class EarningsAgent(Agent[EarningsData, EarningsResult]):
     result_model = EarningsResult

@@ -17,6 +17,7 @@ from app.agents.contracts import when_missing
 from app.agents.evidence import Count, Day, Figure, Label
 from app.agents.formatting import iso_day, knowledge_block, num, plain_number
 from app.agents.registry import register_agent
+from app.domain.claims import ClaimDraft, Consensus, NoClaim, versus_consensus
 from app.domain.financials import yearly_revenue_growth
 from app.llm.untrusted import sanitize, untrusted
 
@@ -68,12 +69,20 @@ class GrowthData:
     income: list[dict]
 
 
+def _revenue_against_consensus(
+    data: object, result: GrowthResult, consensus: Consensus
+) -> ClaimDraft | NoClaim:
+    return versus_consensus("revenue_vs_consensus", "revenue", result.signal, consensus)
+
+
 @register_agent(
     "growth",
     description="Growth outlook from earnings calls and forward estimates (FMP)",
     recommendation_weight=10,
     company_only=True,
     confidence_limits=(when_missing("estimates", NO_ESTIMATES_MAX_CONFIDENCE),),
+    claims=(_revenue_against_consensus,),
+    claims_use_consensus=True,
 )
 class GrowthAgent(Agent[GrowthData, GrowthResult]):
     result_model = GrowthResult
