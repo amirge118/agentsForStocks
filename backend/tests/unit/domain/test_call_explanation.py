@@ -1,11 +1,13 @@
 """The reason a call matches or differs from what the score alone says (T-30)."""
 
 import math
+from datetime import date, datetime
 
 import pytest
 
 from app.domain.explanations.call import explain_call
 from app.domain.scoring import weighted_score
+from app.schemas.api import Recommendation
 
 
 def _explain(action: object, score: object, *, analysts: int = 8, capped: bool = False):
@@ -99,8 +101,80 @@ def test_sentences() -> None:
         "The score alone says HOLD (+9.3). Only 1 analyst reported, too few to rely on it: "
         "a call needs at least 4."
     )
-    assert "(0.0)" not in text("HOLD", 0.0)
-    assert "(+0.0)" in text("HOLD", 0.0)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("score", [0.0, -0.0, -8.9e-16, 8.9e-16, -0.04, 0.04])
+@pytest.mark.parametrize("action", ["BUY", "SELL"])
+def test_a_score_that_rounds_to_zero_has_no_sign_or_direction(action: str, score: float):
+    found = _explain(action, score)
+    assert found is not None
+    assert "(0.0)" in found.text
+    assert found.against_score is False
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("action", "score", "shown"),
+    [
+        ("BUY", 15.04, "BUY (+15.04)"),
+        ("BUY", 15.000000000000002, "BUY (+15.01)"),
+        ("HOLD", 14.96, "HOLD (+14.96)"),
+        ("HOLD", 14.999, "HOLD (+14.99)"),
+        ("HOLD", 15.0, "HOLD (+15.0)"),
+        ("SELL", -15.04, "SELL (-15.04)"),
+        ("HOLD", -15.0, "HOLD (-15.0)"),
+        ("BUY", 15.06, "BUY (+15.1)"),
+    ],
+)
+def test_a_score_off_a_limit_is_never_printed_as_the_limit(action: str, score: float, shown: str):
+    found = _explain(action, score)
+    assert found is not None
+    assert shown in found.text
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("replaced", [False, True])
+def test_a_hold_against_a_sell_score_with_the_cap_names_no_chooser(replaced: bool) -> None:
+    # The model may have answered BUY and been capped: what is stored can't tell
+    found = explain_call(
+        action="HOLD",
+        score=-64.5,
+        analysts_reported=8,
+        risk_override_applied=True,
+        reasoning_replaced=replaced,
+    )
+    assert found is not None
+    assert found.code == "model"
+    assert "model chose" not in found.text
+    assert found.text.startswith(
+        "The score alone says SELL (-64.5). The call was held at HOLD by the risk cap "
+        "or by the model; "
+    )
+    assert ("failed the compliance review" in found.text) is replaced
+    assert found.text.endswith(":")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("status", "replaced"), [("pass", False), ("fail", True)])
+def test_a_stored_row_says_when_its_reason_was_replaced(status: str, replaced: bool) -> None:
+    stored = {
+        "signal": "bearish",
+        "confidence": 60.0,
+        "reasoning": "r",
+        "summary": "s",
+        "action": "SELL",
+        "weighted_score": 9.75,
+        "agents_available": 8,
+        "agents_missing": [],
+        "risk_override_applied": False,
+        "compliance": {"status": status, "findings": [], "original_reasoning": None},
+        "disclaimer": "d",
+        "agent_breakdown": [],
+    }
+    found = Recommendation.from_row("JPM", date(2026, 10, 23), datetime(2026, 10, 23), stored)
+    assert found.explanation is not None
+    assert ("failed the compliance review" in found.explanation.text) is replaced
 
 
 @pytest.mark.unit

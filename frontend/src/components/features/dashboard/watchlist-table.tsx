@@ -134,7 +134,12 @@ export function WatchlistTable() {
                           <ComplianceMarker status={rec.compliance.status} findings={rec.compliance.findings} />
                           <ReviewMarker reasons={rec.needs_review} />
                         </div>
-                        <CallMarker explanation={rec.explanation} reasoning={rec.reasoning} />
+                        <CallMarker
+                          symbol={symbol}
+                          explanation={rec.explanation}
+                          reasoning={rec.reasoning}
+                          heldByCap={rec.risk_override_applied && rec.action === "HOLD"}
+                        />
                         {/* Their own columns are hidden on a phone */}
                         <div className="mt-1 whitespace-normal font-mono text-xs text-muted sm:hidden">
                           {`${formatConfidence(rec.confidence)} · ${formatDate(rec.run_date)}`}

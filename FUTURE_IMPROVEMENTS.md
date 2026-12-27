@@ -19,6 +19,7 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [x] Failed agent runs of the daily job are retried later the same day (`PIPELINE_RETRY_ATTEMPTS` × `PIPELINE_RETRY_DELAY_MINUTES`, default 2 × 30), with everything downstream of them forced
 - [x] A ticker is checked against Yahoo's chart when added to the watchlist: unknown (404) → 422; when Yahoo can't be asked, the well-formed symbol is accepted
 - [x] One pipeline run at a time across processes: a Postgres advisory lock (`PipelineLock`) held by the daily job, its retries and manual runs (a manual run during the daily job gets 409; the daily job waits for a manual run)
+- [ ] A stored recommendation without `compliance` fails validation, so `GET /symbols` answers 500 for the whole watchlist; serve such a row without it, as a missing score or action is (T-30 QA) [PRIORITY: LOW]
 
 ## 2. Go live and verify on real data
 - [x] Deployment ready in the repo: `docs/deploy.md` (server, firewall, DNS, keys, checks, upgrades, restore), `infra/deploy/init-env.sh` (a production `.env` with fresh secrets), profile `https` (Caddy + Let's Encrypt, the only service on the internet; every other port on 127.0.0.1), profile `backup` (a daily `pg_dump`, kept 14 days) — CI checks the Caddyfile, that no port binds 0.0.0.0, and that a backup is written and readable

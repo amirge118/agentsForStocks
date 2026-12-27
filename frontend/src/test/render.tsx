@@ -3,6 +3,7 @@ import { render, type RenderResult } from "@testing-library/react"
 import type { ReactElement } from "react"
 
 import { Toaster } from "@/components/ui/toaster"
+import type { SymbolRepository } from "@/lib/api/repositories"
 import { RepositoryProvider, type Repositories } from "@/lib/api/repository-context"
 
 /** Render with a fresh QueryClient (no retries) and in-memory repositories. */
@@ -22,6 +23,19 @@ export function renderWithProviders(
     </QueryClientProvider>,
   )
   return { ...result, queryClient }
+}
+
+/** Every method as an unanswered jest.fn(), so a new one is added here and not in each test. */
+export function fakeSymbolRepository(overrides: Partial<SymbolRepository> = {}): SymbolRepository {
+  return {
+    getAll: jest.fn(),
+    getRecommendation: jest.fn(),
+    getResults: jest.fn(),
+    getPrices: jest.fn(),
+    getOutcomes: jest.fn(),
+    getFilingNews: jest.fn(),
+    ...overrides,
+  }
 }
 
 /** A promise that never settles — keeps a query in its pending state. */

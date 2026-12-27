@@ -74,7 +74,29 @@ test.describe("on a phone", () => {
     await expect(model).toContainText(MODEL.explanation!.text)
     await expect(model.getByText(MODEL.reasoning)).toBeVisible()
 
-    // The open text stays inside the page
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   })
 })
+
+for (const width of [390, 640, 700, 768, 800, 900, 1024, 1279, 1280, 1440]) {
+  test(`at ${width}px a marker adds no sideways scroll and is 24px high`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await mockApi(page)
+    await page.goto("/")
+    const markers = page.locator("details")
+    await expect(markers).toHaveCount(2)
+    // The table's own scroll wrapper: the page itself never scrolls sideways
+    const overflow = () =>
+      page.locator("table").evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)
+
+    await markers.evaluateAll((all) => all.forEach((el) => ((el as HTMLElement).style.display = "none")))
+    const without = await overflow()
+    await markers.evaluateAll((all) => all.forEach((el) => ((el as HTMLElement).style.display = "")))
+
+    for (const summary of await page.locator("summary").all()) {
+      expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(24)
+    }
+    expect(await overflow()).toBeLessThanOrEqual(without)
+    for (const summary of await page.locator("summary").all()) await summary.click()
+    expect(await overflow()).toBeLessThanOrEqual(without)
+  })
+}
