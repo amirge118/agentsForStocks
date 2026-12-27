@@ -1,0 +1,120 @@
+import { expect, test, type Page } from "@playwright/test"
+
+import { filingNews, symbolTrackRecord } from "../src/test/fixtures"
+import { stockAgents, stockFixture, type StockState } from "../src/test/stock-fixtures"
+import { sidewaysOverflow, violations } from "./checks"
+import { API, json, mockApi } from "./routes"
+
+const TITLES = [
+  "מה החברה עושה?",
+  "האם העסק טוב?",
+  "האם היא צומחת?",
+  "האם היא יקרה?",
+  "מה יכול להשתבש?",
+  "מה קורה עכשיו?",
+  "מה ישנה את דעתנו?",
+]
+
+const WIDTHS = [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]
+
+/** One state of the stock page, on a Friday: Thursday's data isn't stale yet. */
+async function open(page: Page, state: StockState): Promise<string> {
+  const { symbol, explanations, results, recommendation } = stockFixture(state)
+  await page.clock.setFixedTime(new Date("2026-12-25T12:00:00Z"))
+  await mockApi(page)
+  const at = `${API}/symbols/${symbol}`
+  // Registered after mockApi, so these win
+  await page.route(`${API}/agents`, (route) => json(route, stockAgents))
+  await page.route(`${at}/explanations`, (route) => json(route, explanations))
+  await page.route(`${at}/results**`, (route) => {
+    const agent = new URL(route.request().url()).searchParams.get("agent")
+    return json(route, agent ? results.filter((r) => r.agent_type === agent) : results)
+  })
+  await page.route(`${at}/recommendation`, (route) =>
+    recommendation ? json(route, recommendation) : json(route, { detail: "none" }, 404),
+  )
+  await page.route(`${at}/outcomes**`, (route) => json(route, symbolTrackRecord))
+  await page.route(`${at}/filing-news`, (route) => json(route, { ...filingNews, symbol, status: "off", lines: [] }))
+  await page.goto(`/symbols/${symbol}`)
+  await expect(page.getByRole("region", { name: "מה קורה עכשיו?" })).toContainText("מגמת עלייה")
+  await expect(page.getByText("מי אמר את זה").first()).toBeVisible()
+  await expect(page.getByTestId("price-chart").locator("canvas").first()).toBeVisible()
+  return symbol
+}
+
+const questions = (page: Page) =>
+  page.getByRole("heading", { level: 2 }).filter({ hasText: new RegExp(TITLES.map((t) => t.replace("?", "\\?")).join("|")) })
+
+for (const viewport of WIDTHS) {
+  for (const [state, titles] of [
+    ["normal", TITLES],
+    ["unfit", TITLES],
+    ["fund", ["מה קורה עכשיו?"]],
+  ] as const) {
+    test(`${stockFixture(state).symbol} (${state}) at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await open(page, state)
+
+      await expect(questions(page)).toHaveText([...titles])
+      expect(await violations(page)).toEqual([])
+      // Every disclosure open: the widest and busiest the page gets
+      for (const summary of await page.getByText("מי אמר את זה").all()) await summary.click()
+      expect(await violations(page)).toEqual([])
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+    })
+  }
+
+  test(`the call and its reason are on the first screen at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await open(page, "normal")
+    const reason = page.getByText("זו גם הקריאה בפועל.", { exact: false })
+    const box = (await reason.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+  })
+}
+
+test("only the price chart calls a provider, and the call is quick", async ({ page }) => {
+  const requested: string[] = []
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url())
+    if (pathname.startsWith("/api/")) requested.push(pathname.replace("/api/backend", ""))
+  })
+  await open(page, "normal")
+  await page.waitForLoadState("networkidle")
+  expect([...new Set(requested)].sort()).toEqual([
+    "/agents",
+    "/symbols/AAPL/explanations",
+    "/symbols/AAPL/filing-news",
+    "/symbols/AAPL/outcomes",
+    "/symbols/AAPL/prices",
+    "/symbols/AAPL/recommendation",
+    "/symbols/AAPL/results",
+  ])
+})
+
+test("who said it opens by keyboard, and the agents' details are a link away", async ({ page }) => {
+  await open(page, "normal")
+  const business = page.getByRole("region", { name: "האם העסק טוב?" })
+  await business.locator("summary").focus()
+  await page.keyboard.press("Enter")
+  await expect(business.getByText("Switching costs hold customers.", { exact: false })).toBeVisible()
+  await page.getByRole("link", { name: "פרטי הסוכנים" }).click()
+  await expect(page).toHaveURL(/\/symbols\/AAPL\/details$/)
+  await page.getByRole("link", { name: "חזרה לדף המניה" }).click()
+  await expect(page).toHaveURL(/\/symbols\/AAPL$/)
+})
+
+test("a stock never analysed offers the run, and a failed load says so", async ({ page }) => {
+  await mockApi(page)
+  await page.goto("/symbols/MSFT")
+  await expect(page.getByRole("button", { name: "הרצת ניתוח" })).toBeVisible()
+  expect(await violations(page)).toEqual([])
+
+  await page.route(`${API}/symbols/MSFT/explanations`, (route) => json(route, { detail: "Backend unavailable" }, 502))
+  await page.reload()
+  await expect(page.getByRole("alert").filter({ hasText: "הטעינה נכשלה" })).toContainText("Backend unavailable")
+  expect(await violations(page)).toEqual([])
+})

@@ -58,7 +58,7 @@ function AgentRow({ name, row, weight }: { name: string; row?: AgentResult; weig
         )}
         <WeightText name={name} weight={weight} />
         {row && (
-          <span>
+          <span className="whitespace-nowrap">
             {he.stockPage.computed}
             <Ltr className="font-mono">{formatDate(parsed?.data?.reused_from ?? row.run_date)}</Ltr>
           </span>

@@ -12,23 +12,30 @@ test("watchlist links through to the recommendation detail", async ({ page }) =>
 
   await page.getByRole("link", { name: "AAPL" }).click()
   await expect(page).toHaveURL(/\/symbols\/AAPL$/)
+  await page.getByRole("link", { name: "פרטי הסוכנים" }).click()
+  await expect(page).toHaveURL(/\/symbols\/AAPL\/details$/)
   await expect(page.getByText("Wide moat and accelerating services growth")).toBeVisible()
   await expect(page.getByRole("table", { name: "פירוט לפי סוכן" })).toBeVisible()
   await expect(page.getByRole("table", { name: "הרצות הסוכנים" })).toContainText("provider down")
 })
 
-test("symbol page shows the verdict, the charts and one panel per analyst", async ({ page }) => {
+test("the agents' details show the verdict, the charts and one panel per analyst", async ({ page }) => {
   await mockApi(page)
-  await page.goto("/symbols/AAPL")
+  await page.goto("/symbols/AAPL/details")
 
   await expect(page.getByRole("img", { name: "קריאה: קנייה (BUY)" })).toBeVisible()
   await expect(page.getByRole("meter", { name: "ציון משוקלל" })).toHaveAttribute("aria-valuenow", "42.5")
   await expect(page.getByRole("img", { name: "חיובי: 1, ניטרלי: 0, שלילי: 1" })).toBeVisible()
   await expect(page.getByRole("group", { name: /^תרומות: יתרון תחרותי \+12\.0, סיכונים -6\.0/ })).toBeVisible()
-  await expect(page.getByTestId("price-chart").locator("canvas").first()).toBeVisible()
-  await expect(page.getByText("$235.00")).toBeVisible()
   await expect(page.getByRole("article", { name: "ניתוח: הערכת שווי" })).toContainText("+12.00%")
   await expect(page.getByRole("group", { name: /^ציון מ--20\.0/ })).toBeVisible()
+})
+
+test("the stock page's price chart keeps its range in the address", async ({ page }) => {
+  await mockApi(page)
+  await page.goto("/symbols/AAPL")
+  await expect(page.getByTestId("price-chart").locator("canvas").first()).toBeVisible()
+  await expect(page.getByText("$235.00")).toBeVisible()
 
   await page.getByRole("button", { name: "שנה", exact: true }).click()
   await expect(page).toHaveURL(/\/symbols\/AAPL\?range=1Y$/)
@@ -38,7 +45,8 @@ test("symbol page shows the verdict, the charts and one panel per analyst", asyn
 test("symbol without a recommendation explains what to do", async ({ page }) => {
   await mockApi(page)
   await page.goto("/symbols/msft")
-  await expect(page.getByRole("status").filter({ hasText: "עדיין אין קריאה למניה MSFT" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "אין עדיין ניתוח למניה הזאת" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "הרצת ניתוח" })).toBeVisible()
 })
 
 test("starting an analysis confirms with a toast", async ({ page }) => {
@@ -154,7 +162,7 @@ test("track record page and a symbol's past calls", async ({ page }) => {
   await expect(table).toContainText("+1.23%")
   await expect(page.getByRole("table", { name: "דיוק לפי רמת ביטחון" })).toBeVisible()
 
-  await page.goto("/symbols/AAPL")
+  await page.goto("/symbols/AAPL/details")
   const calls = page.getByRole("table", { name: "קריאות קודמות" })
   await expect(calls).toContainText("30.09.2026")
   await expect(calls).toContainText("לא נספרה")
