@@ -16,6 +16,7 @@ import {
   RecommendationSchema,
   SymbolOverviewSchema,
   WatchlistItemSchema,
+  SymbolFilingNewsSchema,
   SymbolTrackRecordSchema,
   TrackRecordReportSchema,
   type AgentInfo,
@@ -32,6 +33,7 @@ import {
   type RunStatus,
   type Horizon,
   type SymbolOverview,
+  type SymbolFilingNews,
   type SymbolTrackRecord,
   type TrackRecordReport,
   type UsageGroup,
@@ -46,6 +48,7 @@ export interface SymbolRepository {
   getResults(symbol: string, filters?: { agent?: string; runDate?: string; limit?: number }): Promise<AgentResult[]>
   getPrices(symbol: string, range: PriceRange): Promise<PriceHistory>
   getOutcomes(symbol: string, horizon: Horizon): Promise<SymbolTrackRecord>
+  getFilingNews(symbol: string): Promise<SymbolFilingNews>
 }
 
 export interface OutcomeRepository {
@@ -96,6 +99,8 @@ export const symbolRepository: SymbolRepository = {
     get(`/symbols/${encodeURIComponent(symbol)}/prices`, PriceHistorySchema, { range }),
   getOutcomes: (symbol, horizon) =>
     get(`/symbols/${encodeURIComponent(symbol)}/outcomes`, SymbolTrackRecordSchema, { horizon }),
+  getFilingNews: (symbol) =>
+    get(`/symbols/${encodeURIComponent(symbol)}/filing-news`, SymbolFilingNewsSchema),
 }
 
 export const outcomeRepository: OutcomeRepository = {

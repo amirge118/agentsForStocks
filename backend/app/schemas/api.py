@@ -14,6 +14,7 @@ from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
 from app.domain.portfolio import Kind
 from app.domain.scoring import Action
 from app.domain.signals import SignalLabel
+from app.providers.filing_news import FilingNews
 from app.repositories.llm_calls import GroupBy
 
 
@@ -367,6 +368,37 @@ class SymbolTrackRecord(BaseModel):
     overall: TrackStatsOut
     pending: int
     calls: list[OutcomeCallOut] = Field(description="Settled recommendations, newest first")
+
+
+class FilingNewsLineOut(BaseModel):
+    date: date
+    form: str
+    text: str
+    quotes: list[str] = Field(description="Parts of the filing, word for word")
+    url: str | None = Field(description="The filing at the SEC")
+
+
+class SymbolFilingNews(BaseModel):
+    symbol: str
+    status: Literal["off", "ready", "out_of_date", "not_prepared", "not_covered"]
+    since: date | None = Field(description="Filing date of the annual report it starts from")
+    checked_at: datetime | None = Field(description="Last time new filings were looked for")
+    unconfirmed: int = Field(description="Statements left out: their quote didn't check out")
+    lines: list[FilingNewsLineOut] = Field(description="Most important first; written by a model")
+
+    @classmethod
+    def from_news(cls, symbol: str, news: FilingNews | None) -> "SymbolFilingNews":
+        digest = news.digest if news else None
+        return cls(
+            symbol=symbol,
+            status=news.status if news else "off",
+            since=digest.since if digest else None,
+            checked_at=news.checked_at if news else None,
+            unconfirmed=digest.unconfirmed if digest else 0,
+            lines=(
+                [FilingNewsLineOut(**line.model_dump()) for line in digest.lines] if digest else []
+            ),
+        )
 
 
 # ---------------------------------------------------------------------------

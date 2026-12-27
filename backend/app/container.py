@@ -41,9 +41,11 @@ from app.pipeline.orchestrator import PipelineOrchestrator
 from app.pipeline.settlement import OutcomeSettler
 from app.providers.cache import TTLCache
 from app.providers.edgar import EdgarClient
+from app.providers.filing_news import FilingNewsClient
 from app.providers.fmp import DailyCallBudget, FmpClient
 from app.providers.http import HttpClient
 from app.providers.rate_limit import RateLimiter
+from app.providers.retry import RetryPolicy
 from app.providers.yahoo_chart import YahooChartClient
 from app.providers.yfinance import Quote, YFinanceClient
 from app.repositories.provider_calls import StoredCallCounter
@@ -80,8 +82,12 @@ class Container:
     daily_closes: Callable[
         [Sequence[str], date, date], Awaitable[dict[str, tuple[tuple[date, float], ...]]]
     ]
+    # What was filed since the 10-K, for the stock page; None = off. Not in AgentContext on
+    # purpose: it leans to bad news and would move the signals (app/providers/filing_news.py)
+    filing_news: FilingNewsClient | None
     session_factory: async_sessionmaker[AsyncSession]
     http: HttpClient
+    local_http: HttpClient
     llm: LLMRouter
     settler: OutcomeSettler
 
@@ -91,6 +97,7 @@ class Container:
     async def aclose(self) -> None:
         await self.launcher.aclose()
         await self.http.aclose()
+        await self.local_http.aclose()
         await self.llm.aclose()
 
 
@@ -187,6 +194,12 @@ def build_container(
     rate_limiter = RateLimiter(_RATE_LIMITS)
     cache = TTLCache(ttl_seconds=settings.provider_cache_ttl_seconds)
     http = HttpClient(rate_limiter=rate_limiter, cache=cache)
+    # A service on this machine: a reader waits for it, so one short attempt and a short memory
+    local_http = HttpClient(
+        rate_limiter=rate_limiter,
+        cache=TTLCache(ttl_seconds=60),
+        retry_policy=RetryPolicy(max_attempts=1, timeout_seconds=3.0),
+    )
     llm = build_llm_router(
         settings,
         DbLLMCallRecorder(session_factory),
@@ -261,8 +274,14 @@ def build_container(
         ticker_exists=chart.symbol_exists,
         quotes=yahoo.get_quotes,
         daily_closes=yahoo.get_daily_closes,
+        filing_news=(
+            FilingNewsClient(local_http, settings.ragy_url, settings.ragy_api_key)
+            if settings.ragy_url
+            else None
+        ),
         session_factory=session_factory,
         http=http,
+        local_http=local_http,
         llm=llm,
         settler=OutcomeSettler(
             session_factory, context.yfinance, benchmark=settings.outcome_benchmark

@@ -591,6 +591,52 @@
         "title": "ExposureOut",
         "type": "object"
       },
+      "FilingNewsLineOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "quotes": {
+            "description": "Parts of the filing, word for word",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The filing at the SEC",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "date",
+          "form",
+          "text",
+          "quotes",
+          "url"
+        ],
+        "title": "FilingNewsLineOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2076,6 +2122,74 @@
         "title": "SectorTargetOut",
         "type": "object"
       },
+      "SymbolFilingNews": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last time new filings were looked for",
+            "title": "Checked At"
+          },
+          "lines": {
+            "description": "Most important first; written by a model",
+            "items": {
+              "$ref": "#/components/schemas/FilingNewsLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Filing date of the annual report it starts from",
+            "title": "Since"
+          },
+          "status": {
+            "enum": [
+              "off",
+              "ready",
+              "out_of_date",
+              "not_prepared",
+              "not_covered"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "unconfirmed": {
+            "description": "Statements left out: their quote didn't check out",
+            "title": "Unconfirmed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symbol",
+          "status",
+          "since",
+          "checked_at",
+          "unconfirmed",
+          "lines"
+        ],
+        "title": "SymbolFilingNews",
+        "type": "object"
+      },
       "SymbolOverview": {
         "properties": {
           "recommendation": {
@@ -3490,6 +3604,58 @@
           }
         ],
         "summary": "List Symbols",
+        "tags": [
+          "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/{symbol}/filing-news": {
+      "get": {
+        "operationId": "get_filing_news_api_v1_symbols__symbol__filing_news_get",
+        "parameters": [
+          {
+            "description": "Ticker, e.g. AAPL or BRK.B",
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "description": "Ticker, e.g. AAPL or BRK.B",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolFilingNews"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The local ragy service is unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Filing News",
         "tags": [
           "symbols"
         ]
