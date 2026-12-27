@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { he } from "@/lib/i18n/he"
 
 /**
  * Marker for a result a person should check before trusting it — the model was
@@ -13,11 +14,12 @@ export function ReviewMarker({ reasons }: { reasons: readonly string[] | boolean
   const badge = (
     <Badge
       variant="outline"
-      aria-label={list.length > 0 ? `Needs review: ${list.join("; ")}` : "Needs review: the model was unavailable"}
+      role="note"
+      aria-label={list.length > 0 ? he.review.withReasons(list.join("; ")) : he.review.fallback}
       tabIndex={list.length > 0 ? 0 : undefined}
       className={list.length > 0 ? "cursor-help whitespace-nowrap" : "whitespace-nowrap"}
     >
-      Needs review
+      {he.review.badge}
     </Badge>
   )
   if (list.length === 0) return badge
@@ -27,7 +29,7 @@ export function ReviewMarker({ reasons }: { reasons: readonly string[] | boolean
       <Tooltip>
         <TooltipTrigger asChild>{badge}</TooltipTrigger>
         <TooltipContent>
-          <ul className="space-y-0.5">
+          <ul lang="en" dir="ltr" className="space-y-0.5">
             {list.map((reason) => (
               <li key={reason}>{reason}</li>
             ))}

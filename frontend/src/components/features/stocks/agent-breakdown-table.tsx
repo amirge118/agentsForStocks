@@ -1,6 +1,7 @@
 import { ComplianceMarker } from "@/components/features/stocks/compliance-marker"
 import { ReviewMarker } from "@/components/features/stocks/review-marker"
 import { SignalText } from "@/components/features/stocks/signal-text"
+import { Ltr, OriginalMark, Term } from "@/components/ui/bidi"
 import {
   Table,
   TableBody,
@@ -10,26 +11,31 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatConfidence, formatScore, toneClasses } from "@/lib/format"
+import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 import type { Contribution } from "@/types/api"
 
 export function AgentBreakdownTable({ breakdown }: { breakdown: readonly Contribution[] }) {
   return (
-    <Table aria-label="Agent breakdown">
+    <Table aria-label={he.recommendation.breakdown}>
       <TableHeader>
         <TableRow>
-          <TableHead>Analyst</TableHead>
-          <TableHead>Signal</TableHead>
-          <TableHead className="text-right">Confidence</TableHead>
-          <TableHead className="text-right">Weight</TableHead>
-          <TableHead className="text-right">Contribution</TableHead>
-          <TableHead className="hidden lg:table-cell">Reasoning</TableHead>
+          <TableHead>{he.common.analyst}</TableHead>
+          <TableHead>{he.common.signal}</TableHead>
+          <TableHead className="text-end">
+            <Term name="confidence" />
+          </TableHead>
+          <TableHead className="text-end">{he.common.weight}</TableHead>
+          <TableHead className="text-end">{he.recommendation.contribution}</TableHead>
+          <TableHead className="hidden lg:table-cell">
+            {he.recommendation.reasoning} <OriginalMark />
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {breakdown.map((c) => (
           <TableRow key={c.agent}>
-            <TableCell className="font-medium">{c.agent.replaceAll("_", " ")}</TableCell>
+            <TableCell className="font-medium">{he.names.agent(c.agent)}</TableCell>
             <TableCell>
               <div className="flex items-center gap-2">
                 <SignalText signal={c.signal} />
@@ -37,17 +43,19 @@ export function AgentBreakdownTable({ breakdown }: { breakdown: readonly Contrib
                 <ReviewMarker reasons={c.needs_review} />
               </div>
             </TableCell>
-            <TableCell className="text-right font-mono">
-              {c.signal === "missing" ? "—" : formatConfidence(c.confidence)}
+            <TableCell className="text-end font-mono">
+              {c.signal === "missing" ? "—" : <Ltr>{formatConfidence(c.confidence)}</Ltr>}
             </TableCell>
-            <TableCell className="text-right font-mono">{c.weight}</TableCell>
-            <TableCell className="text-right font-mono">
+            <TableCell className="text-end font-mono">{c.weight}</TableCell>
+            <TableCell className="text-end font-mono">
               <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(c.contribution))}>
-                {formatScore(c.contribution)}
+                <Ltr>{formatScore(c.contribution)}</Ltr>
               </span>
             </TableCell>
-            <TableCell className="hidden max-w-sm truncate text-muted lg:table-cell">
-              {c.reasoning}
+            <TableCell className="hidden max-w-sm text-muted lg:table-cell">
+              <div lang="en" dir="ltr" className="truncate">
+                {c.reasoning}
+              </div>
             </TableCell>
           </TableRow>
         ))}

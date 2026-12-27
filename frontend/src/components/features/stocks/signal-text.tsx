@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils"
+import { he } from "@/lib/i18n/he"
 
 const TONE: Record<string, string> = {
   bullish: "text-ok",
@@ -6,5 +6,5 @@ const TONE: Record<string, string> = {
 }
 
 export function SignalText({ signal }: { signal: string }) {
-  return <span className={cn("capitalize", TONE[signal] ?? "text-muted")}>{signal}</span>
+  return <span className={TONE[signal] ?? "text-muted"}>{he.names.signal(signal)}</span>
 }

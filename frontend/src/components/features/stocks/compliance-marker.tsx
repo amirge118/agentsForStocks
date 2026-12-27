@@ -1,17 +1,22 @@
 import { Badge } from "@/components/ui/badge"
+import { English } from "@/components/ui/bidi"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { he } from "@/lib/i18n/he"
 import type { ComplianceFinding, ComplianceStatus } from "@/types/api"
 
-export const RULE_LABEL: Record<string, string> = {
-  promissory_language: "Promissory language",
-  exaggerated_claim: "Exaggerated claim",
-  missing_risk_discussion: "No risk discussed",
-}
-
-/** "Promissory language “guaranteed”" — the rule, plus the phrase when there is one. */
-export function findingLabel(finding: ComplianceFinding): string {
-  const rule = RULE_LABEL[finding.rule] ?? finding.rule
-  return finding.phrase ? `${rule} “${finding.phrase}”` : rule
+/** The rule in Hebrew, plus the phrase it caught (the model's own English) when there is one. */
+export function FindingLabel({ finding }: { finding: ComplianceFinding }) {
+  return (
+    <>
+      {he.names.complianceRule(finding.rule)}
+      {finding.phrase && (
+        <>
+          {" "}
+          <English className="font-mono">“{finding.phrase}”</English>
+        </>
+      )}
+    </>
+  )
 }
 
 /**
@@ -31,11 +36,13 @@ export function ComplianceMarker({
   const badge = (
     <Badge
       variant={status === "fail" ? "loss" : "outline"}
-      aria-label={status === "fail" ? "Compliance: original reasoning replaced" : "Compliance: flagged"}
+      // A label on a plain element is not read; "note" lets it be
+      role="note"
+      aria-label={status === "fail" ? he.compliance.replacedLong : he.compliance.flaggedLong}
       tabIndex={findings.length > 0 ? 0 : undefined}
       className={findings.length > 0 ? "cursor-help" : undefined}
     >
-      {status === "fail" ? "Replaced" : "Flagged"}
+      {status === "fail" ? he.compliance.replaced : he.compliance.flagged}
     </Badge>
   )
   if (findings.length === 0) return badge
@@ -47,7 +54,9 @@ export function ComplianceMarker({
         <TooltipContent>
           <ul className="space-y-0.5">
             {findings.map((f, i) => (
-              <li key={`${f.rule}-${i}`}>{findingLabel(f)}</li>
+              <li key={`${f.rule}-${i}`}>
+                <FindingLabel finding={f} />
+              </li>
             ))}
           </ul>
         </TooltipContent>

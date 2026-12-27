@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { Ltr } from "@/components/ui/bidi"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
@@ -10,9 +11,9 @@ export function Metric({
   hint,
   tone,
 }: {
-  label: string
+  label: ReactNode
   value: ReactNode
-  hint: string
+  hint: ReactNode
   tone?: "ok" | "bad"
 }) {
   return (
@@ -23,7 +24,7 @@ export function Metric({
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="cursor-help rounded-chip text-left text-xs text-muted underline decoration-rule-2 decoration-dotted underline-offset-4"
+              className="cursor-help rounded-chip text-start text-xs text-muted underline decoration-control decoration-dotted underline-offset-4"
             >
               {label}
             </button>
@@ -44,19 +45,19 @@ export function SignedBar({ label, value }: { label: string; value: number }) {
   const clamped = Math.max(-1, Math.min(1, value))
   const width = `${Math.abs(clamped) * 50}%`
   return (
-    <div className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 text-xs">
-      <span className="truncate text-muted capitalize">{label.replace(/_/g, " ")}</span>
-      <div className="relative h-1.5 rounded-full bg-paper-3" aria-hidden>
+    <div className="grid grid-cols-[8.5rem_1fr_3rem] items-center gap-2 text-xs">
+      <span className="truncate text-muted">{label}</span>
+      {/* A number line: negative to the left of zero in any language */}
+      <div dir="ltr" className="relative h-1.5 rounded-full bg-paper-3" aria-hidden>
         <div className="absolute inset-y-0 left-1/2 w-px bg-rule-2" />
         <div
           className={cn("absolute inset-y-0 rounded-full", clamped >= 0 ? "left-1/2 bg-ok" : "right-1/2 bg-bad")}
           style={{ width }}
         />
       </div>
-      <span className={cn("text-right font-mono", clamped >= 0 ? "text-ok" : "text-bad")}>
-        {clamped >= 0 ? "+" : ""}
-        {clamped.toFixed(2)}
-      </span>
+      <Ltr className={cn("text-end font-mono", clamped >= 0 ? "text-ok" : "text-bad")}>
+        {`${clamped >= 0 ? "+" : ""}${clamped.toFixed(2)}`}
+      </Ltr>
     </div>
   )
 }
