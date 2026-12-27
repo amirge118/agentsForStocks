@@ -26,7 +26,7 @@ def _with_gaps(results: dict[str, StoredResult]) -> dict[str, StoredResult]:
 
 # Telling the reader to act, or promising what will happen
 _FORBIDDEN = re.compile(
-    r"כדאי|מומלץ|המלצה לקנות|קנו |תקנו|תקנה|מכרו |תמכרו|תמכור|"
+    r"כדאי|מומלץ|המלצה לקנות|(?<![א-ת])קנו |תקנו|תקנה|(?<![א-ת])מכרו |תמכרו|תמכור|"
     r"מובטח|מבטיח|בטוח ש|בוודאות ש|יעלה|תעלה|ירוויח|תניב"
 )
 _PAGES = [apple(), bank(), fund(), _with_gaps(apple()), {"outcome_review": apple()["moat"]}]

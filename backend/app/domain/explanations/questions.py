@@ -22,6 +22,7 @@ from app.domain.explanations.sentence import (
     number,
     percent,
     provider_text,
+    shown,
     signed,
     whole,
 )
@@ -135,10 +136,6 @@ def _rows(value: object) -> list[Mapping[str, Any]]:
     return [_mapping(row) for row in value] if isinstance(value, list) else []
 
 
-def _on(value: float) -> float:
-    return round(value, limit.COMPARE_PLACES)
-
-
 # 1. What does the company do?
 def _profile(a: _Agent, symbol: str) -> list[Sentence]:
     name = provider_text("name", a.result.get("company_name"))
@@ -147,7 +144,9 @@ def _profile(a: _Agent, symbol: str) -> list[Sentence]:
     industry = provider_text("industry", a.result.get("industry"))
     sector = provider_text("sector", a.result.get("sector"))
     cap = number(a.result.get("market_cap_b"))
-    market_cap = money("market_cap", cap) if cap is not None and cap > 0 else None
+    market_cap, unit = (None, "")
+    if cap is not None and cap > 0:
+        market_cap, unit = money("market_cap", cap)
     if not (industry or sector or market_cap):
         return [a.missing("profile", "תחום הפעילות ושווי השוק", "profile", "info")]
 
@@ -160,7 +159,7 @@ def _profile(a: _Agent, symbol: str) -> list[Sentence]:
     parts = [f"{subject} פועלת {where}."] if where else []
     if market_cap:
         cap_subject = "שלה" if where else f"של {subject}"
-        parts.append(f"שווי השוק {cap_subject} הוא {{market_cap}}.")
+        parts.append(f"שווי השוק {cap_subject} הוא {{market_cap}} {unit}.")
     for what, figure in (("הענף", industry), ("הסקטור", sector), ("שווי השוק", market_cap)):
         if not figure:
             parts.append(f"אין נתון על {what}.")
@@ -175,41 +174,32 @@ def _gross_margin(a: _Agent) -> list[Sentence]:
     margin = number(a.result.get("avg_gross_margin"))
     if not margin:
         return [a.missing("gross_margin", "הרווח הגולמי", "ratios")]
-    if _on(margin) >= limit.GROSS_MARGIN_HIGH_FROM:
+    figure = percent("margin", margin, sign=False)
+    if shown(figure) >= limit.GROSS_MARGIN_HIGH_FROM:
         tone, band = "good", "גבוהה"
-    elif _on(margin) >= limit.GROSS_MARGIN_MEDIUM_FROM:
+    elif shown(figure) >= limit.GROSS_MARGIN_MEDIUM_FROM:
         tone, band = "neutral", "בינונית"
     else:
         tone, band = "bad", "נמוכה"
-    sentences = [
-        a.say(
-            "gross_margin",
-            tone,
-            f"הרווח הגולמי הממוצע הוא {{margin}} מההכנסות, רמה {band}.",
-            percent("margin", margin, sign=False),
-        )
-    ]
+    text = f"הרווח הגולמי הממוצע הוא {{margin}} מההכנסות, רמה {band}."
+    sentences = [a.say("gross_margin", tone, text, figure)]
     # A variance of 0 is what fewer than two years give: unknown, not perfectly steady
     variance = number(a.result.get("gross_margin_variance"))
     if variance is None or variance <= 0:
         why = "צריך לפחות שתי שנים של נתונים"
         sentences.append(a.missing("margin_swing", "יציבות הרווח הגולמי", "ratios", why=why))
         return sentences
-    swing = _on(math.sqrt(variance))
+    root = math.sqrt(variance)
+    figure = Figure("swing", root, decimal("swing", root * 100, 1).display)  # in points
+    swing = shown(figure) / 100
     if swing <= limit.MARGIN_SWING_STEADY_UP_TO:
         tone, words = "good", "יציב משנה לשנה"
     elif swing <= limit.MARGIN_SWING_MODERATE_UP_TO:
         tone, words = "neutral", "משתנה במידה מתונה משנה לשנה"
     else:
         tone, words = "bad", "לא יציב משנה לשנה"
-    sentences.append(
-        a.say(
-            "margin_swing",
-            tone,
-            f"הרווח הגולמי {words}. התנודה האופיינית היא {{swing}} נקודות אחוז.",
-            Figure("swing", swing, decimal("swing", swing * 100, 1).display),
-        )
-    )
+    text = f"הרווח הגולמי {words}. התנודה האופיינית היא {{swing}} נקודות אחוז."
+    sentences.append(a.say("margin_swing", tone, text, figure))
     return sentences
 
 
@@ -218,17 +208,18 @@ def _cash_flow(a: _Agent) -> list[Sentence]:
     if cagr is None:
         why = "צריך לפחות שתי שנים, ותזרים חיובי בתחילת התקופה ובסופה"
         return [a.missing("cash_flow", "קצב השינוי בתזרים המזומנים", "cash_flow", why=why)]
-    growing = _on(cagr) >= limit.CASH_FLOW_GROWING_FROM
-    words = "גדל" if growing else "קטן"
-    return [
-        a.say(
-            "cash_flow",
-            "good" if growing else "bad",
-            f"תזרים המזומנים החופשי, הכסף שנשאר אחרי ההשקעות, {words}. "
-            "השינוי הממוצע בשנה הוא {cagr}.",
-            percent("cagr", cagr),
-        )
-    ]
+    figure = percent("cagr", cagr)
+    if shown(figure) == 0:
+        tone, words = "neutral", "כמעט לא השתנה"
+    elif shown(figure) >= limit.CASH_FLOW_GROWING_FROM:
+        tone, words = "good", "גדל"
+    else:
+        tone, words = "bad", "קטן"
+    text = (
+        f"תזרים המזומנים החופשי, הכסף שנשאר אחרי ההשקעות, {words}. "
+        "השינוי הממוצע בשנה הוא {cagr}."
+    )
+    return [a.say("cash_flow", tone, text, figure)]
 
 
 def _factors(a: _Agent) -> list[Sentence]:
@@ -238,10 +229,10 @@ def _factors(a: _Agent) -> list[Sentence]:
         return [a.missing("factors", "המדדים הפיננסיים", "data", why="לא התקבלו נתוני השוק")]
     positive = sum(f.get("signal") == "bullish" for f in known)
     text = (
-        "נבדקו ארבעה מדדים: רווחיות, צמיחה, חוסן פיננסי ומחיר. "
-        "מספר המדדים החיוביים הוא {positive}."
+        "בדקנו רווחיות, צמיחה, חוסן פיננסי ומחיר. "
+        "מספר המדדים החיוביים הוא {positive} מתוך {total}."
     )
-    figures = [whole("positive", positive)]
+    figures = [whole("positive", positive), whole("total", len(known))]
     if unknown := len(factors) - len(known):
         text += " מספר המדדים בלי נתון הוא {unknown}."
         figures.append(whole("unknown", unknown))
@@ -254,12 +245,15 @@ def _factors(a: _Agent) -> list[Sentence]:
 
 
 # 3. Is it growing?
-def _growth_band(rate: float) -> tuple[Tone, str]:
-    if _on(rate) >= limit.GROWTH_FAST_FROM:
+def _growth_band(figure: Figure) -> tuple[Tone, str]:
+    rate = shown(figure)
+    if rate == 0:
+        return "neutral", "כמעט לא השתנו"
+    if rate >= limit.GROWTH_FAST_FROM:
         return "good", "צמחו בקצב מהיר"
-    if _on(rate) >= limit.GROWTH_MODERATE_FROM:
+    if rate >= limit.GROWTH_MODERATE_FROM:
         return "good", "צמחו בקצב בינוני"
-    if _on(rate) >= limit.GROWTH_SLOW_FROM:
+    if rate >= limit.GROWTH_SLOW_FROM:
         return "neutral", "צמחו לאט"
     return "bad", "ירדו"
 
@@ -270,14 +264,15 @@ def _latest_growth(a: _Agent) -> list[Sentence]:
     year = str(rows[0].get("year") or "") if rows else ""
     if rate is None or not year.isdecimal():
         return [a.missing("latest_revenue", "השינוי בהכנסות בשנה האחרונה", "income")]
-    tone, words = _growth_band(rate)
+    growth = percent("growth", rate)
+    tone, words = _growth_band(growth)
     return [
         a.say(
             "latest_revenue",
             tone,
             f"בשנת {{year}} ההכנסות {words}. השינוי לעומת השנה הקודמת הוא {{growth}}.",
             Figure("year", year, year),
-            percent("growth", rate),
+            growth,
         )
     ]
 
@@ -287,13 +282,14 @@ def _average_growth(a: _Agent) -> list[Sentence]:
     if cagr is None:
         why = "צריך לפחות שתי שנים של הכנסות"
         return [a.missing("revenue_trend", "קצב הצמיחה הרב שנתי", "income", why=why)]
-    tone, words = _growth_band(cagr)
+    figure = percent("cagr", cagr)
+    tone, words = _growth_band(figure)
     return [
         a.say(
             "revenue_trend",
             tone,
             f"לאורך כמה שנים ההכנסות {words}. השינוי הממוצע בשנה הוא {{cagr}}.",
-            percent("cagr", cagr),
+            figure,
         )
     ]
 
@@ -315,14 +311,15 @@ def _beats(a: _Agent) -> list[Sentence]:
                 whole("quarters", count),
             )
         ]
-    if _on(rate) >= limit.BEATS_USUALLY_FROM:
+    beats = round(rate * count)
+    if beats / count >= limit.BEATS_USUALLY_FROM:
         tone, words = "good", "לרוב עוקפת את תחזיות האנליסטים"
-    elif _on(rate) <= limit.BEATS_RARELY_UP_TO:
+    elif beats / count <= limit.BEATS_RARELY_UP_TO:
         tone, words = "bad", "רק לעתים רחוקות עוקפת את תחזיות האנליסטים"
     else:
         tone, words = "neutral", "לפעמים עוקפת את תחזיות האנליסטים ולפעמים לא"
-    beats = Figure("beats", rate, f"{round(rate * count)}/{count}")
-    return [a.say("beats", tone, f"החברה {words}. זה קרה ב-{{beats}} מהדוחות האחרונים.", beats)]
+    figure = Figure("beats", rate, f"{beats}/{count}")
+    return [a.say("beats", tone, f"החברה {words}. זה קרה ב-{{beats}} מהדוחות האחרונים.", figure)]
 
 
 # 4. Is it expensive?
@@ -338,7 +335,8 @@ def _price(a: _Agent) -> list[Sentence]:
     if margin is None or (cap is not None and cap <= 0):
         why = "שווי השוק של החברה לא ידוע"
         return [a.missing("margin", "מחיר המניה מול השווי", *inputs, why=why)]
-    if _on(margin) > UNFIT_MARGIN_ABOVE:
+    # On the stored figure, as the agent and the panel decide it: no figure is shown here
+    if margin > UNFIT_MARGIN_ABOVE:
         return [
             a.say(
                 "model_unfit",
@@ -346,9 +344,10 @@ def _price(a: _Agent) -> list[Sentence]:
                 "אין נתון: מודל הערכת השווי לא מתאים לחברה הזאת, ולכן הוא לא נותן סימן.",
             )
         ]
-    if _on(margin) > limit.MARGIN_OF_SAFETY_NEAR_UP_TO:
+    figure = percent("margin", margin)
+    if shown(figure) > limit.MARGIN_OF_SAFETY_NEAR_UP_TO:
         tone, words = "good", "נמוך מההערכה שלנו לשווי החברה"
-    elif _on(margin) >= -limit.MARGIN_OF_SAFETY_NEAR_UP_TO:
+    elif shown(figure) >= -limit.MARGIN_OF_SAFETY_NEAR_UP_TO:
         tone, words = "neutral", "קרוב להערכה שלנו לשווי החברה"
     else:
         tone, words = "bad", "גבוה מההערכה שלנו לשווי החברה"
@@ -358,7 +357,7 @@ def _price(a: _Agent) -> list[Sentence]:
             "margin",
             tone if fits else "neutral",
             f"המחיר בשוק {words}. מרווח הביטחון הוא {{margin}}.",
-            percent("margin", margin),
+            figure,
         )
     ]
     if not fits:
@@ -383,15 +382,19 @@ def _implied_growth(a: _Agent, fits: bool) -> Sentence:
     if implied is None or own is None:
         why = "לא ניתן היה לחשב אותה"
         return a.missing("implied_growth", "הצמיחה שהמחיר מניח", "fmp_income", why=why)
-    above = _on(implied) > _on(own)
-    words = "יותר מקצב" if above else "לא יותר מקצב"
-    tone: Tone = "bad" if above else "good"
+    priced, grown = percent("implied", implied), percent("own", own)
+    if shown(priced) > shown(grown):
+        tone, words = "bad", "יותר מקצב"
+    elif shown(priced) < shown(grown):
+        tone, words = "good", "פחות מקצב"
+    else:
+        tone, words = "neutral", "דומה לקצב"
     return a.say(
         "implied_growth",
         tone if fits else "neutral",
-        f"המחיר מניח צמיחה של {{implied}} בשנה. זה {words} הצמיחה של החברה עצמה, " "שהוא {own}.",
-        percent("implied", implied),
-        percent("own", own),
+        f"המחיר מניח צמיחה של {{implied}} בשנה. זה {words} הצמיחה של החברה עצמה, שהוא {{own}}.",
+        priced,
+        grown,
     )
 
 
@@ -427,7 +430,7 @@ def _debt(a: _Agent) -> list[Sentence]:
     if ratio is None:
         return [a.missing("debt", "היחס בין החוב להון", "ratios", "info")]
     figure = decimal("ratio", ratio)
-    if ratio < 0:  # negative equity: a low number here would read as little debt
+    if shown(figure) < 0:  # negative equity: a low number here would read as little debt
         return [
             a.say(
                 "debt",
@@ -437,9 +440,9 @@ def _debt(a: _Agent) -> list[Sentence]:
                 figure,
             )
         ]
-    if _on(ratio) > limit.DEBT_HEAVY_ABOVE:
+    if shown(figure) > limit.DEBT_HEAVY_ABOVE:
         tone, words = "bad", "כבד"
-    elif _on(ratio) >= limit.DEBT_MODERATE_FROM:
+    elif shown(figure) >= limit.DEBT_MODERATE_FROM:
         tone, words = "neutral", "מתון"
     else:
         tone, words = "good", "נמוך"
@@ -451,28 +454,30 @@ def _current_ratio(a: _Agent) -> list[Sentence]:
     ratio = number(a.result.get("current_ratio"))
     if ratio is None:
         return [a.missing("current_ratio", "היחס השוטף", "ratios", "info")]
-    if _on(ratio) >= limit.CURRENT_RATIO_HEALTHY_FROM:
+    figure = decimal("ratio", ratio)
+    if shown(figure) >= limit.CURRENT_RATIO_HEALTHY_FROM:
         tone, words = "good", "מכסים היטב את החובות הקרובים"
-    elif _on(ratio) >= limit.CURRENT_RATIO_TIGHT_FROM:
+    elif shown(figure) >= limit.CURRENT_RATIO_TIGHT_FROM:
         tone, words = "neutral", "מכסים את החובות הקרובים בקושי"
     else:
         tone, words = "bad", "לא מספיקים לכיסוי כל החובות הקרובים"
     text = f"הנכסים לטווח קצר {words}. היחס השוטף הוא {{ratio}}."
-    return [a.say("current_ratio", tone, text, decimal("ratio", ratio))]
+    return [a.say("current_ratio", tone, text, figure)]
 
 
 def _beta(a: _Agent) -> list[Sentence]:
     beta = number(a.result.get("beta"))
     if beta is None:
         return [a.missing("beta", "התנודתיות של המניה מול השוק", "info")]
-    if _on(beta) > limit.BETA_MORE_THAN_MARKET_ABOVE:
+    figure = decimal("beta", beta)
+    if shown(figure) > limit.BETA_MORE_THAN_MARKET_ABOVE:
         tone, words = "bad", "יותר מהשוק"
-    elif _on(beta) >= limit.BETA_LIKE_MARKET_FROM:
+    elif shown(figure) >= limit.BETA_LIKE_MARKET_FROM:
         tone, words = "neutral", "בערך כמו השוק"
     else:
         tone, words = "good", "פחות מהשוק"
     text = f"המניה נוטה לזוז {words}. הביטא היא {{beta}}."
-    return [a.say("beta", tone, text, decimal("beta", beta))]
+    return [a.say("beta", tone, text, figure)]
 
 
 # 6. What is happening now?
@@ -482,14 +487,15 @@ def _trend(a: _Agent) -> list[Sentence]:
     if composite is None or not a.result.get("strategies"):
         why = "אין מספיק היסטוריית מחירים"
         return [a.missing("trend", "מגמת המחיר", "data", why=why)]
-    if _on(composite) >= limit.COMPOSITE_UP_FROM:
+    figure = signed("composite", composite, 2)
+    if shown(figure) >= limit.COMPOSITE_UP_FROM:
         tone, words = "good", "מגמת עלייה"
-    elif _on(composite) <= limit.COMPOSITE_DOWN_UP_TO:
+    elif shown(figure) <= limit.COMPOSITE_DOWN_UP_TO:
         tone, words = "bad", "מגמת ירידה"
     else:
         tone, words = "neutral", "תנועה בלי כיוון ברור"
     text = f"מדדי המחיר מראים {words} בתקופה האחרונה. הציון הטכני הוא {{composite}}."
-    return [a.say("trend", tone, text, signed("composite", composite, 2))]
+    return [a.say("trend", tone, text, figure)]
 
 
 _SIGNAL_TONES: dict[str, Tone] = {"bullish": "good", "bearish": "bad", "neutral": "neutral"}
@@ -528,14 +534,14 @@ def _sma(a: _Agent) -> list[Sentence]:
     if gap is None:
         what = "המחיר מול הממוצע של 20 ימי המסחר"
         return [a.missing("price_vs_average", what, "history", "info")]
-    if gap > 0:
+    figure = percent("gap", gap / 100)  # stored in percent units
+    if shown(figure) > 0:
         words = "מעל הממוצע"
-    elif gap < 0:
+    elif shown(figure) < 0:
         words = "מתחת לממוצע"
     else:
-        words = "שווה לממוצע"
+        words = "כמעט שווה לממוצע"
     text = f"המחיר {words} של 20 ימי המסחר האחרונים. הפער הוא {{gap}}."
-    figure = percent("gap", gap / 100)  # stored in percent units
     return [a.say("price_vs_average", "neutral", text, figure)]
 
 

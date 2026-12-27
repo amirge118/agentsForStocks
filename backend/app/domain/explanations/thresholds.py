@@ -1,8 +1,9 @@
 """
 Where the wording changes: "high", "medium", "low" and the like.
 
-For wording only. No signal, score or call reads these. A figure exactly on a limit
-takes the higher band, except where the name says ABOVE or UP_TO.
+For wording only. No signal, score or call reads these. A band is decided on the figure
+as it is shown (rounded), so the two agree. A figure exactly on a limit takes the higher
+band, except where the name says ABOVE or UP_TO.
 """
 
 # Average gross margin (fraction)
@@ -38,5 +39,3 @@ BETA_LIKE_MARKET_FROM = 0.8
 # Technical composite (-1 to +1)
 COMPOSITE_UP_FROM = 0.2
 COMPOSITE_DOWN_UP_TO = -0.2
-# Figures are compared after rounding, so float noise can't move one off its limit
-COMPARE_PLACES = 9

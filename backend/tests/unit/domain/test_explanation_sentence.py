@@ -12,7 +12,15 @@ def test_figures() -> None:
     assert percent("a", 0.445, sign=False).display == "44.5%"
     assert signed("a", 9.25).display == "+9.3"
     assert decimal("a", 1.0).display == "1.00"
-    assert [money("a", b).display for b in (3421.0, 812.4, 0.25)] == ["$3.42T", "$812.4B", "$250M"]
+    assert percent("a", -0.0004).display == "0.0%"
+    assert decimal("a", -0.001).display == "0.00"
+    shown = [money("a", b) for b in (3421.0, 999.96, 812.4, 0.25)]
+    assert [(figure.display, unit) for figure, unit in shown] == [
+        ("3.42", "טריליון דולר"),
+        ("1.00", "טריליון דולר"),
+        ("812.4", "מיליארד דולר"),
+        ("250", "מיליון דולר"),
+    ]
 
 
 @pytest.mark.unit

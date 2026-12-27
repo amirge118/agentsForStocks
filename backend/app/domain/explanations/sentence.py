@@ -51,21 +51,36 @@ def _rounded(value: float, places: int) -> Decimal:
     return Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
 
 
+def shown(figure: Figure) -> float:
+    """
+    The number as the reader sees it, a percent back as a fraction. Wording bands are
+    decided on this, so a sentence never disagrees with the figure beside it.
+    """
+    if figure.display.endswith("%"):
+        return float(figure.display[:-1]) / 100
+    return float(figure.display)
+
+
+def _plain(rounded: Decimal) -> str:
+    """A zero has no minus sign: "-0.0" would read as a fall."""
+    return str(abs(rounded) if rounded == 0 else rounded)
+
+
 def decimal(key: str, value: float, places: int = 2) -> Figure:
-    return Figure(key, value, str(_rounded(value, places)))
+    return Figure(key, value, _plain(_rounded(value, places)))
 
 
 def signed(key: str, value: float, places: int = 1, *, suffix: str = "") -> Figure:
     rounded = _rounded(value, places)
-    shown = f"+{abs(rounded)}" if value >= 0 else str(rounded)
-    return Figure(key, value, shown + suffix)
+    text = f"+{rounded}" if rounded > 0 else _plain(rounded)
+    return Figure(key, value, text + suffix)
 
 
 def percent(key: str, fraction: float, *, sign: bool = True) -> Figure:
     """A fraction (0.46) shown as a percent (46.0%)."""
     if sign:
         return Figure(key, fraction, signed(key, fraction * 100, suffix="%").display)
-    return Figure(key, fraction, f"{_rounded(fraction * 100, 1)}%")
+    return Figure(key, fraction, _plain(_rounded(fraction * 100, 1)) + "%")
 
 
 def whole(key: str, value: int) -> Figure:
@@ -76,14 +91,18 @@ def day(key: str, value: date) -> Figure:
     return Figure(key, value.isoformat(), f"{value:%d.%m.%Y}")
 
 
-def money(key: str, billions: float) -> Figure:
-    if billions >= 1000:
-        shown = f"${_rounded(billions / 1000, 2)}T"
-    elif billions >= 1:
-        shown = f"${_rounded(billions, 1)}B"
+def money(key: str, billions: float) -> tuple[Figure, str]:
+    """
+    The number alone, and its Hebrew unit for the text: Hebrew inside a figure that is
+    set left to right would break.
+    """
+    if _rounded(billions, 1) >= 1000:
+        number_shown, unit = _rounded(billions / 1000, 2), "טריליון"
+    elif _rounded(billions * 1000, 0) >= 1000:
+        number_shown, unit = _rounded(billions, 1), "מיליארד"
     else:
-        shown = f"${_rounded(billions * 1000, 0)}M"
-    return Figure(key, billions, shown)
+        number_shown, unit = _rounded(billions * 1000, 0), "מיליון"
+    return Figure(key, billions, str(number_shown)), f"{unit} דולר"
 
 
 def provider_text(key: str, value: object) -> Figure | None:
