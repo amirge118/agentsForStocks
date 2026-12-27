@@ -210,12 +210,15 @@ def still_ahead(draft: ClaimDraft, rows: list[dict], run_date: date) -> ClaimDra
     - Annual: statements can lag the announcement. An actual dated after the next fiscal
       year ends (`baseline_period` + 1 year) and up to `run_date` is that year's result.
 
-    `rows` are the symbol's earnings rows. With none, the due date is the only guard.
+    `rows` are the symbol's earnings rows. An annual claim is refused with none: a failed
+    read returns [] too, and that isn't evidence that the result is still to come.
     """
     if draft.due_by <= run_date:
         return NoClaim(draft.claim_type, "its report was due already")
     if draft.due_event != "annual_report" or draft.baseline_period is None:
         return draft
+    if not rows:
+        return NoClaim(draft.claim_type, "no earnings rows: the result may be out already")
     year_end = _a_year_after(draft.baseline_period)
     for row in rows:
         day = _day(row.get("date"))

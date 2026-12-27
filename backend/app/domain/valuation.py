@@ -76,7 +76,7 @@ class ValuationSummary:
     earnings_power_value: float | None
     ev_ebitda_value: float | None
     avg_intrinsic_value: float
-    margin_of_safety: float  # positive = undervalued
+    margin_of_safety: float | None  # positive = undervalued; None: nothing to compare
     implied_growth: float | None  # years 1-5 growth the market cap prices in
     signal: SignalLabel
     confidence: float
@@ -223,8 +223,9 @@ def summarize(info: dict, revenues: Sequence[float | None] = ()) -> ValuationSum
     estimates = [v for v in (dcf["base"], ev_value) if v and v > 0]
     intrinsic = mean(estimates)
 
-    mos = (intrinsic - market_cap) / market_cap if intrinsic > 0 and market_cap > 0 else 0.0
-    if intrinsic <= 0 or market_cap <= 0:  # nothing to compare: no evidence either way
+    comparable = intrinsic > 0 and market_cap > 0
+    mos = (intrinsic - market_cap) / market_cap if comparable else None
+    if mos is None:  # nothing to compare: no evidence either way
         signal, confidence = "neutral", 0.0
     elif mos > MARGIN_OF_SAFETY_THRESHOLD:
         signal: SignalLabel = "bullish"

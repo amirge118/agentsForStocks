@@ -10,7 +10,7 @@ import { English, Ltr, Original, OriginalMark, Term } from "@/components/ui/bidi
 import { formatDate, formatPercent } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
-import { valuationFit } from "@/lib/valuation"
+import { marginOfSafety, valuationFit } from "@/lib/valuation"
 import {
   BroadAnalysisResultSchema,
   EarningsResultSchema,
@@ -68,15 +68,17 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
   const scenarios = (["bear", "base", "bull"] as const).filter((k) => typeof v.dcf[k] === "number" && v.dcf[k]! > 0)
   const values = [...scenarios.map((k) => v.dcf[k]!), v.market_cap].filter((n) => n > 0)
   const max = Math.max(...values)
-  const tone = (good: boolean) => (toned ? (good ? "ok" : "bad") : undefined)
+  const margin = marginOfSafety(v)
+  const priced = v.market_cap > 0 // without it there is nothing to colour against
+  const tone = (good: boolean) => (toned && priced ? (good ? "ok" : "bad") : undefined)
   return (
     <>
       <dl className="grid grid-cols-2 gap-3">
         <Metric
           label={<Term name="marginOfSafety" />}
           hint={he.detail.marginHint}
-          value={figure(formatPercent(v.margin_of_safety * 100))}
-          tone={tone(v.margin_of_safety >= 0)}
+          value={margin === null ? na() : figure(formatPercent(margin * 100))}
+          tone={margin === null ? undefined : tone(margin >= 0)}
         />
         <Metric label={he.detail.intrinsic} hint={he.detail.intrinsicHint} value={figure(billions(v.avg_intrinsic_value))} />
         {typeof v.implied_growth === "number" && typeof v.growth_rate === "number" && (
@@ -100,7 +102,7 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
               <span className="text-muted">{he.detail.scenarios[k]}</span>
               <div className="h-1.5 rounded-full bg-paper-3" aria-hidden>
                 <div
-                  className={cn("h-full rounded-full", !toned ? "bg-muted" : v.dcf[k]! >= v.market_cap ? "bg-ok" : "bg-bad")}
+                  className={cn("h-full rounded-full", !toned || !priced ? "bg-muted" : v.dcf[k]! >= v.market_cap ? "bg-ok" : "bg-bad")}
                   style={{ width: `${(v.dcf[k]! / max) * 100}%` }}
                 />
               </div>
@@ -112,7 +114,9 @@ function ValuationFigures({ v, toned }: { v: z.infer<typeof ValuationResultSchem
             <div className="h-1.5 rounded-full bg-paper-3" aria-hidden>
               <div className="h-full rounded-full bg-ink-2" style={{ width: `${(v.market_cap / max) * 100}%` }} />
             </div>
-            <span className="text-end"><Ltr className="font-mono">{billions(v.market_cap)}</Ltr></span>
+            <span className="text-end">
+              {priced ? <Ltr className="font-mono">{billions(v.market_cap)}</Ltr> : na()}
+            </span>
           </div>
         </div>
       )}
