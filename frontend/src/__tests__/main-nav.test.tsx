@@ -8,9 +8,9 @@ jest.mock("next/navigation", () => ({ usePathname: () => usePathname() }))
 
 describe("MainNav", () => {
   it.each([
-    ["/", "Portfolio"],
-    ["/watchlist", "Watchlist"],
-    ["/symbols/AAPL", "Watchlist"],
+    ["/", "My stocks"],
+    ["/symbols/AAPL", "My stocks"],
+    ["/symbols/AAPL/story", "My stocks"],
     ["/agents", "Agents"],
     ["/runs/p1", "Agents"],
     ["/usage", "Agents"],
@@ -25,10 +25,10 @@ describe("MainNav", () => {
     others.forEach((link) => expect(link).not.toHaveAttribute("aria-current"))
   })
 
-  it("falls back to the portfolio, the first page, when the path is unknown", () => {
+  it("falls back to the first page when the path is unknown", () => {
     usePathname.mockReturnValue(null)
     render(<MainNav />)
-    expect(screen.getByRole("link", { name: "Portfolio" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "My stocks" })).toHaveAttribute("aria-current", "page")
   })
 })
 
