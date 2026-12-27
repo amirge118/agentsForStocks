@@ -9,8 +9,10 @@ AgentRunner — executes one agent for one symbol with the cross-cutting rules:
                    reasoning (app/agents/compliance.py) → a result built on a
                    fallback because the model was unavailable is marked needs_review
   4. persist     — upsert the typed result (re-runs replace, never duplicate)
-  5. learnings   — best-effort knowledge writes (never fail the run)
-  6. audit       — every outcome, failures included, is recorded in agent_runs,
+  5. claims      — the testable assumptions behind a fresh, live result, in their own
+                   transaction after the result's (app/domain/claims.py; never fail the run)
+  6. learnings   — best-effort knowledge writes (never fail the run)
+  7. audit       — every outcome, failures included, is recorded in agent_runs,
                    with phase timings and the run's LLM usage (tokens, cost, fallbacks)
 
 Each run gets its own DB session, so agents can run concurrently.
@@ -34,11 +36,20 @@ from app.agents.contracts import apply_contract, cap_confidence, missing_inputs
 from app.agents.refresh import RefreshBook, awaits_the_close, reusable
 from app.core.clock import market_today, utcnow
 from app.core.context import RunUsage, bind_run
+from app.domain.claims import (
+    NO_CONSENSUS,
+    ClaimDraft,
+    Consensus,
+    NoClaim,
+    consensus_on,
+    still_ahead,
+)
 from app.knowledge.store import KnowledgeStore
 from app.models.agent_run import AgentRun
 from app.observability import metrics
 from app.repositories.agent_results import AgentResultRepository
 from app.repositories.agent_runs import AgentRunRepository
+from app.repositories.claims import ClaimRepository
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -64,15 +75,20 @@ class AgentRunner:
         knowledge: KnowledgeStore,
         refresh: RefreshBook | None = None,
         reported: Callable[[str], Awaitable[date | None]] | None = None,
+        *,
+        earnings_rows: Callable[[str], Awaitable[list[dict]]] | None = None,
     ) -> None:
         """
         refresh: how long each agent's result stays good (app/agents/refresh.py).
         reported: the newest day a symbol reported earnings, for `on_new_report`.
+        earnings_rows: a symbol's earnings rows, for the consensus behind a claim and to
+        tell whether an annual result is out already.
         """
         self._session_factory = session_factory
         self._knowledge = knowledge
         self._refresh = refresh or RefreshBook()
         self._reported = reported
+        self._earnings_rows = earnings_rows
 
     async def run(
         self,
@@ -108,7 +124,7 @@ class AgentRunner:
                 agent.ctx = agent.ctx.as_of(as_of, market_today())
                 logger.info("Historical run: data as of %s", as_of.isoformat())
             outcome = await self._execute(
-                agent, symbol, run_date, run_id, force, timings, usage, recall=as_of is None
+                agent, symbol, run_date, run_id, force, timings, usage, live=as_of is None
             )
             if outcome.status == "completed" and outcome.result is not None:
                 for learning in agent.learnings(symbol, outcome.result):
@@ -136,7 +152,7 @@ class AgentRunner:
         force: bool,
         timings: "_Timings",
         usage: RunUsage,
-        recall: bool = True,
+        live: bool = True,
     ) -> RunOutcome:
         try:
             async with self._session_factory() as session:
@@ -148,13 +164,13 @@ class AgentRunner:
                         logger.info("Agent run skipped — already ran today")
                         return RunOutcome(agent.name, symbol, run_id, "skipped")
                     logger.info("Agent runs again: its result predates today's close")
-                if not force and recall:
+                if not force and live:
                     reused = await self._reuse(agent, symbol, run_date, run_id, repo)
                     if reused is not None:
                         await session.commit()
                         return reused
 
-                memory = await self._knowledge.recall(symbol, agent.name) if recall else []
+                memory = await self._knowledge.recall(symbol, agent.name) if live else []
                 phase = time.perf_counter()
                 with tracer.start_as_current_span("agent.fetch"):
                     data = await agent.fetch(symbol, run_date)
@@ -177,10 +193,78 @@ class AgentRunner:
                     result=result.model_dump(mode="json"),
                 )
                 await session.commit()
-                return RunOutcome(agent.name, symbol, run_id, "completed", result=result)
         except Exception as exc:
             logger.error("Agent run failed", extra={"error": str(exc)}, exc_info=True)
             return RunOutcome(agent.name, symbol, run_id, "failed", error=str(exc))
+        if live:  # a run of a past date must never create a claim that looks live
+            await self._record_claims(agent, symbol, run_date, run_id, data, result)
+        return RunOutcome(agent.name, symbol, run_id, "completed", result=result)
+
+    async def _record_claims(
+        self,
+        agent: Agent,
+        symbol: str,
+        run_date: date,
+        run_id: str,
+        data: object,
+        result: AnalysisResult,
+    ) -> None:
+        """
+        Best effort, after the result is committed and outside its session: nothing here
+        can change the result or the run's outcome.
+        """
+        if not agent.claims:
+            return
+        if result.needs_review:
+            logger.info("No claims recorded", extra={"reason": "the result needs review"})
+            return
+        try:
+            consensus = await self._consensus(agent, symbol, run_date)
+            drafts = [claim(data, result, consensus) for claim in agent.claims]
+            rows = await self._rows_behind(symbol, drafts)
+            async with self._session_factory() as session:
+                repo = ClaimRepository(session)
+                for draft in drafts:
+                    if isinstance(draft, ClaimDraft):
+                        draft = still_ahead(draft, rows, run_date)
+                    if isinstance(draft, NoClaim):
+                        logger.info(
+                            "No claim recorded",
+                            extra={"claim_type": draft.claim_type, "reason": draft.reason},
+                        )
+                        continue
+                    added = await repo.add(
+                        draft,
+                        symbol=symbol,
+                        agent=agent.name,
+                        run_date=run_date,
+                        run_id=run_id,
+                        signal=result.signal,
+                    )
+                    logger.info(
+                        "Claim recorded" if added else "Claim already on record",
+                        extra={"claim_type": draft.claim_type},
+                    )
+                await session.commit()
+        except Exception as exc:
+            logger.error("Could not record claims", extra={"error": str(exc)}, exc_info=True)
+            metrics.claim_write_failures.add(1, {"agent": agent.name})
+
+    async def _consensus(self, agent: Agent, symbol: str, run_date: date) -> Consensus:
+        if not agent.claims_use_consensus or self._earnings_rows is None:
+            return NO_CONSENSUS
+        return consensus_on(await self._earnings_rows(symbol), run_date)
+
+    async def _rows_behind(self, symbol: str, drafts: list[ClaimDraft | NoClaim]) -> list[dict]:
+        """
+        The earnings rows, which show whether an annual result is out already. Read only when
+        an annual claim is about to be written. A read that fails writes nothing: a claim
+        can't be corrected, and a later run can still record it.
+        """
+        annual = any(isinstance(d, ClaimDraft) and d.due_event == "annual_report" for d in drafts)
+        if not annual or self._earnings_rows is None:
+            return []
+        return await self._earnings_rows(symbol)
 
     async def _reuse(
         self,

@@ -10,6 +10,15 @@ from app.agents.base import Agent, AnalysisResult, neutral_fallback
 from app.agents.evidence import Figure, Label
 from app.agents.formatting import knowledge_block, num
 from app.agents.registry import register_agent
+from app.domain.claims import (
+    ClaimDraft,
+    ClaimType,
+    Consensus,
+    Direction,
+    NoClaim,
+    annual_claim,
+    number,
+)
 from app.domain.financials import HIGH_RISK_KEYWORDS, liquidity_trend
 from app.domain.stats import find_keywords, relevant_excerpt
 from app.knowledge.store import Learning
@@ -56,12 +65,54 @@ def _bullish_needs_a_sound_balance_sheet(data: object, result: RiskResult) -> st
     return None
 
 
+def _stays_healthy(
+    data: RiskData,
+    result: RiskResult,
+    claim_type: ClaimType,
+    field: str,
+    direction: Direction,
+    limit: float,
+) -> ClaimDraft | NoClaim:
+    """
+    A ratio on the healthy side of `limit` stays there. Only the annual `ratios` row counts:
+    Yahoo's `info` may be a quarter's figure, which no annual report can be held against.
+    """
+    if result.signal == "bearish":
+        return NoClaim(claim_type, "a bearish signal doesn't assume a sound balance sheet")
+    latest = data.ratios[0] if data.ratios else {}
+    value = number(latest.get(field))
+    if value is None:
+        return NoClaim(claim_type, "not reported in the annual ratios row")
+    # A negative D/E means negative equity, which is not little debt
+    healthy = 0 <= value <= limit if direction == "lte" else value >= limit
+    if not healthy:
+        return NoClaim(claim_type, f"{value:.2f} is already on the unhealthy side of {limit:g}")
+    return annual_claim(claim_type, claim_type, direction, limit, latest=latest, baseline=value)
+
+
+def _debt_stays_bearable(
+    data: RiskData, result: RiskResult, consensus: Consensus
+) -> ClaimDraft | NoClaim:
+    return _stays_healthy(
+        data, result, "debt_to_equity", "debtToEquityRatio", "lte", _HEAVY_DEBT_TO_EQUITY
+    )
+
+
+def _bills_stay_covered(
+    data: RiskData, result: RiskResult, consensus: Consensus
+) -> ClaimDraft | NoClaim:
+    return _stays_healthy(
+        data, result, "current_ratio", "currentRatio", "gte", _STRESSED_CURRENT_RATIO
+    )
+
+
 @register_agent(
     "risk",
     description="Downside risk: risk factors, leverage, liquidity, beta",
     recommendation_weight=15,
     company_only=True,
     invariants=(_bullish_needs_a_sound_balance_sheet,),
+    claims=(_debt_stays_bearable, _bills_stay_covered),
 )
 class RiskAgent(Agent[RiskData, RiskResult]):
     result_model = RiskResult

@@ -37,6 +37,8 @@ class AgentRegistry:
         confidence_limits: Iterable[Any] = (),
         profile: Any = None,
         company_only: bool = False,
+        claims: Iterable[Any] = (),
+        claims_use_consensus: bool = False,
     ) -> Any:
         """
         invariants: contract rules checked on every result (app/agents/contracts.py).
@@ -44,6 +46,9 @@ class AgentRegistry:
         profile: the agent's default AgentProfile (app/llm/profiles.py).
         company_only: the agent analyses a company (filings, statements, earnings),
             so it does not run for a fund (ETF) — see app/domain/assets.py.
+        claims: the testable assumptions recorded with a fresh result, one pure function
+            per claim (app/domain/claims.py).
+        claims_use_consensus: they need the next report's consensus, read before them.
         """
 
         def decorator(cls: type[Any]) -> type[Any]:
@@ -52,6 +57,8 @@ class AgentRegistry:
             cls.name = name
             cls.invariants = tuple(invariants)
             cls.confidence_limits = tuple(confidence_limits)
+            cls.claims = tuple(claims)
+            cls.claims_use_consensus = claims_use_consensus
             if profile is not None:
                 cls.default_profile = profile
             self._specs[name] = AgentSpec(

@@ -11,6 +11,8 @@ import time
 from collections.abc import AsyncIterator, Callable
 
 import pytest
+from sqlalchemy import event, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -127,6 +129,9 @@ async def test_a_failing_unlock_is_logged_and_the_connection_is_still_closed(
         async def execute(self, *args, **kwargs):
             raise RuntimeError("unlock exploded")
 
+        async def invalidate(self) -> None:
+            await real.invalidate()
+
         async def close(self) -> None:
             await real.close()
 
@@ -136,6 +141,38 @@ async def test_a_failing_unlock_is_logged_and_the_connection_is_still_closed(
     assert "Could not release the pipeline lock" in caplog.text
     assert real.closed  # closed despite the failure
     await held.release()  # releasing twice is harmless
+
+
+async def test_the_lock_is_free_after_an_unlock_that_failed(make_lock, caplog) -> None:
+    worker, api = make_lock(), make_lock()
+    held = await worker.acquire()
+    assert held is not None and held._conn is not None
+    # Abort the holder's transaction: the server then refuses the unlock, for real
+    with pytest.raises(DBAPIError):
+        await held._conn.execute(text("SELECT 1/0"))
+    with caplog.at_level(logging.WARNING, logger="app.pipeline.lock"):
+        await held.release()
+    assert "Could not release the pipeline lock" in caplog.text
+    # A connection that only went back to the pool would still hold the lock
+    taken = await api.acquire(wait_seconds=_BOUND_SECONDS)
+    assert taken is not None
+    await taken.release()
+
+
+async def test_the_lock_is_free_after_an_acquire_that_failed_once_it_was_taken(make_lock) -> None:
+    worker, api = make_lock(), make_lock()
+    assert worker._engine is not None
+
+    def commit_fails(_conn) -> None:
+        raise RuntimeError("commit exploded")
+
+    # The server has granted the lock by the time the commit fails
+    event.listen(worker._engine.sync_engine, "commit", commit_fails)
+    with pytest.raises(RuntimeError, match="commit exploded"):
+        await worker.acquire()
+    taken = await api.acquire(wait_seconds=_BOUND_SECONDS)
+    assert taken is not None
+    await taken.release()
 
 
 async def test_a_cancelled_wait_leaves_no_connection_behind(make_lock, monkeypatch) -> None:
