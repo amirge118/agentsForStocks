@@ -1095,7 +1095,6 @@
    "earnings.beats",
    "valuation.margin_of_safety",
    "valuation.implied_growth",
-   "valuation.model_fit",
    "fundamentals.multiples",
    "risk.debt",
    "risk.current_ratio",
@@ -1606,12 +1605,24 @@
      "data_date": "2026-12-24"
     },
     {
-     "id": "valuation.methods",
-     "title": "שווי לפי כל שיטת הערכה",
+     "id": "valuation.scenarios",
+     "title": "תרחישי השווי לפי תזרים המזומנים",
      "question": "price",
      "agent": "valuation",
      "figures": [
-      "dcf",
+      "dcf"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.methods",
+     "title": "שווי לפי שיטות הערכה נוספות",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
       "ev_ebitda_value",
       "earnings_power_value"
      ],
@@ -2470,27 +2481,10 @@
    }
   ],
   "by_sentence": [
-   "broad_analysis.profile",
-   "moat.gross_margin",
-   "moat.margin_stability",
-   "financial_history.fcf_growth",
-   "fundamentals.factors",
-   "growth.latest_revenue",
-   "financial_history.revenue_growth",
-   "earnings.beats",
-   "valuation.margin_of_safety",
-   "valuation.implied_growth",
-   "valuation.model_fit",
-   "fundamentals.multiples",
-   "risk.debt",
-   "risk.current_ratio",
-   "risk.beta",
    "market_scanner.vs_sma20",
    "technicals.trend",
    "sentiment.insiders",
-   "sentiment.news",
-   "institutional.direction",
-   "earnings.next_report"
+   "sentiment.news"
   ],
   "inventory": {
    "symbol": "FUND",
@@ -2991,12 +2985,24 @@
      "data_date": null
     },
     {
-     "id": "valuation.methods",
-     "title": "שווי לפי כל שיטת הערכה",
+     "id": "valuation.scenarios",
+     "title": "תרחישי השווי לפי תזרים המזומנים",
      "question": "price",
      "agent": "valuation",
      "figures": [
-      "dcf",
+      "dcf"
+     ],
+     "status": "missing",
+     "reason": "not_relevant",
+     "reason_text": "לא רלוונטי לנייר הזה",
+     "data_date": null
+    },
+    {
+     "id": "valuation.methods",
+     "title": "שווי לפי שיטות הערכה נוספות",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
       "ev_ebitda_value",
       "earnings_power_value"
      ],
@@ -3573,6 +3579,2180 @@
      "reason": "not_relevant",
      "reason_text": "לא רלוונטי לנייר הזה",
      "data_date": null
+    }
+   ]
+  }
+ },
+ "unfit": {
+  "explanations": {
+   "symbol": "AAPL",
+   "run_date": "2026-12-24",
+   "call": {
+    "id": "call.rule",
+    "agent": "recommendation",
+    "data_date": "2026-12-24",
+    "tone": "neutral",
+    "text": "לפי הציון לבדו, שהוא {score}, הקריאה היא קנייה. זו גם הקריאה בפועל.",
+    "figures": [
+     {
+      "key": "score",
+      "value": 37.35,
+      "display": "+37.4",
+      "unit": null
+     }
+    ]
+   },
+   "disclaimer": "זהו ניתוח אוטומטי למידע בלבד, ולא ייעוץ השקעות. בכל השקעה יש סיכון, כולל הפסד של הכסף שהושקע. תוצאות העבר לא מלמדות בוודאות על העתיד.",
+   "questions": [
+    {
+     "id": "company",
+     "sentences": [
+      {
+       "id": "company.profile",
+       "agent": "broad_analysis",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "החברה {name} פועלת בענף {industry}, בסקטור {sector}. שווי השוק שלה הוא {market_cap} טריליון דולר.",
+       "figures": [
+        {
+         "key": "name",
+         "value": "Apple Inc.",
+         "display": "Apple Inc.",
+         "unit": null
+        },
+        {
+         "key": "industry",
+         "value": "Consumer Electronics",
+         "display": "Consumer Electronics",
+         "unit": null
+        },
+        {
+         "key": "sector",
+         "value": "Technology",
+         "display": "Technology",
+         "unit": null
+        },
+        {
+         "key": "market_cap",
+         "value": 3421.0,
+         "display": "3.42",
+         "unit": "טריליון דולר"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "business",
+     "sentences": [
+      {
+       "id": "business.gross_margin",
+       "agent": "moat",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "הרווח הגולמי הממוצע הוא {margin} מההכנסות, רמה גבוהה.",
+       "figures": [
+        {
+         "key": "margin",
+         "value": 0.445,
+         "display": "44.5%",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "business.margin_swing",
+       "agent": "moat",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "הרווח הגולמי יציב משנה לשנה. התנודה האופיינית היא {swing} נקודות אחוז.",
+       "figures": [
+        {
+         "key": "swing",
+         "value": 0.012,
+         "display": "1.2",
+         "unit": "נקודות אחוז"
+        }
+       ]
+      },
+      {
+       "id": "business.cash_flow",
+       "agent": "financial_history",
+       "data_date": "2026-12-24",
+       "tone": "bad",
+       "text": "תזרים המזומנים החופשי, הכסף שנשאר אחרי ההשקעות, קטן. השינוי הממוצע בשנה הוא {cagr}.",
+       "figures": [
+        {
+         "key": "cagr",
+         "value": -0.012,
+         "display": "-1.2%",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "business.factors",
+       "agent": "fundamentals",
+       "data_date": "2026-12-24",
+       "tone": "bad",
+       "text": "בדקנו רווחיות, צמיחה, חוסן פיננסי ומחיר. מספר המדדים החיוביים הוא {positive} מתוך {total}.",
+       "figures": [
+        {
+         "key": "positive",
+         "value": 1,
+         "display": "1",
+         "unit": null
+        },
+        {
+         "key": "total",
+         "value": 4,
+         "display": "4",
+         "unit": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "growth",
+     "sentences": [
+      {
+       "id": "growth.latest_revenue",
+       "agent": "growth",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "בשנת {year} ההכנסות צמחו בקצב בינוני. השינוי לעומת השנה הקודמת הוא {growth}.",
+       "figures": [
+        {
+         "key": "year",
+         "value": "2026",
+         "display": "2026",
+         "unit": null
+        },
+        {
+         "key": "growth",
+         "value": 0.064,
+         "display": "+6.4%",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "growth.revenue_trend",
+       "agent": "financial_history",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "לאורך כמה שנים ההכנסות צמחו בקצב בינוני. השינוי הממוצע בשנה הוא {cagr}.",
+       "figures": [
+        {
+         "key": "cagr",
+         "value": 0.078,
+         "display": "+7.8%",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "growth.beats",
+       "agent": "earnings",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "החברה לרוב עוקפת את תחזיות האנליסטים. זה קרה ב-{beats} מתוך {reports} הדוחות האחרונים.",
+       "figures": [
+        {
+         "key": "beats",
+         "value": 3,
+         "display": "3",
+         "unit": null
+        },
+        {
+         "key": "reports",
+         "value": 4,
+         "display": "4",
+         "unit": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "price",
+     "sentences": [
+      {
+       "id": "price.model_unfit",
+       "agent": "valuation",
+       "data_date": "2026-12-24",
+       "tone": "no_data",
+       "text": "אין נתון: מודל הערכת השווי לא מתאים לחברה הזאת, ולכן הוא לא נותן סימן.",
+       "figures": []
+      },
+      {
+       "id": "price.multiples",
+       "agent": "fundamentals",
+       "data_date": "2026-12-24",
+       "tone": "bad",
+       "text": "לפי מכפילי המחיר, לרווח, להון ולמכירות, המניה נראית יקרה.",
+       "figures": []
+      }
+     ]
+    },
+    {
+     "id": "risk",
+     "sentences": [
+      {
+       "id": "risk.debt",
+       "agent": "risk",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "החוב מתון ביחס להון של בעלי המניות. היחס בין חוב להון הוא {ratio}.",
+       "figures": [
+        {
+         "key": "ratio",
+         "value": 1.5,
+         "display": "1.50",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "risk.current_ratio",
+       "agent": "risk",
+       "data_date": "2026-12-24",
+       "tone": "bad",
+       "text": "הנכסים לטווח קצר לא מספיקים לכיסוי כל החובות הקרובים. היחס השוטף הוא {ratio}.",
+       "figures": [
+        {
+         "key": "ratio",
+         "value": 0.98,
+         "display": "0.98",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "risk.beta",
+       "agent": "risk",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "המניה נוטה לזוז בערך כמו השוק. הביטא היא {beta}.",
+       "figures": [
+        {
+         "key": "beta",
+         "value": 1.21,
+         "display": "1.21",
+         "unit": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "now",
+     "sentences": [
+      {
+       "id": "now.trend",
+       "agent": "technicals",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "המדד הטכני, שמשקלל כמה מדדי מחיר, נוטה כלפי מעלה. הוא נע בין {scale_low} ל-{scale_high}, וכאן הוא {composite}.",
+       "figures": [
+        {
+         "key": "scale_low",
+         "value": -1,
+         "display": "-1",
+         "unit": null
+        },
+        {
+         "key": "scale_high",
+         "value": 1,
+         "display": "+1",
+         "unit": null
+        },
+        {
+         "key": "composite",
+         "value": 0.31,
+         "display": "+0.31",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "now.insiders",
+       "agent": "sentiment",
+       "data_date": "2026-12-24",
+       "tone": "bad",
+       "text": "רוב העסקאות של המנהלים ב-{days} הימים האחרונים היו מכירות.",
+       "figures": [
+        {
+         "key": "days",
+         "value": 90,
+         "display": "90",
+         "unit": "ימים"
+        }
+       ]
+      },
+      {
+       "id": "now.news",
+       "agent": "sentiment",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "הטון של הכותרות האחרונות חיובי.",
+       "figures": []
+      },
+      {
+       "id": "now.price_vs_average",
+       "agent": "market_scanner",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "המחיר מעל הממוצע של 20 ימי המסחר האחרונים. הפער הוא {gap}.",
+       "figures": [
+        {
+         "key": "gap",
+         "value": 0.036000000000000004,
+         "display": "+3.6%",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "now.institutions",
+       "agent": "institutional",
+       "data_date": "2026-12-24",
+       "tone": "good",
+       "text": "גופים מוסדיים גדולים הגדילו לאחרונה את האחזקות שלהם.",
+       "figures": []
+      },
+      {
+       "id": "now.next_report",
+       "agent": "earnings",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "הדוח הבא צפוי בתאריך {date}.",
+       "figures": [
+        {
+         "key": "date",
+         "value": "2027-01-29",
+         "display": "29.01.2027",
+         "unit": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "change_mind",
+     "sentences": [
+      {
+       "id": "change_mind.distance",
+       "agent": "recommendation",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "הציון רחוק {distance} נקודות מהסף לקנייה, {limit}. אם הציון היה מגיע לסף הזה, הקריאה לפי הציון לבדו הייתה משתנה להחזקה.",
+       "figures": [
+        {
+         "key": "distance",
+         "value": 22.35,
+         "display": "22.4",
+         "unit": "נקודות"
+        },
+        {
+         "key": "limit",
+         "value": 15.0,
+         "display": "+15",
+         "unit": null
+        }
+       ]
+      },
+      {
+       "id": "change_mind.no_single_analyst",
+       "agent": "recommendation",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "גם אם אחד הסוכנים היה הופך לניטרלי, הקריאה שלפי הציון לא הייתה משתנה.",
+       "figures": []
+      },
+      {
+       "id": "change_mind.report",
+       "agent": "earnings",
+       "data_date": "2026-12-24",
+       "tone": "neutral",
+       "text": "הדוח הבא צפוי בעוד {days} ימים, בתאריך {date}.",
+       "figures": [
+        {
+         "key": "days",
+         "value": 33,
+         "display": "33",
+         "unit": "ימים"
+        },
+        {
+         "key": "date",
+         "value": "2027-01-29",
+         "display": "29.01.2027",
+         "unit": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "results": [
+   {
+    "agent_type": "broad_analysis",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "bullish",
+     "confidence": 70.0,
+     "reasoning": "What the broad_analysis analyst wrote.",
+     "summary": "broad_analysis: bullish",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "company_name": "Apple Inc.",
+     "sector": "Technology",
+     "industry": "Consumer Electronics",
+     "market_cap_b": 3421.0,
+     "evidence": {
+      "ceo": "Jane Placeholder",
+      "employees": 1234,
+      "ipo_date": "1980-12-12",
+      "description": "Designs phones and computers."
+     }
+    }
+   },
+   {
+    "agent_type": "earnings",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "bullish",
+     "confidence": 80.0,
+     "reasoning": "What the earnings analyst wrote.",
+     "summary": "earnings: bullish",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "quarters_analyzed": 4,
+     "beat_rate": 0.75,
+     "avg_surprise_pct": 4.2,
+     "avg_1d_return": 1.3,
+     "next_earnings": "2027-01-29",
+     "evidence": {
+      "quarters": [
+       {
+        "date": "2026-10-30",
+        "eps_actual": 1.6,
+        "eps_estimated": 1.5,
+        "surprise_pct": 6.7
+       }
+      ],
+      "avg_3d_return_pct": 2.1
+     }
+    }
+   },
+   {
+    "agent_type": "financial_history",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "bullish",
+     "confidence": 80.0,
+     "reasoning": "What the financial_history analyst wrote.",
+     "summary": "financial_history: bullish",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "revenue_cagr": 0.078,
+     "fcf_cagr": -0.012,
+     "net_income_cagr": 0.091,
+     "evidence": {
+      "years": [
+       {
+        "year": "2026",
+        "revenue": 410000000000.0,
+        "gross_profit": 190000000000.0,
+        "net_income": 110000000000.0,
+        "ebitda": 140000000000.0,
+        "total_debt": 99000000000.0,
+        "cash": 33000000000.0,
+        "equity": 66000000000.0,
+        "operating_cash_flow": 120000000000.0,
+        "capex": -11000000000.0,
+        "free_cash_flow": 109000000000.0,
+        "gross_margin": 0.46,
+        "net_margin": 0.26,
+        "operating_margin": 0.31,
+        "return_on_equity": 1.55
+       }
+      ]
+     }
+    }
+   },
+   {
+    "agent_type": "fundamentals",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 40.0,
+     "reasoning": "What the fundamentals analyst wrote.",
+     "summary": "fundamentals: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "factors": [
+      {
+       "name": "profitability",
+       "signal": "bullish",
+       "score": 1.0,
+       "detail": "ROE=150.0%"
+      },
+      {
+       "name": "growth",
+       "signal": "neutral",
+       "score": 0.5,
+       "detail": "Rev=6.0%"
+      },
+      {
+       "name": "financial_health",
+       "signal": "neutral",
+       "score": 0.5,
+       "detail": "CR=0.9"
+      },
+      {
+       "name": "valuation",
+       "signal": "bearish",
+       "score": 0.0,
+       "detail": "P/E=33 P/B=48.2 P/S=8.9"
+      }
+     ],
+     "evidence": {
+      "majority": "neutral",
+      "agreeing": 2,
+      "base_confidence": 50.0
+     }
+    }
+   },
+   {
+    "agent_type": "growth",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "bullish",
+     "confidence": 60.0,
+     "reasoning": "What the growth analyst wrote.",
+     "summary": "growth: bullish",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "transcript_available": true,
+     "analyst_coverage": 4,
+     "earnings_release_used": false,
+     "evidence": {
+      "estimates": [
+       {
+        "period": "2027",
+        "revenue_avg": 450000000000.0,
+        "eps_avg": 7.5,
+        "analysts": 30
+       }
+      ],
+      "revenue_growth": [
+       {
+        "year": "2026",
+        "growth": 0.064
+       }
+      ],
+      "documents": [
+       {
+        "source": "Earnings call transcript",
+        "date": "2026-10-30",
+        "quarter": 4,
+        "year": 2026
+       }
+      ]
+     }
+    }
+   },
+   {
+    "agent_type": "institutional",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 50.0,
+     "reasoning": "What the institutional analyst wrote.",
+     "summary": "institutional: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "institutional_pct": 0.61,
+     "net_share_change": 8000000.0,
+     "direction": "accumulating",
+     "top5_concentration": 0.72,
+     "evidence": {
+      "holders": [
+       {
+        "name": "Example Capital",
+        "shares": 1300000000.0,
+        "change": 10000000.0
+       }
+      ],
+      "ownership_trend": [
+       {
+        "date": "2026-09-30",
+        "investor": "Example Capital",
+        "shares": 1300000000.0,
+        "change": 10000000.0
+       }
+      ]
+     }
+    }
+   },
+   {
+    "agent_type": "market_scanner",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 40.0,
+     "reasoning": "What the market_scanner analyst wrote.",
+     "summary": "market_scanner: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "observations": [
+      "volume above average"
+     ],
+     "risk_level": "low",
+     "metrics": {
+      "price": 212.4,
+      "change_pct": 0.8,
+      "sma_20": 205.1,
+      "sma_50": 201.7,
+      "price_vs_sma20_pct": 3.6,
+      "volume_ratio": 1.1
+     },
+     "evidence": {
+      "sector": "Technology",
+      "market_cap": 3400000000000.0,
+      "trailing_pe": 33.0,
+      "forward_pe": 29.0,
+      "quote_type": "EQUITY"
+     }
+    }
+   },
+   {
+    "agent_type": "moat",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "bullish",
+     "confidence": 90.0,
+     "reasoning": "What the moat analyst wrote.",
+     "summary": "moat: bullish",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "avg_gross_margin": 0.445,
+     "gross_margin_variance": 0.000144,
+     "intangibles_pct": 0.07,
+     "moat_keywords": [
+      "brand",
+      "switching cost"
+     ],
+     "evidence": {
+      "industry": "Consumer Electronics"
+     }
+    }
+   },
+   {
+    "agent_type": "outcome_review",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 40.0,
+     "reasoning": "What the outcome_review analyst wrote.",
+     "summary": "outcome_review: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "lessons": [
+      {
+       "decision_date": "2026-11-20",
+       "signal": "bullish",
+       "confidence": 65.0,
+       "horizon_days": 20,
+       "benchmark": "SPY",
+       "raw_return": 0.04,
+       "alpha": 0.015,
+       "hit": true,
+       "text": "Alpha +1.5% backs the call; margins held."
+      }
+     ]
+    }
+   },
+   {
+    "agent_type": "recommendation",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 40.0,
+     "reasoning": "What the recommendation analyst wrote.",
+     "summary": "recommendation: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": {
+      "status": "pass",
+      "findings": [],
+      "original_reasoning": null
+     },
+     "needs_review": [],
+     "reused_from": null,
+     "action": "BUY",
+     "weighted_score": 37.35,
+     "agents_available": 8,
+     "risk_override_applied": false,
+     "agent_breakdown": [
+      {
+       "agent": "financial_history",
+       "signal": "bullish",
+       "confidence": 80.0,
+       "weight": 20.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      },
+      {
+       "agent": "valuation",
+       "signal": "neutral",
+       "confidence": 50.0,
+       "weight": 20.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      },
+      {
+       "agent": "moat",
+       "signal": "bullish",
+       "confidence": 90.0,
+       "weight": 15.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      },
+      {
+       "agent": "risk",
+       "signal": "bearish",
+       "confidence": 61.0,
+       "weight": 15.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      },
+      {
+       "agent": "broad_analysis",
+       "signal": "bullish",
+       "confidence": 70.0,
+       "weight": 10.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      },
+      {
+       "agent": "growth",
+       "signal": "bullish",
+       "confidence": 60.0,
+       "weight": 10.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      },
+      {
+       "agent": "institutional",
+       "signal": "neutral",
+       "confidence": 50.0,
+       "weight": 5.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      },
+      {
+       "agent": "earnings",
+       "signal": "bullish",
+       "confidence": 80.0,
+       "weight": 5.0,
+       "contribution": 1.0,
+       "reasoning": "The analyst's words.",
+       "compliance_status": "flag",
+       "compliance_findings": [
+        {
+         "rule": "r",
+         "severity": "flag",
+         "phrase": "p"
+        }
+       ],
+       "needs_review": false
+      }
+     ],
+     "agents_missing": [
+      "example"
+     ],
+     "disclaimer": "Not investment advice."
+    }
+   },
+   {
+    "agent_type": "risk",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "bearish",
+     "confidence": 61.0,
+     "reasoning": "What the risk analyst wrote.",
+     "summary": "risk: bearish",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "debt_to_equity": 1.5,
+     "current_ratio": 0.98,
+     "beta": 1.21,
+     "risk_keywords": [
+      "litigation"
+     ],
+     "evidence": {
+      "short_ratio": 1.4,
+      "liquidity_trend": "cash declining"
+     }
+    }
+   },
+   {
+    "agent_type": "sentiment",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 40.0,
+     "reasoning": "What the sentiment analyst wrote.",
+     "summary": "sentiment: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "insider": {
+      "signal": "bearish",
+      "confidence": 70.0,
+      "detail": "buys=1 sells=4"
+     },
+     "news": {
+      "signal": "bullish",
+      "confidence": 60.0,
+      "detail": "8 headlines analyzed"
+     },
+     "evidence": {
+      "headlines": [
+       {
+        "title": "A new phone is announced",
+        "publisher": "Example Wire",
+        "date": "2026-12-23",
+        "link": "https://example.com/a"
+       }
+      ],
+      "insider_trades": [
+       {
+        "date": "2026-12-01",
+        "name": "John Placeholder",
+        "role": "Officer",
+        "side": "sell",
+        "shares": 100.0,
+        "value": 20000.0
+       }
+      ]
+     }
+    }
+   },
+   {
+    "agent_type": "technicals",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 40.0,
+     "reasoning": "What the technicals analyst wrote.",
+     "summary": "technicals: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "strategies": {
+      "trend": 0.5,
+      "momentum": 0.2
+     },
+     "composite": 0.31,
+     "evidence": {
+      "rule_signal": "bullish"
+     }
+    }
+   },
+   {
+    "agent_type": "valuation",
+    "symbol": "AAPL",
+    "run_date": "2026-12-24",
+    "run_id": "r",
+    "updated_at": "2026-12-24T23:00:00Z",
+    "result": {
+     "signal": "neutral",
+     "confidence": 50.0,
+     "reasoning": "What the valuation analyst wrote.",
+     "summary": "valuation: neutral",
+     "data_gaps": [],
+     "contract_violations": [],
+     "compliance": null,
+     "needs_review": [],
+     "reused_from": null,
+     "dcf": {
+      "bear": 2100000000000.0,
+      "base": 2700000000000.0,
+      "bull": 3300000000000.0
+     },
+     "earnings_power_value": 1700000000000.0,
+     "ev_ebitda_value": 2900000000000.0,
+     "avg_intrinsic_value": 2800000000000.0,
+     "margin_of_safety": 3.0,
+     "market_cap": 3400000000000.0,
+     "growth_rate": 0.078,
+     "growth_source": "revenue history",
+     "discount_rate": 0.092,
+     "implied_growth": 0.12,
+     "cash_flow_dcf_fits": true,
+     "evidence": {
+      "cash_flow": 105000000000.0,
+      "cash_flow_source": "owner earnings",
+      "rule_signal": "neutral",
+      "rule_confidence": 50.0
+     }
+    }
+   }
+  ],
+  "by_sentence": [
+   "broad_analysis.profile",
+   "moat.gross_margin",
+   "moat.margin_stability",
+   "financial_history.fcf_growth",
+   "fundamentals.factors",
+   "growth.latest_revenue",
+   "financial_history.revenue_growth",
+   "earnings.beats",
+   "fundamentals.multiples",
+   "risk.debt",
+   "risk.current_ratio",
+   "risk.beta",
+   "market_scanner.vs_sma20",
+   "technicals.trend",
+   "sentiment.insiders",
+   "sentiment.news",
+   "institutional.direction",
+   "earnings.next_report"
+  ],
+  "inventory": {
+   "symbol": "AAPL",
+   "run_date": "2026-12-24",
+   "blocks": [
+    {
+     "id": "broad_analysis.name",
+     "title": "שם החברה",
+     "question": "company",
+     "agent": "broad_analysis",
+     "figures": [
+      "company_name"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "broad_analysis.profile",
+     "title": "תחום, ענף ושווי שוק",
+     "question": "company",
+     "agent": "broad_analysis",
+     "figures": [
+      "sector",
+      "industry",
+      "market_cap_b"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "broad_analysis.description",
+     "title": "תיאור החברה מספק הנתונים",
+     "question": "company",
+     "agent": "broad_analysis",
+     "figures": [
+      "evidence.description"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "broad_analysis.company_facts",
+     "title": "מנכ״ל, מספר עובדים ותאריך ההנפקה",
+     "question": "company",
+     "agent": "broad_analysis",
+     "figures": [
+      "evidence.ceo",
+      "evidence.employees",
+      "evidence.ipo_date"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "broad_analysis.business_section",
+     "title": "פרק העסק בדוח השנתי",
+     "question": "company",
+     "agent": "broad_analysis",
+     "figures": [],
+     "status": "fetched_not_stored",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "broad_analysis.view",
+     "title": "דעת סוכן סקירת החברה",
+     "question": "company",
+     "agent": "broad_analysis",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "moat.gross_margin",
+     "title": "רווח גולמי ממוצע",
+     "question": "business",
+     "agent": "moat",
+     "figures": [
+      "avg_gross_margin"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "moat.margin_stability",
+     "title": "יציבות הרווח הגולמי",
+     "question": "business",
+     "agent": "moat",
+     "figures": [
+      "gross_margin_variance"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "moat.intangibles",
+     "title": "נכסים לא מוחשיים מתוך הנכסים",
+     "question": "business",
+     "agent": "moat",
+     "figures": [
+      "intangibles_pct"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "moat.keywords",
+     "title": "מילים בדוח שמעידות על יתרון תחרותי",
+     "question": "business",
+     "agent": "moat",
+     "figures": [
+      "moat_keywords"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.fcf_growth",
+     "title": "קצב השינוי בתזרים המזומנים החופשי",
+     "question": "business",
+     "agent": "financial_history",
+     "figures": [
+      "fcf_cagr"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.income_statement",
+     "title": "דוח רווח והפסד לאורך השנים",
+     "question": "business",
+     "agent": "financial_history",
+     "figures": [
+      "evidence.years.year",
+      "evidence.years.revenue",
+      "evidence.years.gross_profit",
+      "evidence.years.net_income",
+      "evidence.years.ebitda"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.balance_sheet",
+     "title": "חוב, מזומנים והון לאורך השנים",
+     "question": "business",
+     "agent": "financial_history",
+     "figures": [
+      "evidence.years.total_debt",
+      "evidence.years.cash",
+      "evidence.years.equity"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.cash_flows",
+     "title": "תזרים המזומנים לאורך השנים",
+     "question": "business",
+     "agent": "financial_history",
+     "figures": [
+      "evidence.years.operating_cash_flow",
+      "evidence.years.capex",
+      "evidence.years.free_cash_flow"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.margins",
+     "title": "שולי רווח ותשואה להון לאורך השנים",
+     "question": "business",
+     "agent": "financial_history",
+     "figures": [
+      "evidence.years.gross_margin",
+      "evidence.years.net_margin",
+      "evidence.years.operating_margin",
+      "evidence.years.return_on_equity"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "fundamentals.factors",
+     "title": "ארבעת המדדים הפיננסיים",
+     "question": "business",
+     "agent": "fundamentals",
+     "figures": [
+      "factors.name",
+      "factors.signal",
+      "factors.score",
+      "factors.detail"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "fundamentals.vote",
+     "title": "תוצאת ההצבעה בין המדדים",
+     "question": "business",
+     "agent": "fundamentals",
+     "figures": [
+      "evidence.majority",
+      "evidence.agreeing",
+      "evidence.base_confidence"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.view",
+     "title": "דעת סוכן ההיסטוריה הפיננסית",
+     "question": "business",
+     "agent": "financial_history",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "moat.view",
+     "title": "דעת סוכן היתרון התחרותי",
+     "question": "business",
+     "agent": "moat",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "fundamentals.view",
+     "title": "דעת סוכן המדדים הפיננסיים",
+     "question": "business",
+     "agent": "fundamentals",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "growth.latest_revenue",
+     "title": "צמיחת ההכנסות משנה לשנה",
+     "question": "growth",
+     "agent": "growth",
+     "figures": [
+      "evidence.revenue_growth.year",
+      "evidence.revenue_growth.growth"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.revenue_growth",
+     "title": "קצב צמיחת ההכנסות הרב-שנתי",
+     "question": "growth",
+     "agent": "financial_history",
+     "figures": [
+      "revenue_cagr"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "financial_history.net_income_growth",
+     "title": "קצב צמיחת הרווח הנקי הרב-שנתי",
+     "question": "growth",
+     "agent": "financial_history",
+     "figures": [
+      "net_income_cagr"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "growth.estimates",
+     "title": "תחזיות האנליסטים קדימה",
+     "question": "growth",
+     "agent": "growth",
+     "figures": [
+      "evidence.estimates.period",
+      "evidence.estimates.revenue_avg",
+      "evidence.estimates.eps_avg",
+      "evidence.estimates.analysts",
+      "analyst_coverage"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "growth.documents",
+     "title": "המסמכים שהסוכן קרא",
+     "question": "growth",
+     "agent": "growth",
+     "figures": [
+      "evidence.documents.source",
+      "evidence.documents.date",
+      "evidence.documents.quarter",
+      "evidence.documents.year",
+      "transcript_available",
+      "earnings_release_used"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "growth.report_text",
+     "title": "טקסט שיחת המשקיעים או ההודעה על הדוח",
+     "question": "growth",
+     "agent": "growth",
+     "figures": [],
+     "status": "fetched_not_stored",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "earnings.beats",
+     "title": "עמידה בתחזיות בדוחות האחרונים",
+     "question": "growth",
+     "agent": "earnings",
+     "figures": [
+      "quarters_analyzed",
+      "beat_rate"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "earnings.surprises",
+     "title": "תוצאות רבעוניות מול התחזיות",
+     "question": "growth",
+     "agent": "earnings",
+     "figures": [
+      "avg_surprise_pct",
+      "evidence.quarters.date",
+      "evidence.quarters.eps_actual",
+      "evidence.quarters.eps_estimated",
+      "evidence.quarters.surprise_pct"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "earnings.reaction",
+     "title": "תגובת המחיר אחרי דוחות",
+     "question": "growth",
+     "agent": "earnings",
+     "figures": [
+      "avg_1d_return",
+      "evidence.avg_3d_return_pct"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "growth.view",
+     "title": "דעת סוכן הצמיחה",
+     "question": "growth",
+     "agent": "growth",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "earnings.view",
+     "title": "דעת סוכן הדוחות מול התחזיות",
+     "question": "growth",
+     "agent": "earnings",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.margin_of_safety",
+     "title": "מרווח ביטחון",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "margin_of_safety"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.implied_growth",
+     "title": "הצמיחה שהמחיר מניח",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "implied_growth",
+      "growth_rate"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.intrinsic_value",
+     "title": "השווי המוערך מול שווי השוק",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "avg_intrinsic_value",
+      "market_cap"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.scenarios",
+     "title": "תרחישי השווי לפי תזרים המזומנים",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "dcf"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.methods",
+     "title": "שווי לפי שיטות הערכה נוספות",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "ev_ebitda_value",
+      "earnings_power_value"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.assumptions",
+     "title": "הנחות מודל השווי",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "growth_source",
+      "discount_rate",
+      "evidence.cash_flow",
+      "evidence.cash_flow_source"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.model_fit",
+     "title": "התאמת מודל השווי לחברה",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "cash_flow_dcf_fits"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.rule",
+     "title": "הסימן לפי כלל מרווח הביטחון",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "evidence.rule_signal",
+      "evidence.rule_confidence"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "fundamentals.multiples",
+     "title": "מכפילי המחיר",
+     "question": "price",
+     "agent": "fundamentals",
+     "figures": [
+      "factors.detail"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "valuation.view",
+     "title": "דעת סוכן הערכת השווי",
+     "question": "price",
+     "agent": "valuation",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.debt",
+     "title": "חוב מול הון",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [
+      "debt_to_equity"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.current_ratio",
+     "title": "היחס השוטף",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [
+      "current_ratio"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.beta",
+     "title": "תנודתיות מול השוק",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [
+      "beta"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.short_ratio",
+     "title": "ימים לכיסוי מכירות בחסר",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [
+      "evidence.short_ratio"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.liquidity_trend",
+     "title": "מגמת המזומנים והחוב",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [
+      "evidence.liquidity_trend"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.keywords",
+     "title": "ביטויי סיכון בדוח השנתי",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [
+      "risk_keywords"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.risk_factors",
+     "title": "פרק גורמי הסיכון בדוח השנתי",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [],
+     "status": "fetched_not_stored",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "risk.view",
+     "title": "דעת סוכן הסיכונים",
+     "question": "risk",
+     "agent": "risk",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "market_scanner.price",
+     "title": "מחיר ושינוי ביום האחרון",
+     "question": "now",
+     "agent": "market_scanner",
+     "figures": [
+      "metrics.price",
+      "metrics.change_pct"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "market_scanner.vs_sma20",
+     "title": "המחיר מול הממוצע של 20 ימים",
+     "question": "now",
+     "agent": "market_scanner",
+     "figures": [
+      "metrics.price_vs_sma20_pct"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "market_scanner.trading",
+     "title": "ממוצעים נעים ומחזור מסחר",
+     "question": "now",
+     "agent": "market_scanner",
+     "figures": [
+      "metrics.sma_20",
+      "metrics.sma_50",
+      "metrics.volume_ratio"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "market_scanner.observations",
+     "title": "תצפיות ורמת הסיכון של הסריקה",
+     "question": "now",
+     "agent": "market_scanner",
+     "figures": [
+      "observations",
+      "risk_level"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "market_scanner.multiples",
+     "title": "שווי שוק ומכפילים ביום הסריקה",
+     "question": "now",
+     "agent": "market_scanner",
+     "figures": [
+      "evidence.sector",
+      "evidence.market_cap",
+      "evidence.trailing_pe",
+      "evidence.forward_pe"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "technicals.trend",
+     "title": "המדד הטכני המשוקלל",
+     "question": "now",
+     "agent": "technicals",
+     "figures": [
+      "composite"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "technicals.strategies",
+     "title": "חמש האסטרטגיות הטכניות",
+     "question": "now",
+     "agent": "technicals",
+     "figures": [
+      "strategies",
+      "evidence.rule_signal"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "sentiment.insiders",
+     "title": "סיכום עסקאות המנהלים",
+     "question": "now",
+     "agent": "sentiment",
+     "figures": [
+      "insider.signal",
+      "insider.confidence",
+      "insider.detail"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "sentiment.news",
+     "title": "הטון של הכותרות",
+     "question": "now",
+     "agent": "sentiment",
+     "figures": [
+      "news.signal",
+      "news.confidence",
+      "news.detail"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "sentiment.headlines",
+     "title": "הכותרות האחרונות",
+     "question": "now",
+     "agent": "sentiment",
+     "figures": [
+      "evidence.headlines.title",
+      "evidence.headlines.publisher",
+      "evidence.headlines.date",
+      "evidence.headlines.link"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "sentiment.insider_trades",
+     "title": "עסקאות המנהלים",
+     "question": "now",
+     "agent": "sentiment",
+     "figures": [
+      "evidence.insider_trades.date",
+      "evidence.insider_trades.name",
+      "evidence.insider_trades.role",
+      "evidence.insider_trades.side",
+      "evidence.insider_trades.shares",
+      "evidence.insider_trades.value"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "institutional.direction",
+     "title": "כיוון הגופים המוסדיים",
+     "question": "now",
+     "agent": "institutional",
+     "figures": [
+      "direction"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "institutional.ownership",
+     "title": "שיעור האחזקה של הגופים המוסדיים",
+     "question": "now",
+     "agent": "institutional",
+     "figures": [
+      "institutional_pct",
+      "top5_concentration",
+      "net_share_change"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "institutional.holders",
+     "title": "המחזיקים הגדולים",
+     "question": "now",
+     "agent": "institutional",
+     "figures": [
+      "evidence.holders.name",
+      "evidence.holders.shares",
+      "evidence.holders.change"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "institutional.ownership_trend",
+     "title": "שינוי האחזקות לפי דיווחים רבעוניים",
+     "question": "now",
+     "agent": "institutional",
+     "figures": [
+      "evidence.ownership_trend.date",
+      "evidence.ownership_trend.investor",
+      "evidence.ownership_trend.shares",
+      "evidence.ownership_trend.change"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "earnings.next_report",
+     "title": "מועד הדוח הבא",
+     "question": "now",
+     "agent": "earnings",
+     "figures": [
+      "next_earnings"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "technicals.view",
+     "title": "דעת סוכן הניתוח הטכני",
+     "question": "now",
+     "agent": "technicals",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "sentiment.view",
+     "title": "דעת סוכן החדשות והמנהלים",
+     "question": "now",
+     "agent": "sentiment",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "market_scanner.view",
+     "title": "דעת סוכן סורק השוק",
+     "question": "now",
+     "agent": "market_scanner",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "institutional.view",
+     "title": "דעת סוכן הגופים המוסדיים",
+     "question": "now",
+     "agent": "institutional",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "recommendation.call",
+     "title": "הקריאה והציון",
+     "question": "change_mind",
+     "agent": "recommendation",
+     "figures": [
+      "action",
+      "weighted_score",
+      "agents_available",
+      "risk_override_applied"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "recommendation.breakdown",
+     "title": "פירוט הציון לפי סוכן",
+     "question": "change_mind",
+     "agent": "recommendation",
+     "figures": [
+      "agent_breakdown.agent",
+      "agent_breakdown.signal",
+      "agent_breakdown.confidence",
+      "agent_breakdown.weight",
+      "agent_breakdown.contribution",
+      "agent_breakdown.reasoning",
+      "agent_breakdown.compliance_status",
+      "agent_breakdown.compliance_findings.rule",
+      "agent_breakdown.compliance_findings.severity",
+      "agent_breakdown.compliance_findings.phrase",
+      "agent_breakdown.needs_review",
+      "agents_missing"
+     ],
+     "status": "stored_not_shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "outcome_review.lessons",
+     "title": "לקחים מקריאות עבר",
+     "question": "change_mind",
+     "agent": "outcome_review",
+     "figures": [
+      "lessons.decision_date",
+      "lessons.signal",
+      "lessons.confidence",
+      "lessons.horizon_days",
+      "lessons.benchmark",
+      "lessons.raw_return",
+      "lessons.alpha",
+      "lessons.hit",
+      "lessons.text"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "recommendation.view",
+     "title": "נימוק ההמלצה",
+     "question": "change_mind",
+     "agent": "recommendation",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
+    },
+    {
+     "id": "outcome_review.view",
+     "title": "דעת סוכן בדיקת הקריאות",
+     "question": "change_mind",
+     "agent": "outcome_review",
+     "figures": [
+      "signal",
+      "confidence",
+      "reasoning",
+      "needs_review"
+     ],
+     "status": "shown",
+     "reason": null,
+     "reason_text": null,
+     "data_date": "2026-12-24"
     }
    ]
   }

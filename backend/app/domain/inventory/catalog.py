@@ -44,6 +44,8 @@ class Block:
     fields: tuple[Field, ...] = ()
     sentences: tuple[str, ...] = ()
     element: Element | None = None
+    # Also in the closed disclosure of raw figures, when the valuation model doesn't fit
+    unfit_raw: bool = False
     # The agent's inputs (data_gaps names) whose emptiness explains a missing figure
     inputs: tuple[str, ...] = ()
     # The figure is the provider's own: a stored null means the provider had none
@@ -361,6 +363,7 @@ BLOCKS: tuple[Block, ...] = (
         "price",
         (num("margin_of_safety"),),
         sentences=("price.margin",),
+        unfit_raw=True,
     ),
     Block(
         "valuation.implied_growth",
@@ -368,6 +371,7 @@ BLOCKS: tuple[Block, ...] = (
         "price",
         (num("implied_growth"), Field("growth_rate", context=True)),
         sentences=("price.implied_growth",),
+        unfit_raw=True,
         inputs=("fmp_income",),
     ),
     Block(
@@ -375,13 +379,20 @@ BLOCKS: tuple[Block, ...] = (
         "השווי המוערך מול שווי השוק",
         "price",
         (num("avg_intrinsic_value", zero_unknown=True), num("market_cap", zero_unknown=True)),
+        unfit_raw=True,
+    ),
+    Block(
+        "valuation.scenarios",
+        "תרחישי השווי לפי תזרים המזומנים",
+        "price",
+        (Field("dcf", "map", zero_unknown=True),),
+        unfit_raw=True,
     ),
     Block(
         "valuation.methods",
-        "שווי לפי כל שיטת הערכה",
+        "שווי לפי שיטות הערכה נוספות",
         "price",
         (
-            Field("dcf", "map", zero_unknown=True),
             num("ev_ebitda_value", zero_unknown=True),
             num("earnings_power_value", zero_unknown=True),
         ),

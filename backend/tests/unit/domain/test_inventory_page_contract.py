@@ -15,15 +15,23 @@ from typing import Any
 import pytest
 
 from app.agents.catalog import load_agents
-from app.domain.explanations.page import explain_symbol
+from app.domain.explanations.page import Explanations, explain_symbol
 from app.domain.inventory.catalog import BLOCKS
 from app.domain.inventory.status import stock_inventory
 from app.schemas.api import AgentResultOut, ExplanationsOut, InventoryOut
 from tests.unit.domain.explanation_cases import RUN, TODAY
 from tests.unit.domain.inventory_cases import full_results, stored
-from tests.unit.domain.test_inventory import fund_results
+from tests.unit.domain.test_inventory import fund_results, unfit_results
 
 CONTRACT = Path(__file__).parents[4] / "frontend/src/test/inventory-contract.json"
+
+
+def _said(ids: tuple[str, ...], explanations: Explanations) -> bool:
+    return any(
+        s.id in ids and (s.tone != "no_data" or s.figures)
+        for question in explanations.questions
+        for s in question.sentences
+    )
 
 
 def _state(symbol: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -36,10 +44,9 @@ def _state(symbol: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
         company_only=load_agents().company_only(),
         free_plan=True,
     )
+    explanations = explain_symbol(symbol, rows, TODAY)
     return {
-        "explanations": ExplanationsOut.model_validate(
-            explain_symbol(symbol, rows, TODAY)
-        ).model_dump(mode="json"),
+        "explanations": ExplanationsOut.model_validate(explanations).model_dump(mode="json"),
         "results": [
             AgentResultOut(
                 agent_type=name,
@@ -51,8 +58,8 @@ def _state(symbol: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
             ).model_dump(mode="json")
             for name, result in sorted(results.items())
         ],
-        # Blocks a sentence shows: the page doesn't read their figures from the results
-        "by_sentence": [b.id for b in BLOCKS if b.sentences],
+        # Blocks a sentence shows here: their figures on the page aren't read from the results
+        "by_sentence": [b.id for b in BLOCKS if _said(b.sentences, explanations)],
         "inventory": InventoryOut.model_validate(inventory).model_dump(mode="json"),
     }
 
@@ -62,6 +69,7 @@ def test_the_page_contract_is_up_to_date() -> None:
     states = {
         "company": _state("AAPL", full_results()),
         "fund": _state("FUND", fund_results()),
+        "unfit": _state("AAPL", unfit_results()),
     }
     rendered = json.dumps(states, ensure_ascii=False, indent=1) + "\n"
     if os.environ.get("UPDATE_SNAPSHOTS") == "1":

@@ -174,6 +174,7 @@ def test_full_results_leave_nothing_missing() -> None:
         "valuation.margin_of_safety": "shown",
         "valuation.implied_growth": "shown",
         "valuation.methods": "stored_not_shown",  # ev_ebitda_value, earnings_power_value
+        "valuation.scenarios": "stored_not_shown",
         "valuation.assumptions": "stored_not_shown",  # discount_rate, growth_source
         "valuation.model_fit": "stored_not_shown",
         "risk.keywords": "stored_not_shown",
@@ -353,16 +354,40 @@ def test_a_fund() -> None:
 # What the page shows
 
 
-def test_a_model_that_does_not_fit_hides_the_margin() -> None:
-    results = full_results()
-    results["valuation"]["margin_of_safety"] = 3.0
-    assert inventory(results)["valuation.margin_of_safety"].status == "stored_not_shown"
-
-
 def test_a_stored_figure_the_sentence_calls_no_data_is_not_shown() -> None:
     results = full_results()
     results["valuation"]["market_cap"] = 0  # the page says the market cap isn't known
     assert inventory(results)["valuation.margin_of_safety"].status == "stored_not_shown"
+
+
+def unfit_results() -> dict[str, dict[str, Any]]:
+    results = full_results()
+    results["valuation"]["margin_of_safety"] = 3.0
+    return results
+
+
+def test_the_closed_raw_figures_of_an_unfit_model_count_as_shown() -> None:
+    blocks = inventory(unfit_results())
+    for name in ("margin_of_safety", "implied_growth", "intrinsic_value", "scenarios"):
+        assert blocks[f"valuation.{name}"].status == "shown", name
+    for name in ("methods", "assumptions", "model_fit", "rule"):
+        assert blocks[f"valuation.{name}"].status == "stored_not_shown", name
+
+
+@pytest.mark.parametrize(
+    "changes, hidden",
+    [
+        ({"market_cap": 0}, "margin_of_safety"),  # drawn as "אין נתון"
+        ({"growth_rate": None}, "implied_growth"),
+        ({"dcf": {"bear": -1.0, "base": -2.0, "bull": -3.0}}, "scenarios"),
+        ({"dcf": "none"}, "intrinsic_value"),  # the page can't read the result at all
+        ({"avg_intrinsic_value": -5.0}, "margin_of_safety"),
+    ],
+)
+def test_what_the_raw_figures_leave_out(changes: dict, hidden: str) -> None:
+    results = unfit_results()
+    results["valuation"].update(changes)
+    assert inventory(results)[f"valuation.{hidden}"].status != "shown"
 
 
 def test_a_weak_fit_is_shown() -> None:

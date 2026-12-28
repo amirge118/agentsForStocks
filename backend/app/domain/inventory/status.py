@@ -10,7 +10,7 @@ from datetime import date
 from typing import Any, Literal, get_args
 
 from app.domain.explanations.page import explain_symbol
-from app.domain.explanations.questions import Results
+from app.domain.explanations.questions import UNFIT_MARGIN_ABOVE, Results, StoredResult
 from app.domain.explanations.sentence import Sentence, number
 from app.domain.inventory.catalog import BLOCKS, Block, Field
 from app.domain.signals import SignalLabel
@@ -232,6 +232,8 @@ def _shown(block: Block, said: Mapping[str, Sentence], page_results: Results, fu
         # "אין נתון" shows nothing; "too few reports" still shows how many there are
         if sentence and (sentence.tone != "no_data" or sentence.figures):
             return True
+    if block.unfit_raw and not fund and _in_raw_figures(block, page_results.get(block.agent)):
+        return True
     if block.element is None:
         return False
     stored = page_results.get(block.agent)
@@ -254,3 +256,44 @@ def _shown(block: Block, said: Mapping[str, Sentence], page_results: Results, fu
         lessons = result.get("lessons")
         return isinstance(lessons, list) and len(lessons) > 0
     return True  # "call": the panel shows what the stored recommendation holds
+
+
+def _in_raw_figures(block: Block, stored: StoredResult | None) -> bool:
+    """
+    The price question's closed disclosure (frontend UnfitFigures): drawn when the stored
+    valuation reads as a result and its model doesn't fit. A closed figure counts as shown.
+    """
+    if stored is None:
+        return False
+    result = stored.result
+    dcf = result.get("dcf")
+    value = number(result.get("avg_intrinsic_value"))
+    margin = number(result.get("margin_of_safety"))
+    cap = number(result.get("market_cap"))
+    ev_ebitda = result.get("ev_ebitda_value")
+    drawn = (
+        _is_result(result)
+        and number(result.get("confidence")) is not None
+        and isinstance(result.get("reasoning"), str)
+        and isinstance(dcf, Mapping)
+        and all(number(v) is not None for v in dcf.values())
+        and "ev_ebitda_value" in result
+        and (ev_ebitda is None or number(ev_ebitda) is not None)
+        and value is not None
+        and value > 0
+        and margin is not None
+        and margin > UNFIT_MARGIN_ABOVE
+        and cap is not None
+    )
+    if not drawn:
+        return False
+    if block.id == "valuation.margin_of_safety":  # "אין נתון" without a market cap
+        return cap > 0
+    if block.id == "valuation.implied_growth":  # only beside the company's own growth
+        return (
+            number(result.get("implied_growth")) is not None
+            and number(result.get("growth_rate")) is not None
+        )
+    if block.id == "valuation.scenarios":
+        return any(number(dcf.get(k)) and dcf[k] > 0 for k in ("bear", "base", "bull"))
+    return True

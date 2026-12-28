@@ -114,7 +114,7 @@ function withChanged(state: State, block: InventoryBlock): AgentResult[] {
   )
 }
 
-describe.each(["company", "fund"] as const)("%s page against the inventory", (state) => {
+describe.each(["company", "fund", "unfit"] as const)("%s page against the inventory", (state) => {
   const { blocks } = InventorySchema.parse(contract[state].inventory)
   const sentences = ExplanationsSchema.parse(contract[state].explanations).questions.flatMap((q) => q.sentences)
   const bySentence = new Set<string>(contract[state].by_sentence)
