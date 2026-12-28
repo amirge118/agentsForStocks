@@ -13,6 +13,7 @@ import {
   symbolTrackRecord,
   trackRecord,
 } from "../src/test/fixtures"
+import { stockFixture } from "../src/test/stock-fixtures"
 
 export const API = "**/api/backend"
 
@@ -48,6 +49,10 @@ export async function mockApi(page: Page): Promise<string[]> {
     const agent = new URL(route.request().url()).searchParams.get("agent")
     return json(route, agent ? agentResults.filter((r) => r.agent_type === agent) : agentResults)
   })
+  await page.route(`${API}/symbols/AAPL/explanations`, (route) => json(route, stockFixture("normal").explanations))
+  await page.route(`${API}/symbols/MSFT/explanations`, (route) =>
+    json(route, { detail: "No analysis for MSFT yet" }, 404),
+  )
   await page.route(`${API}/symbols/MSFT/results**`, (route) => json(route, []))
   await page.route(`${API}/agents`, (route) => json(route, []))
   // Registered after /runs** so it takes precedence for a run's LLM calls
@@ -73,8 +78,10 @@ export async function mockApi(page: Page): Promise<string[]> {
 export const ROUTES: [string, (page: Page) => Locator][] = [
   ["/", (page) => page.getByRole("link", { name: "AAPL" })],
   ["/watchlist", (page) => page.getByRole("link", { name: "AAPL" })],
-  ["/symbols/AAPL", (page) => page.getByRole("table", { name: "קריאות קודמות" })],
-  ["/symbols/MSFT", (page) => page.getByText("עדיין אין קריאה למניה MSFT")],
+  ["/symbols/AAPL", (page) => page.getByRole("region", { name: "מה קורה עכשיו?" }).getByText("מי אמר את זה")],
+  ["/symbols/AAPL/details", (page) => page.getByRole("table", { name: "קריאות קודמות" })],
+  ["/symbols/MSFT", (page) => page.getByRole("heading", { name: "אין עדיין ניתוח למניה הזאת" })],
+  ["/symbols/MSFT/details", (page) => page.getByText("עדיין אין קריאה למניה MSFT")],
   ["/symbols/AAPL/story", (page) => page.getByRole("region", { name: "ההחלטה" }).getByText("BUY").first()],
   ["/agents", (page) => page.getByRole("table", { name: "סוכנים" })],
   ["/runs", (page) => page.getByRole("table", { name: "הרצות הסוכנים" })],

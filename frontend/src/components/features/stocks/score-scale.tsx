@@ -1,51 +1,68 @@
-import { SCORE_RANGE, SCORE_THRESHOLDS } from "@/lib/scoring"
+import { formatScore, shownScore } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
-import { cn } from "@/lib/utils"
+import { SCORE_RANGE, SCORE_THRESHOLDS } from "@/lib/scoring"
 
 const span = SCORE_RANGE.max - SCORE_RANGE.min
 const pct = (score: number) =>
   ((Math.min(Math.max(score, SCORE_RANGE.min), SCORE_RANGE.max) - SCORE_RANGE.min) / span) * 100
 
+/** Label, position and how it hangs on that position: the end ones stay inside the line. */
+const LABELS: readonly [string, number, string][] = [
+  [`${SCORE_RANGE.min}`, SCORE_RANGE.min, ""],
+  [`${SCORE_THRESHOLDS.sell}`, SCORE_THRESHOLDS.sell, "-translate-x-1/2"],
+  [`+${SCORE_THRESHOLDS.buy}`, SCORE_THRESHOLDS.buy, "-translate-x-1/2"],
+  [`+${SCORE_RANGE.max}`, SCORE_RANGE.max, "-translate-x-full"],
+]
+
 /**
- * The weighted score on its −100…+100 scale, with the HOLD band (between the
- * SELL and BUY thresholds) shaded, so a +16 reads as "only just a BUY".
+ * The weighted score on its −100…+100 scale, with a tick at each of the SELL and BUY
+ * limits, so a +16 reads as "only just a BUY". No colour: a call is not a gain.
  */
-export function ScoreScale({ score, label = he.scale.weighted }: { score: number; label?: string }) {
-  const sell = pct(SCORE_THRESHOLDS.sell)
-  const buy = pct(SCORE_THRESHOLDS.buy)
+export function ScoreScale({
+  score,
+  label = he.scale.weighted,
+  display = formatScore(score),
+}: {
+  score: number
+  label?: string
+  /** The score as it is shown beside the scale, when that isn't the usual one decimal */
+  display?: string
+}) {
   return (
     /* A number line: negative on the left in any language */
-    <div dir="ltr" className="space-y-1">
+    <div dir="ltr" className="pb-6">
       <div
         role="meter"
         aria-label={label}
         aria-valuemin={SCORE_RANGE.min}
         aria-valuemax={SCORE_RANGE.max}
-        aria-valuenow={score}
+        aria-valuenow={shownScore(score)}
         aria-valuetext={he.scale.value(
-          score.toFixed(1),
+          display,
           SCORE_RANGE.min,
           SCORE_RANGE.max,
           SCORE_THRESHOLDS.buy,
           SCORE_THRESHOLDS.sell,
         )}
-        className="relative h-2 rounded-full bg-paper-3"
+        className="relative h-2.5 rounded-full bg-rule"
       >
-        <div className="absolute inset-y-0 bg-bad-soft" style={{ left: 0, width: `${sell}%` }} />
-        <div className="absolute inset-y-0 bg-ok-soft" style={{ left: `${buy}%`, right: 0 }} />
+        {[SCORE_THRESHOLDS.sell, SCORE_THRESHOLDS.buy].map((limit) => (
+          <div key={limit} className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-ink-2" style={{ left: `${pct(limit)}%` }} />
+        ))}
         <div
-          className={cn(
-            "absolute top-1/2 h-4 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full",
-            score > SCORE_THRESHOLDS.buy ? "bg-ok" : score < SCORE_THRESHOLDS.sell ? "bg-bad" : "bg-ink",
-          )}
+          className="absolute -inset-y-1.5 w-1.5 -translate-x-1/2 rounded-full bg-ink ring-2 ring-paper-2"
           style={{ left: `${pct(score)}%` }}
         />
-      </div>
-      <div className="flex justify-between font-mono text-xs text-muted" aria-hidden>
-        <span>{SCORE_RANGE.min}</span>
-        <span>{SCORE_THRESHOLDS.sell}</span>
-        <span>+{SCORE_THRESHOLDS.buy}</span>
-        <span>+{SCORE_RANGE.max}</span>
+        {LABELS.map(([text, at, hang]) => (
+          <span
+            key={text}
+            aria-hidden
+            className={`absolute top-4 font-mono text-xs text-muted ${hang}`}
+            style={{ left: `${pct(at)}%` }}
+          >
+            {text}
+          </span>
+        ))}
       </div>
     </div>
   )

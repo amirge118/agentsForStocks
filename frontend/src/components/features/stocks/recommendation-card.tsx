@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError } from "@/lib/api/client"
 import { isStale } from "@/lib/charts"
-import { formatConfidence, formatDate, formatScore, toneClasses } from "@/lib/format"
+import { formatConfidence, formatDate, formatScore, shownScore, toneClasses } from "@/lib/format"
 import { useRecommendation } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
@@ -79,7 +79,7 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
           <dl className="grid grid-cols-3 gap-6 text-end text-sm">
             <div>
               <dt className="text-muted">{he.common.score}</dt>
-              <dd className={cn("font-mono text-lg", toneClasses(rec.weighted_score ?? 0).split(" ")[0])}>
+              <dd className={cn("font-mono text-lg", toneClasses(shownScore(rec.weighted_score ?? 0)).split(" ")[0])}>
                 {rec.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(rec.weighted_score)}</Ltr>}
               </dd>
             </div>

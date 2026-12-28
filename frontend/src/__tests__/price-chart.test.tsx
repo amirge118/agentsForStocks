@@ -38,6 +38,7 @@ function symbols(getPrices: SymbolRepository["getPrices"]): SymbolRepository {
   return {
     getAll: jest.fn(),
     getRecommendation: jest.fn(),
+    getExplanations: jest.fn(),
     getResults: async () => agentResults.filter((r) => r.agent_type === "recommendation"),
     getPrices,
     getOutcomes: jest.fn(),
@@ -56,6 +57,8 @@ describe("PriceChart", () => {
     renderWithProviders(<PriceChart symbol="AAPL" />, { symbols: symbols(getPrices) })
     expect(screen.getByLabelText("טוען מחירים")).toBeInTheDocument()
     expect(await screen.findByText("$235.00")).toBeInTheDocument()
+    // The day of the price beside it
+    expect(screen.getByText("$235.00").parentElement).toHaveTextContent("$235.00 נכון ל-23.10.2026")
     expect(screen.getByText("+2.17%")).toHaveClass("text-ok")
     expect(screen.getByRole("group", { name: "גרף המחיר של AAPL, 6 חודשים" })).toBeInTheDocument()
     expect(getPrices).toHaveBeenCalledWith("AAPL", "6M")

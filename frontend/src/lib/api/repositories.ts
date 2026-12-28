@@ -8,6 +8,7 @@ import {
   AgentInfoSchema,
   AgentResultSchema,
   AgentRunSchema,
+  ExplanationsSchema,
   LLMCallSchema,
   LLMProviderSchema,
   LLMUsageReportSchema,
@@ -22,6 +23,7 @@ import {
   type AgentInfo,
   type AgentResult,
   type AgentRun,
+  type Explanations,
   type LLMCall,
   type LLMProvider,
   type LLMUsageReport,
@@ -45,6 +47,7 @@ import { del, get, post, put } from "./client"
 export interface SymbolRepository {
   getAll(): Promise<SymbolOverview[]>
   getRecommendation(symbol: string): Promise<Recommendation>
+  getExplanations(symbol: string): Promise<Explanations>
   getResults(symbol: string, filters?: { agent?: string; runDate?: string; limit?: number }): Promise<AgentResult[]>
   getPrices(symbol: string, range: PriceRange): Promise<PriceHistory>
   getOutcomes(symbol: string, horizon: Horizon): Promise<SymbolTrackRecord>
@@ -89,6 +92,8 @@ export const symbolRepository: SymbolRepository = {
   getAll: () => get("/symbols", z.array(SymbolOverviewSchema)),
   getRecommendation: (symbol) =>
     get(`/symbols/${encodeURIComponent(symbol)}/recommendation`, RecommendationSchema),
+  getExplanations: (symbol) =>
+    get(`/symbols/${encodeURIComponent(symbol)}/explanations`, ExplanationsSchema),
   getResults: (symbol, filters = {}) =>
     get(`/symbols/${encodeURIComponent(symbol)}/results`, z.array(AgentResultSchema), {
       agent: filters.agent,
