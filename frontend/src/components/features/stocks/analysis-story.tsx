@@ -106,7 +106,7 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
           <section data-act={rows.length} aria-label={he.story.verdict} className="story-act story-peak flex min-h-[90vh] flex-col justify-center gap-8">
             <p className="text-sm text-muted">{he.story.verdict}</p>
             <p className={cn("text-7xl leading-none font-medium sm:text-9xl", ACTION_TONE[v.action ?? "HOLD"])}>
-              {v.action ? <ActionWord action={v.action} englishClassName="font-mono text-2xl opacity-80 sm:text-4xl" /> : he.common.notAvailable}
+              {v.action ? <ActionWord action={v.action} englishClassName="font-mono text-2xl sm:text-4xl" /> : he.common.notAvailable}
             </p>
             <div className="grid max-w-xl gap-6 sm:grid-cols-[auto_1fr] sm:items-end">
               <dl className="flex gap-8">

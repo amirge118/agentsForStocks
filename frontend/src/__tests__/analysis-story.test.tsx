@@ -42,6 +42,12 @@ describe("AnalysisStory", () => {
     expect(screen.getByRole("link", { name: "חזרה אל MSFT" })).toHaveAttribute("href", "/symbols/MSFT")
   })
 
+  it("introduces a single agent in the singular", async () => {
+    const one = agentResults.filter((r) => r.agent_type === "technicals")
+    renderWithProviders(<AnalysisStory symbol="AAPL" />, { symbols: symbols({ getResults: async () => one }), agents })
+    expect(await screen.findByText(/^סוכן אחד קרא את הנתונים/)).toBeInTheDocument()
+  })
+
   it("shows other errors as alerts", async () => {
     const broken = () => Promise.reject(new Error("results down"))
     renderWithProviders(<AnalysisStory symbol="AAPL" />, { symbols: symbols({ getResults: broken }), agents })

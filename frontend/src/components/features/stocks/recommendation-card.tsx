@@ -61,7 +61,7 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
             className={cn("text-5xl leading-none font-medium", ACTION_TONE[rec.action ?? "HOLD"])}
             aria-label={rec.action ? he.recommendation.label(rec.action) : he.recommendation.noCall}
           >
-            {rec.action ? <ActionWord action={rec.action} englishClassName="font-mono text-xl opacity-80" /> : he.common.notAvailable}
+            {rec.action ? <ActionWord action={rec.action} englishClassName="font-mono text-xl" /> : he.common.notAvailable}
           </p>
           <CardDescription className="flex items-center gap-2">
             <span>
