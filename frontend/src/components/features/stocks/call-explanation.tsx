@@ -1,4 +1,4 @@
-import { Ltr, Original } from "@/components/ui/bidi"
+import { Ltr, Original, SignedFigures } from "@/components/ui/bidi"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 import type { CallExplanation } from "@/types/api"
@@ -8,7 +8,7 @@ function ExplanationText({ text, className }: { text: string; className?: string
   // Decided by the text itself, so it holds whichever language the backend sends
   return /\p{Script=Hebrew}/u.test(text) ? (
     <p lang="he" dir="rtl" className={cn("max-w-[70ch]", className)}>
-      {text}
+      <SignedFigures text={text} />
     </p>
   ) : (
     <Original className={className}>{text}</Original>

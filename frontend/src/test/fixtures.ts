@@ -25,7 +25,7 @@ export const recommendation: Recommendation = {
     score_action: "BUY",
     against_score: false,
     analysts_reported: 7,
-    text: "The score alone says BUY (+42.5). The call follows it.",
+    text: "לפי הציון לבדו, שהוא +42.5, הקריאה היא קנייה. זו גם הקריאה בפועל.",
   },
   reasoning: "Wide moat and accelerating services growth",
   summary: "RECOMMENDATION: BUY",
