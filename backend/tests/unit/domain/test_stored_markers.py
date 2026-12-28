@@ -77,3 +77,8 @@ def test_the_multiples_that_have_a_value(info: dict, known: list[str]) -> None:
 @pytest.mark.unit
 def test_a_stored_multiple_below_zero_is_not_known() -> None:
     assert known_multiples("P/E=-4.0 P/B=1.2 P/S=N/A") == ["P/B"]
+
+
+@pytest.mark.unit
+def test_a_multiple_stored_twice_is_named_once() -> None:
+    assert known_multiples("P/S=2.0 P/E=9.0 P/S=2.0 P/E=9.0") == ["P/S", "P/E"]

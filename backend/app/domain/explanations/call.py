@@ -6,14 +6,13 @@ changes a call: the model (and the risk cap) decided it, this only names why. Ea
 reason code has one sentence function.
 """
 
-import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal, get_args
 
-from app.domain.explanations.sentence import Figure, Sentence, whole
+from app.domain.explanations.sentence import Figure, Sentence, number, whole
 from app.domain.scoring import (
     BUY_THRESHOLD,
     MIN_ANALYSTS_FOR_CONVICTION,
@@ -95,9 +94,8 @@ def _facts(
     reasoning_replaced: bool,
 ) -> _Facts | None:
     known = next((a for a in get_args(Action) if a == action), None)
-    if known is None or isinstance(score, bool) or not isinstance(score, int | float):
-        return None
-    if not math.isfinite(score):
+    score = number(score)
+    if known is None or score is None:
         return None
 
     score_action = to_action(threshold_signal(score))

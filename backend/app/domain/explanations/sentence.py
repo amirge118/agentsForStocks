@@ -15,6 +15,8 @@ Tone = Literal["good", "bad", "neutral", "no_data"]
 
 _SLOT = re.compile(r"\{(\w+)\}")
 _PROVIDER_TEXT_CHARS = 80
+# No stored figure is near this; far above it, rounding one for display raises
+_ABSURD_FROM = 10**18
 
 
 @dataclass(frozen=True)
@@ -43,10 +45,11 @@ class Sentence:
 
 
 def number(value: object) -> float | None:
-    """A stored figure; anything that isn't a finite number is unknown."""
+    """A stored figure; anything that isn't a finite number of a sane size is unknown."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return float(value) if abs(value) < float("inf") else None  # NaN compares False too
+    # Compared before float(), which overflows on a huge integer; NaN compares False too
+    return float(value) if abs(value) < _ABSURD_FROM else None
 
 
 def _rounded(value: float, places: int) -> Decimal:

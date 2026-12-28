@@ -544,3 +544,58 @@ def test_the_reason_when_only_the_provider_can_be_behind_it(
     agent: str, result: dict, sentence_id: str
 ) -> None:
     assert _say(agent, result, sentence_id).text.endswith("כי ספק הנתונים לא החזיר אותו.")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("rate", [-0.1, 1.5])
+def test_a_beat_rate_outside_its_range_is_unknown(rate: float) -> None:
+    found = _say("earnings", _earnings(rate), "growth.beats")
+    assert (found.tone, found.figures) == ("no_data", ())
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("agent", "result", "sentence_id"),
+    [
+        ("valuation", _valuation(margin_of_safety=1e30), "price.margin"),
+        ("valuation", _valuation(avg_intrinsic_value=10**400), "price.margin"),
+        ("broad_analysis", {"market_cap_b": 1e30}, "company.profile"),
+        ("risk", {"beta": 10**400}, "risk.beta"),
+    ],
+)
+def test_an_absurd_stored_figure_is_no_data_not_a_crash(
+    agent: str, result: dict, sentence_id: str
+) -> None:
+    assert _say(agent, result, sentence_id).tone == "no_data"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("year", ["26", "20261", "2" * 40, "٢٠٢٦", "2026.0", ""])
+def test_a_year_is_exactly_four_digits(year: str) -> None:
+    stored = {"evidence": {"revenue_growth": [{"year": year, "growth": 0.1}]}}
+    found = _say("growth", stored, "growth.latest_revenue")
+    assert (found.tone, found.figures) == ("no_data", ())
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("agent", "result", "sentence_id", "reason"),
+    [
+        (
+            "moat",
+            {"avg_gross_margin": 0.0},
+            "business.gross_margin",
+            "כי לא התקבל ערך כזה, או שהמדד לא קיים בעסק מהסוג הזה.",
+        ),
+        (
+            "growth",
+            {"evidence": None},
+            "growth.latest_revenue",
+            "כי בתוצאה השמורה אין השוואה תקינה בין שתי שנים.",
+        ),
+    ],
+)
+def test_no_data_on_margin_and_growth_says_why(
+    agent: str, result: dict, sentence_id: str, reason: str
+) -> None:
+    assert _say(agent, result, sentence_id).text.endswith(reason)

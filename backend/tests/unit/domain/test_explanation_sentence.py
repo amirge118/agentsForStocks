@@ -27,3 +27,9 @@ def test_figures() -> None:
 @pytest.mark.parametrize("value", [None, True, "3", float("nan"), float("inf")])
 def test_only_a_finite_number_is_known(value: object) -> None:
     assert number(value) is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("value", [1e18, -1e25, 1e300, 10**400, -(10**400)])
+def test_an_absurd_figure_is_unknown(value: float) -> None:
+    assert number(value) is None
