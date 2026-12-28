@@ -2,13 +2,14 @@ import { Badge } from "@/components/ui/badge"
 import { English } from "@/components/ui/bidi"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 import type { ComplianceFinding, ComplianceStatus } from "@/types/api"
 
 /** The rule in Hebrew, plus the phrase it caught (the model's own English) when there is one. */
 export function FindingLabel({ finding }: { finding: ComplianceFinding }) {
   return (
     <>
-      {he.names.complianceRule(finding.rule)}
+      {clean(he.names.complianceRule(finding.rule))}
       {finding.phrase && (
         <>
           {" "}

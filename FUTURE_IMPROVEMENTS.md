@@ -133,7 +133,7 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] TypeScript 7 (native Go compiler): typescript-eslint (`<6.1`) and Next's build type-check need the classic compiler API — upgrade once both support TS 7, and drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] openapi-typescript 7.13 declares `typescript ^5`; an npm `overrides` entry gives it TS 6 (output verified identical) — drop the override when it supports TS 6 [PRIORITY: LOW]
 - [ ] ESLint 10: eslint-plugin-react / -import / -jsx-a11y (inside eslint-config-next 16) still declare `eslint ≤9` peers, so `npm ci` prints ERESOLVE warnings; their rules were checked to fire under 10 [PRIORITY: LOW]
-- [ ] Unpin aiosqlite (held at 0.20.0, test-only): with SQLAlchemy 2.1.6, 0.22.1 hangs the event loop at teardown after a session is cancelled mid-query. Retry when either library fixes it — check with `pytest tests/integration/test_api.py`, and drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
+- [ ] Unpin aiosqlite (held at 0.20.0, test-only): with SQLAlchemy 2.1.6, 0.22.1 hangs the event loop at teardown after a session is cancelled mid-query. Retry when either library fixes it — check with `pytest tests/integration/test_api.py`, and SQLAlchemy 2.1.10 fixed a cancel path in its aiosqlite dialect, so it is worth a retry now; drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] Dependabot `cooldown` (≥7 days before a new release gets a PR), then consider auto-merging patch updates of dev dependencies once CI is green [PRIORITY: LOW]
 - [ ] Watchlist table at 390px is about 13px wider than its card, so it scrolls sideways slightly (seen before T-30's marker, which adds no width) [LOW]
 - [ ] Hebrew shell follow-ups (T-36): in the story, text fading in on scroll is below WCAG contrast until it settles (the axe check runs with reduced motion); at 390px a negative value in the contribution chart sits on the zero line; DESIGN.md section 7 terms beyond the required ten have no English beside them [LOW]
@@ -190,6 +190,7 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Optional LLM second-pass compliance review for subtler issues (cherry-picking, unbalanced framing) [PRIORITY: LOW]
 
 ### API & frontend
+- [ ] `npm audit` still reports dev-only findings with no Dependabot alert (`parse5` through jsdom, `semver` 6, `ws` 8): check for a lockfile-only update [LOW]
 - [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
 - [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
 - [ ] Links and summaries under 24px high outside the stock page (axe target size) [PRIORITY: LOW]
@@ -223,6 +224,11 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
 - [ ] Inventory: record at run time why an input came back empty (HTTP 402 or no data); "not in the plan" is now inferred from the configured FMP limits and only for 13F ownership [PRIORITY: LOW]
 - [ ] Data inventory: give reasons for "nothing to review yet" (outcome_review) and "the model was unavailable" (market scan); both now read "reason unknown" [LOW]
+- [ ] Data inventory: the status of `recommendation.*` is judged by the analysts' latest rows, not by the ones the recommendation used [LOW]
+- [ ] Data inventory: a 0 in `moat.intangibles` from a Yahoo balance row without a goodwill figure counts as present [LOW]
+- [ ] Frontend: remove the npm `overrides` for `glob` and `test-exclude > minimatch` once jest and test-exclude move [LOW]
+- [ ] Frontend: validate the `symbol` route parameter on the three stock pages, with `notFound()` otherwise [LOW]
+- [ ] Sentiment: serve the insider / news weights (30% / 70%) with the result, so the extended page can show them as the old details page did; they are not in the frontend because it holds no business figures [LOW]
 
 ## Done
 - [x] Alembic migrations; Dockerfiles (API / worker / migrations / Next standalone), full Compose stack + CI smoke test

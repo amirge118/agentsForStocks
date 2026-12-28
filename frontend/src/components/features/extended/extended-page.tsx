@@ -113,7 +113,9 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
     )
   }
 
-  const context: BlockContext = { symbol, results: results.data, agents: agents.data, lessons: lessons.data }
+  // The lessons are read from the same rows, so one state covers both
+  const state = results.data ? "ready" : results.isError ? "failed" : "loading"
+  const context: BlockContext = { symbol, state, results: results.data, agents: agents.data, lessons: lessons.data }
   const shown = filter ? data.blocks.filter((b) => b.status === filter) : data.blocks
   const open = filtered ?? chosen
   const setOpen = (id: Question["id"], value: boolean) =>
@@ -128,6 +130,8 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
   }
   // Opens and goes there without putting anything in the address
   const jump = (id: Question["id"]) => (event: MouseEvent) => {
+    // A new tab or window is the browser's to open
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     setOpen(id, true)
     const heading = document.getElementById(`question-${id}`)

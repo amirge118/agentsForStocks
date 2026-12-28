@@ -91,7 +91,7 @@ describe("figures by year", () => {
     await show()
     const labels = (id: string) => rows(card(id)).slice(1).map((row) => row[0])
     expect(labels("financial_history.balance_sheet")).toEqual(["חוב", "מזומנים", "הון עצמי"])
-    expect(labels("financial_history.cash_flows")).toEqual(["תזרים מפעילות", "השקעות ברכוש", "תזרים חופשי"])
+    expect(labels("financial_history.cash_flows")).toEqual(["תזרים מפעילות", "השקעות ברכוש", "תזרים מזומנים חופשי (free cash flow)"])
     expect(labels("financial_history.margins")).toEqual([
       "שולי רווח גולמי",
       "שולי רווח תפעולי",
@@ -199,6 +199,70 @@ describe("evidence that isn't there", () => {
     })
     expect(card("financial_history.margins")).toHaveTextContent("הנתונים יופיעו אחרי ההרצה הבאה.")
     expect(card("moat.keywords")).not.toHaveTextContent("הנתונים יופיעו אחרי ההרצה הבאה.")
+  })
+})
+
+describe("evidence cards follow the page's rules", () => {
+  it.each([
+    ["loading", () => new Promise<never>(() => {}), "טוען את הנתון"],
+    ["failed", () => Promise.reject(new Error("down")), "הנתון לא נטען"],
+  ])("says neither none nor later while the rows are %s", async (_, getResults, text) => {
+    const fixture = inventoryFixture("company")
+    renderWithProviders(<ExtendedPage symbol="AAPL" />, {
+      symbols: fakeSymbolRepository({ getInventory: async () => fixture.inventory, getResults }),
+      agents: { getAll: async () => stockAgents },
+      runs: { getAll: async () => [], create: jest.fn() },
+    })
+    await screen.findByRole("group", { name: "סינון לפי סטטוס" })
+    for (const id of EVIDENCE_BLOCKS) {
+      expect(await within(card(id)).findByText(new RegExp(text))).toBeInTheDocument()
+      expect(card(id)).not.toHaveTextContent("אין נתון")
+      expect(card(id)).not.toHaveTextContent("אחרי ההרצה הבאה")
+    }
+  })
+
+  it("strips format characters from the names and headlines of the lists", async () => {
+    const fixture = inventoryFixture("company")
+    const results = withEvidence(fixture.results, "full")
+    const evidence = (agent: string) =>
+      results.find((r) => r.agent_type === agent)!.result.evidence as Record<string, Record<string, unknown>[]>
+    evidence("sentiment").headlines![0]!.title = "Sales \u202Efell"
+    evidence("sentiment").headlines![0]!.date = "2027-01-01"
+    evidence("institutional").holders![0]!.name = "Van\u202Eguard"
+    renderWithProviders(<ExtendedPage symbol="AAPL" />, {
+      symbols: fakeSymbolRepository({
+        getInventory: async () => fixture.inventory,
+        getResults: async () => results,
+      }),
+      agents: { getAll: async () => stockAgents },
+      runs: { getAll: async () => [], create: jest.fn() },
+    })
+    await screen.findByRole("group", { name: "סינון לפי סטטוס" })
+    await within(card("sentiment.headlines")).findByText("Sales fell")
+    expect(card("institutional.holders")).toHaveTextContent("Vanguard")
+    expect(document.body.textContent).not.toContain("\u202E")
+  })
+
+  it("says a holder added shares with a plus, and marks our own document names as not the provider's", async () => {
+    const fixture = inventoryFixture("company")
+    const results = withEvidence(fixture.results, "full")
+    const evidence = results.find((r) => r.agent_type === "institutional")!.result.evidence as Record<
+      string,
+      Record<string, unknown>[]
+    >
+    evidence.holders![0]!.change = 2_500_000
+    renderWithProviders(<ExtendedPage symbol="AAPL" />, {
+      symbols: fakeSymbolRepository({
+        getInventory: async () => fixture.inventory,
+        getResults: async () => results,
+      }),
+      agents: { getAll: async () => stockAgents },
+      runs: { getAll: async () => [], create: jest.fn() },
+    })
+    await screen.findByRole("group", { name: "סינון לפי סטטוס" })
+    expect(await within(card("institutional.holders")).findByText("+2.5")).toBeInTheDocument()
+    expect(card("growth.documents")).toHaveTextContent("מקור באנגלית")
+    expect(card("growth.documents")).not.toHaveTextContent("ספק הנתונים")
   })
 })
 

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { BLOCK_FIGURES } from "@/components/features/extended/block-figures"
@@ -261,6 +261,198 @@ describe("the extended page", () => {
     const business = section("האם העסק טוב?")
     const why = within(business).getAllByText("לא רלוונטי לסוג ההשקעה הזה")
     expect(why.filter((e) => e.closest("details") === business.querySelector("details"))).toHaveLength(1)
+  })
+})
+
+const BIDI = "\u202E"
+
+describe("a card whose rows aren't on hand", () => {
+  const FIGURE = "moat.gross_margin"
+  const VIEW = "moat.view"
+
+  function claimsNothing(element: HTMLElement) {
+    expect(element).not.toHaveTextContent("אין נתון")
+    expect(element).not.toHaveTextContent("במבנה לא צפוי")
+  }
+
+  it("is a placeholder while they load", async () => {
+    show("company", { symbols: { getResults: () => pending() } })
+    await loaded()
+    for (const id of [FIGURE, VIEW]) {
+      expect(card(id)).toHaveTextContent("טוען את הנתון")
+      expect(card(id).querySelector("[aria-busy=true]")).not.toBeNull()
+      claimsNothing(card(id))
+    }
+  })
+
+  it("agrees with the alert when they failed to load", async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+    const getResults = jest.fn(async (): Promise<AgentResult[]> => {
+      throw new ApiError("Rows are down", 502)
+    })
+    show("company", { symbols: { getResults } })
+    await loaded()
+    // The score history reads the same endpoint and reports for itself: take the page's alert
+    const alert = (await screen.findByText(/את תוצאות הסוכנים/)).closest<HTMLElement>("[role=alert]")!
+    expect(alert).toHaveTextContent("Rows are down")
+    for (const id of [FIGURE, VIEW]) {
+      expect(card(id)).toHaveTextContent("הנתון לא נטען. אפשר לנסות שוב למעלה.")
+      claimsNothing(card(id))
+    }
+    const calls = getResults.mock.calls.length
+    await user.click(within(alert).getByRole("button", { name: "ניסיון חוזר" }))
+    await waitFor(() => expect(getResults.mock.calls.length).toBeGreaterThan(calls))
+  })
+
+  it("says the agent's row wasn't among those loaded", async () => {
+    show("company", {
+      results: (rows) => {
+        rows.splice(0, rows.length, ...rows.filter((r) => r.agent_type !== "moat"))
+      },
+    })
+    await loaded()
+    for (const id of [FIGURE, VIEW]) {
+      expect(await within(card(id)).findByText("התוצאה של הסוכן הזה לא נמצאה בתוצאות שנטענו.")).toBeInTheDocument()
+      claimsNothing(card(id))
+    }
+  })
+
+  it("says a stored view has a bad shape only when it has one", async () => {
+    show("company", {
+      results: (rows) => {
+        rows.find((r) => r.agent_type === "moat")!.result.confidence = "high"
+      },
+    })
+    await loaded()
+    expect(await within(card(VIEW)).findByText(/במבנה לא צפוי/)).toBeInTheDocument()
+    expect(card(FIGURE)).not.toHaveTextContent("במבנה לא צפוי")
+  })
+})
+
+describe("what the figures draw", () => {
+  const set = (agent: string, values: Record<string, unknown>) => (rows: AgentResult[]) => {
+    Object.assign(rows.find((r) => r.agent_type === agent)!.result, values)
+  }
+
+  it("shows a stored 0 share of intangibles as 0, not as unknown", async () => {
+    show("company", { results: set("moat", { intangibles_pct: 0 }) })
+    await loaded()
+    expect(await within(card("moat.intangibles")).findByText("0.0%")).toBeInTheDocument()
+  })
+
+  it("draws debt to equity on the debt item and the current ratio on its own", async () => {
+    show("company", { results: set("risk", { debt_to_equity: 2.25, current_ratio: 1.75 }) })
+    await loaded()
+    expect(await within(card("risk.debt")).findByText("2.25")).toBeInTheDocument()
+    expect(within(card("risk.current_ratio")).getByText("1.75")).toBeInTheDocument()
+  })
+
+  it("draws the net change of holdings, with its sign, apart from the concentration", async () => {
+    show("company", { results: set("institutional", { net_share_change: 1234, top5_concentration: 0.5 }) })
+    await loaded()
+    expect(await within(card("institutional.ownership")).findByText("+1,234")).toBeInTheDocument()
+    expect(card("institutional.ownership")).toHaveTextContent("שינוי נטו במניות+1,234")
+  })
+
+  it("keeps direction controls out of figures, reasoning, problems and compliance", async () => {
+    show("company", {
+      results: (rows) => {
+        set("broad_analysis", { company_name: `Acme${BIDI}Corp` })(rows)
+        // Drawn straight into the page, so only the reading of the stored value guards it
+        set("moat", { moat_keywords: [`net${BIDI}work`] })(rows)
+        set("moat", {
+          reasoning: `Why${BIDI}so`,
+          needs_review: [`Check${BIDI}this`],
+          contract_violations: [`Broke${BIDI}rule`],
+          compliance: {
+            status: "flag",
+            findings: [{ rule: `odd${BIDI}rule`, phrase: `sure${BIDI}thing`, severity: "flag" }],
+            original_reasoning: null,
+          },
+          disclaimer: `Read${BIDI}me`,
+        })(rows)
+      },
+    })
+    await loaded()
+    await within(card("moat.view")).findByText("Whyso")
+    const view = card("moat.view")
+    for (const clean of ["Checkthis", "Brokerule", "surething", "oddrule", "Readme"]) {
+      expect(view).toHaveTextContent(clean)
+    }
+    expect(card("broad_analysis.name")).toHaveTextContent("AcmeCorp")
+    expect(card("moat.keywords")).toHaveTextContent("network")
+    expect(document.body.innerHTML).not.toContain(BIDI)
+  })
+
+  it("credits our own strings to no one outside", async () => {
+    show()
+    await loaded()
+    await within(card("moat.gross_margin")).findByText("ממוצע")
+    for (const id of ["sentiment.insiders", "sentiment.news", "fundamentals.factors", "risk.liquidity_trend"]) {
+      expect(card(id)).toHaveTextContent("מקור באנגלית")
+      expect(card(id)).not.toHaveTextContent("ספק הנתונים")
+    }
+  })
+
+  it.each([
+    ["valuation.margin_of_safety", "margin of safety"],
+    ["moat.keywords", "moat"],
+    ["financial_history.fcf_growth", "free cash flow"],
+    ["financial_history.fcf_growth", "CAGR"],
+    ["financial_history.revenue_growth", "CAGR"],
+    ["risk.beta", "beta"],
+    ["risk.current_ratio", "current ratio"],
+    ["risk.debt", "debt/equity"],
+    ["outcome_review.lessons", "alpha"],
+    ["outcome_review.lessons", "benchmark"],
+    ["sentiment.news", "confidence"],
+    ["valuation.rule", "confidence"],
+    ["moat.view", "confidence"],
+  ])("keeps the English term beside the Hebrew on %s: %s", async (id, english) => {
+    show()
+    await loaded()
+    await within(card("moat.gross_margin")).findByText("ממוצע")
+    expect(within(card(id)).getAllByText(english).length).toBeGreaterThan(0)
+  })
+
+  it("takes the newest row that holds a lesson, not a newer one with none", async () => {
+    show("company", {
+      results: (rows) => {
+        const review = rows.find((r) => r.agent_type === "outcome_review")!
+        rows.unshift({ ...review, run_id: "newer", result: { ...review.result, lessons: [] } })
+        const stored = review.result.lessons as Record<string, unknown>[]
+        stored[0]!.text = "The older row's lesson"
+      },
+    })
+    await loaded()
+    expect(await within(card("outcome_review.lessons")).findByText("The older row's lesson")).toBeInTheDocument()
+  })
+
+  it("warns when the run is days old", async () => {
+    show("company", { inventory: (inventory) => ({ ...inventory, run_date: "2026-12-01" }) })
+    await loaded()
+    expect(screen.getByText(/ייתכן שהמחיר והחדשות השתנו/)).toBeInTheDocument()
+  })
+
+  it("doesn't warn about a fresh run", async () => {
+    show()
+    await loaded()
+    expect(screen.queryByText(/ייתכן שהמחיר והחדשות השתנו/)).not.toBeInTheDocument()
+  })
+
+  it.each(["metaKey", "ctrlKey", "shiftKey", "button"])("leaves a click with %s to the browser", async (key) => {
+    show()
+    await loaded()
+    const link = screen.getByRole("link", { name: "מה יכול להשתבש?" })
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true, [key]: key === "button" ? 1 : true })
+    let taken = true
+    // Read what the page did, then stop jsdom from following the address
+    window.addEventListener("click", (e) => {
+      taken = e.defaultPrevented
+      e.preventDefault()
+    }, { once: true })
+    fireEvent(link, event)
+    expect(taken).toBe(false)
   })
 })
 

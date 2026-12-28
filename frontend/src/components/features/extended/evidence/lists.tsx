@@ -155,7 +155,7 @@ function holding(row: Result, name: unknown, date?: unknown) {
         pairs={[
           ...(date === undefined ? [] : [[FIELDS.date, show.date(date)] as [string, ReactNode]]),
           [FIELDS.shares, show.amount(row.shares)],
-          [FIELDS.moved, show.amount(row.change)],
+          [FIELDS.moved, show.signed(row.change)],
         ]}
       />
     </>

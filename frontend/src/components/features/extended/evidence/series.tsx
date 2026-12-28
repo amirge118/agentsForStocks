@@ -6,11 +6,12 @@
  */
 import type { ReactNode } from "react"
 
-import { Ltr } from "@/components/ui/bidi"
+import { Ltr, Term } from "@/components/ui/bidi"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatLarge } from "@/lib/format"
 import { EVIDENCE } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
+import type { Term as TermKey } from "@/lib/i18n/glossary"
 import { cn } from "@/lib/utils"
 
 import { large, none, num, show, words, type Result } from "../values"
@@ -23,10 +24,14 @@ const STICKY = "sticky left-0 z-10 w-24 min-w-24"
 export interface Measure {
   key: string
   name: string
+  /** A professional measure: drawn with its English beside the Hebrew (DESIGN 3.1) */
+  term?: TermKey
   kind: "money" | "share"
   /** Measures with the same scale are drawn to the same height, so they can be compared */
   scale: string
 }
+
+const label = (measure: Measure) => (measure.term ? <Term name={measure.term} /> : measure.name)
 
 type Years = { year: string; row: Result | undefined }[]
 
@@ -64,7 +69,7 @@ function Chart({ measure, years, domain }: { measure: Measure; years: Years; dom
   return (
     <figure className="min-w-0 space-y-1">
       <figcaption className="text-sm">
-        <span className="block text-ink-2">{measure.name}</span>
+        <span className="block text-ink-2">{label(measure)}</span>
         <span className="text-xs text-muted">
           <Ltr className="font-mono">{latest.year}</Ltr>: {figure(measure.kind, latest.row?.[measure.key])}
         </span>
@@ -147,7 +152,7 @@ export function YearSeries({ result, title, measures }: { result: Result; title:
             {measures.map((measure) => (
               <TableRow key={measure.key}>
                 <th scope="row" dir="rtl" className={cn(STICKY, "bg-paper-2 p-2 text-start text-xs font-medium text-muted")}>
-                  {measure.name}
+                  {label(measure)}
                 </th>
                 {years.map(({ year, row }) => (
                   // Each cell reads right to left, so its start is the end its year's head is on

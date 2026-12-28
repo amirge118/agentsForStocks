@@ -200,6 +200,32 @@ for (const viewport of WIDTHS) {
       await page.locator(`[data-block="${id}"]`).screenshot(snap(id))
     }
   })
+
+  test(`cards waiting for the rows, then without them, at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await mockApi(page)
+    const fail: (() => void)[] = []
+    let released = false
+    await page.route(`${API}/symbols/AAPL/results**`, async (route) => {
+      if (!released) await new Promise<void>((resolve) => fail.push(resolve))
+      await json(route, { detail: "Rows are down" }, 502)
+    })
+    await page.goto("/symbols/AAPL/extended")
+    const card = page.locator('[data-block="broad_analysis.profile"]')
+    await expect(card.locator("[aria-busy=true]")).toBeVisible()
+    await expect(card).not.toContainText("אין נתון")
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+    await shot(page, "rows-loading")
+
+    released = true
+    fail.forEach((release) => release())
+    await expect(card).toContainText("הנתון לא נטען", { timeout: 20_000 })
+    await expect(card).not.toContainText("אין נתון")
+    await expect(page.getByRole("alert").filter({ hasText: "תוצאות הסוכנים" })).toBeVisible()
+    expect(await violations(page)).toEqual([])
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+    await shot(page, "rows-failed")
+  })
 }
 
 test("on a phone, a question opens from the list and by keyboard", async ({ page }) => {

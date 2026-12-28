@@ -12,7 +12,7 @@ import { SignedBar } from "@/components/features/stocks/agent-panels/metric"
 import { RAW_SUMMARY, RawCaution } from "@/components/features/stocks/agent-panels/variants"
 import { Breakdown, RecommendationCard } from "@/components/features/stocks/recommendation-card"
 import { SignalText } from "@/components/features/stocks/signal-text"
-import { English, Ltr, Original, OriginalMark } from "@/components/ui/bidi"
+import { English, Ltr, Original, OriginalMark, Term } from "@/components/ui/bidi"
 import { formatPercent } from "@/lib/format"
 import { FIELDS, WORDS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
@@ -32,14 +32,21 @@ interface Context {
 
 interface Entry {
   draw: (context: Context) => ReactNode
-  /** Who wrote the English among the figures, when there is some */
-  by?: "model" | "provider"
+  /** Who wrote the English among the figures, when there is some; "system": our own code */
+  by?: "model" | "provider" | "system"
   /** Takes the whole row of the grid */
   wide?: boolean
 }
 
 const lookup = <T extends Record<string, string>>(map: T) => (key: string): string | undefined =>
   Object.hasOwn(map, key) ? map[key] : undefined
+
+const BY_RULE = (
+  <>
+    <Term name="confidence" /> {FIELDS.byRule}
+  </>
+)
+const CAGR = <Term name="cagr" />
 
 const signalWord = (key: string) => he.names.signal(key)
 const signal = (v: unknown) => show.word(v, signalWord)
@@ -91,12 +98,12 @@ function Valuation({ result, rows }: { result: Result; rows: [ReactNode, ReactNo
 }
 
 const DETAIL = (part: "insider" | "news"): Entry => ({
-  by: "provider",
+  by: "system",
   draw: ({ result }) => (
     <Figures
       rows={[
         [FIELDS.signal, signal(at(result, `${part}.signal`))],
-        [FIELDS.confidence, orConfidence(at(result, `${part}.confidence`))],
+        [<Term key="c" name="confidence" />, orConfidence(at(result, `${part}.confidence`))],
         [FIELDS.detail, show.outside(at(result, `${part}.detail`))],
       ]}
     />
@@ -165,13 +172,13 @@ export function Lessons({ result }: { result: Result }) {
           <li key={i} className="space-y-1">
             <p className="text-sm text-muted">
               {he.detail.lessonCall} {show.date(lesson.decision_date)}, {signal(lesson.signal)}
-              {confidence !== null && <>, {he.stockPage.confidence} <Ltr>{`${Math.round(confidence)}%`}</Ltr></>}
+              {confidence !== null && <>, <Term name="confidence" /> <Ltr>{`${Math.round(confidence)}%`}</Ltr></>}
               {horizon !== null && <>, {he.detail.sessions(horizon)}</>}
               {raw !== null && <>: <Ltr className="font-mono">{formatPercent(raw * 100)}</Ltr></>}
               {alpha !== null && benchmark && (
                 <>
-                  , <Ltr className="font-mono">{formatPercent(alpha * 100)}</Ltr> {he.detail.versus}{" "}
-                  <English>{benchmark}</English>
+                  , <Term name="alpha" /> <Ltr className="font-mono">{formatPercent(alpha * 100)}</Ltr> {he.detail.versus}{" "}
+                  <Term name="benchmark" /> <English>{benchmark}</English>
                 </>
               )}
               {typeof lesson.hit === "boolean" && <>, {lesson.hit ? he.outcomes.hit : he.outcomes.miss}</>}
@@ -265,11 +272,21 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     },
   },
   "moat.intangibles": {
-    draw: ({ result }) => <Figures rows={[[FIELDS.share, show.share(result.intangibles_pct, true)]]} />,
+    draw: ({ result }) => <Figures rows={[[FIELDS.share, show.share(result.intangibles_pct)]]} />,
   },
-  "moat.keywords": { by: "provider", draw: ({ result }) => <Chips items={result.moat_keywords} /> },
+  "moat.keywords": {
+    by: "system",
+    draw: ({ result }) => (
+      <div className="space-y-1">
+        <p className="text-sm text-muted">
+          <Term name="moat" />
+        </p>
+        <Chips items={result.moat_keywords} />
+      </div>
+    ),
+  },
   "financial_history.fcf_growth": {
-    draw: ({ result }) => <Figures rows={[[FIELDS.yearly, show.change(result.fcf_cagr)]]} />,
+    draw: ({ result }) => <Figures rows={[[<><Term name="freeCashFlow" />, <Term name="cagr" /></>, show.change(result.fcf_cagr)]]} />,
   },
   "financial_history.income_statement": {
     wide: true,
@@ -309,7 +326,7 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
         measures={[
         { key: "operating_cash_flow", name: FIELDS.operating, kind: "money", scale: "money" },
         { key: "capex", name: FIELDS.capex, kind: "money", scale: "money" },
-        { key: "free_cash_flow", name: FIELDS.freeCash, kind: "money", scale: "money" },
+        { key: "free_cash_flow", name: FIELDS.freeCash, term: "freeCashFlow", kind: "money", scale: "money" },
         ]}
       />
     ),
@@ -329,14 +346,14 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
       />
     ),
   },
-  "fundamentals.factors": { by: "provider", draw: ({ result }) => <Factors result={result} /> },
+  "fundamentals.factors": { by: "system", draw: ({ result }) => <Factors result={result} /> },
   "fundamentals.vote": {
     draw: ({ result }) => (
       <Figures
         rows={[
           [FIELDS.majority, signal(at(result, "evidence.majority"))],
           [FIELDS.agreeing, show.number(at(result, "evidence.agreeing"))],
-          [FIELDS.baseConfidence, orConfidence(at(result, "evidence.base_confidence"))],
+          [BY_RULE, orConfidence(at(result, "evidence.base_confidence"))],
         ]}
       />
     ),
@@ -357,10 +374,10 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     },
   },
   "financial_history.revenue_growth": {
-    draw: ({ result }) => <Figures rows={[[FIELDS.yearly, show.change(result.revenue_cagr)]]} />,
+    draw: ({ result }) => <Figures rows={[[CAGR, show.change(result.revenue_cagr)]]} />,
   },
   "financial_history.net_income_growth": {
-    draw: ({ result }) => <Figures rows={[[FIELDS.yearly, show.change(result.net_income_cagr)]]} />,
+    draw: ({ result }) => <Figures rows={[[CAGR, show.change(result.net_income_cagr)]]} />,
   },
   "growth.estimates": {
     draw: ({ result, title }) => (
@@ -371,7 +388,7 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     ),
   },
   "growth.documents": {
-    by: "provider",
+    by: "system",
     draw: ({ result }) => (
       <div className="space-y-2">
         <Figures
@@ -414,7 +431,7 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
   },
   "valuation.margin_of_safety": {
     draw: ({ result }) => (
-      <Valuation result={result} rows={[[FIELDS.margin, show.change(result.margin_of_safety)]]} />
+      <Valuation result={result} rows={[[<Term key="m" name="marginOfSafety" />, show.change(result.margin_of_safety)]]} />
     ),
   },
   "valuation.implied_growth": {
@@ -481,31 +498,31 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
       <Figures
         rows={[
           [FIELDS.ruleSignal, signal(at(result, "evidence.rule_signal"))],
-          [FIELDS.ruleConfidence, orConfidence(at(result, "evidence.rule_confidence"))],
+          [BY_RULE, orConfidence(at(result, "evidence.rule_confidence"))],
         ]}
       />
     ),
   },
   "fundamentals.multiples": {
-    by: "provider",
+    by: "system",
     draw: ({ result }) => {
       const valuation = rowsAt(result, "factors").find((f) => f.name === "valuation")
       return <Figures rows={[[FIELDS.detail, show.outside(valuation?.detail)]]} />
     },
   },
-  "risk.debt": { draw: ({ result }) => <Figures rows={[[FIELDS.ratio, show.number(result.debt_to_equity)]]} /> },
+  "risk.debt": { draw: ({ result }) => <Figures rows={[[<Term key="d" name="debtToEquity" />, show.number(result.debt_to_equity)]]} /> },
   "risk.current_ratio": {
-    draw: ({ result }) => <Figures rows={[[FIELDS.ratio, show.number(result.current_ratio, true)]]} />,
+    draw: ({ result }) => <Figures rows={[[<Term key="r" name="currentRatio" />, show.number(result.current_ratio, true)]]} />,
   },
-  "risk.beta": { draw: ({ result }) => <Figures rows={[[FIELDS.beta, show.number(result.beta, true)]]} /> },
+  "risk.beta": { draw: ({ result }) => <Figures rows={[[<Term key="b" name="beta" />, show.number(result.beta, true)]]} /> },
   "risk.short_ratio": {
     draw: ({ result }) => <Figures rows={[[FIELDS.days, show.number(at(result, "evidence.short_ratio"))]]} />,
   },
   "risk.liquidity_trend": {
-    by: "provider",
+    by: "system",
     draw: ({ result }) => <Figures rows={[[FIELDS.trend, show.outside(at(result, "evidence.liquidity_trend"))]]} />,
   },
-  "risk.keywords": { by: "provider", draw: ({ result }) => <Chips items={result.risk_keywords} /> },
+  "risk.keywords": { by: "system", draw: ({ result }) => <Chips items={result.risk_keywords} /> },
   "market_scanner.price": {
     draw: ({ result }) => (
       <Figures
@@ -571,7 +588,7 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
         rows={[
           [FIELDS.held, show.share(result.institutional_pct)],
           [FIELDS.top5, show.share(result.top5_concentration)],
-          [FIELDS.netChange, show.number(result.net_share_change)],
+          [FIELDS.netChange, show.signed(result.net_share_change)],
         ]}
       />
     ),
@@ -589,6 +606,6 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
 /** The mark for the English among a block's figures. */
 export function FiguresMark({ id }: { id: string }) {
   const by = BLOCK_FIGURES[id]?.by
-  return by ? <OriginalMark by={by} /> : null
+  return by ? <OriginalMark by={by === "system" ? undefined : by} /> : null
 }
 

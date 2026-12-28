@@ -13,10 +13,12 @@ import { ReviewMarker } from "@/components/features/stocks/review-marker"
 import { SignalText } from "@/components/features/stocks/signal-text"
 import { Icon } from "@/components/features/stock-page/icons"
 import { WeightText, weightOf } from "@/components/features/stock-page/agent-disclosure"
-import { Ltr, Original, OriginalMark } from "@/components/ui/bidi"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Ltr, Original, OriginalMark, Term } from "@/components/ui/bidi"
 import { formatConfidence, formatDate, formatScore } from "@/lib/format"
 import { BLOCK_MEANINGS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 import { cn } from "@/lib/utils"
 import { valuationFit } from "@/lib/valuation"
 import {
@@ -35,6 +37,8 @@ import { StatusTag } from "./status-tag"
 
 export interface BlockContext {
   symbol: string
+  /** Whether the stored rows are on hand, on their way or lost: a card never guesses */
+  state: "loading" | "failed" | "ready"
   /** The newest stored row of each agent; undefined while loading or after a failure */
   results: Map<string, AgentResult> | undefined
   agents: AgentInfo[] | undefined
@@ -87,20 +91,31 @@ export function BlockCard({
       ) : (
         meaning && <p className="max-w-[64ch] text-sm text-ink-2">{meaning}</p>
       )}
-      {stored &&
-        (isView(block) ? (
-          <AgentView block={block} row={row} context={context} />
-        ) : (
-          <BlockValue block={block} row={row} symbol={context.symbol} />
-        ))}
+      {stored && <Stored block={block} row={row} context={context} />}
       <Meta block={block} />
     </article>
   )
 }
 
-function BlockValue({ block, row, symbol }: { block: InventoryBlock; row?: AgentResult; symbol: string }) {
+/** What the card shows of a stored item: one of the figures, the agent's view, or why neither. */
+function Stored({ block, row, context }: { block: InventoryBlock; row?: AgentResult; context: BlockContext }) {
+  if (context.state === "loading") {
+    return (
+      <div aria-busy="true">
+        <Skeleton className="h-16 w-full" />
+        <span className="sr-only">{he.extended.blockLoading}</span>
+      </div>
+    )
+  }
+  if (context.state === "failed") return <p className="text-sm text-ink-2">{he.extended.blockFailed}</p>
+  if (!row) return <p className="text-sm text-ink-2">{he.extended.noRow}</p>
+  if (isView(block)) return <AgentView block={block} row={row} context={context} />
+  return <BlockValue block={block} row={row} symbol={context.symbol} />
+}
+
+function BlockValue({ block, row, symbol }: { block: InventoryBlock; row: AgentResult; symbol: string }) {
   const entry = BLOCK_FIGURES[block.id]
-  if (!entry || !row) return <p className="text-sm text-ink-2">{he.common.notAvailable}</p>
+  if (!entry) return <p className="text-sm text-ink-2">{he.common.notAvailable}</p>
   return (
     <div className="space-y-1">
       <FiguresMark id={block.id} />
@@ -129,9 +144,9 @@ function Meta({ block }: { block: InventoryBlock }) {
   )
 }
 
-function AgentView({ block, row, context }: { block: InventoryBlock; row?: AgentResult; context: BlockContext }) {
-  const parsed = row ? BaseAgentResultSchema.safeParse(row.result) : null
-  if (!row || !parsed?.success) return <p className="text-sm text-ink-2">{he.extended.badShape}</p>
+function AgentView({ block, row, context }: { block: InventoryBlock; row: AgentResult; context: BlockContext }) {
+  const parsed = BaseAgentResultSchema.safeParse(row.result)
+  if (!parsed.success) return <p className="text-sm text-ink-2">{he.extended.badShape}</p>
   const result = parsed.data
   const info = context.agents?.find((a) => a.name === block.agent)
   const compliance = ComplianceSchema.safeParse(row.result.compliance)
@@ -144,14 +159,14 @@ function AgentView({ block, row, context }: { block: InventoryBlock; row?: Agent
       </>,
     ])
   }
-  if (result.data_gaps?.length) notes.push([he.panels.missingData, he.names.dataGaps(result.data_gaps)])
+  if (result.data_gaps?.length) notes.push([he.panels.missingData, clean(he.names.dataGaps(result.data_gaps))])
   return (
     <div className="space-y-3">
       <AgentDescription agent={block.agent} english={info?.description} className="text-sm text-muted" />
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
         <SignalText signal={result.signal} />
         <span>
-          {he.stockPage.confidence} <Ltr className="font-mono">{formatConfidence(result.confidence)}</Ltr>
+          <Term name="confidence" /> <Ltr className="font-mono">{formatConfidence(result.confidence)}</Ltr>
         </span>
         <WeightText name={block.agent} weight={weightOf(context.agents, block.agent)} />
         <ScorePart agent={block.agent} results={context.results} />
@@ -196,7 +211,7 @@ function Reasons({ title, list }: { title: string; list?: string[] }) {
       </p>
       <ul lang="en" dir="ltr" className="w-fit max-w-full list-disc ps-5 wrap-anywhere text-ink-2">
         {list.map((reason, i) => (
-          <li key={i}>{reason}</li>
+          <li key={i}>{clean(reason)}</li>
         ))}
       </ul>
     </div>

@@ -5,6 +5,7 @@ import { English, Ltr } from "@/components/ui/bidi"
 import { formatCurrency, formatDate, formatLarge, formatPercent } from "@/lib/format"
 import { WORDS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 
 export type Result = Record<string, unknown>
 
@@ -24,7 +25,7 @@ export function rowsAt(result: Result, path: string): Result[] {
 /** Outside words: no direction or other format characters; a provider's "Unknown" is nothing. */
 export function words(value: unknown): string | null {
   if (typeof value !== "string") return null
-  const text = value.replace(/\p{Cf}/gu, "").trim()
+  const text = clean(value).trim()
   return ["", "unknown", "n/a"].includes(text.toLowerCase()) ? null : text
 }
 
@@ -37,12 +38,12 @@ export function num(value: unknown, zeroUnknown = false): number | null {
 const measured = (text: string) => <Ltr className="font-mono whitespace-nowrap">{text}</Ltr>
 const plain = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 })
 
-export function large(n: number, of?: string): ReactNode {
+export function large(n: number, of?: string, sign = ""): ReactNode {
   const { number, unit } = formatLarge(n)
   const words = [unit, of].filter(Boolean).join(" ")
   return (
     <span className="whitespace-nowrap">
-      {measured(number)}
+      {measured(sign + number)}
       {words && <span className="font-sans"> {words}</span>}
     </span>
   )
@@ -60,6 +61,8 @@ export const show = {
   money: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => large(n, "דולר")),
   /** A large count, of shares */
   amount: (v: unknown) => orNone(num(v), (n) => large(n)),
+  /** A net change in a count: a gain says so */
+  signed: (v: unknown) => orNone(num(v), (n) => large(n, undefined, n > 0 ? "+" : "")),
   price: (v: unknown) => orNone(num(v), (n) => measured(formatCurrency(n))),
   date: (v: unknown) => {
     const text = words(v)
@@ -72,7 +75,7 @@ export const show = {
   outside: (v: unknown) => orNone(words(v), (text) => <English className="wrap-anywhere">{text}</English>),
   /** A closed word of ours; one without a translation stays the backend's English */
   word: (v: unknown, translate: (key: string) => string | undefined) =>
-    orNone(words(v), (key) => translate(key) ?? <English>{key}</English>),
+    orNone(words(v), (key) => translate(key) ?? <English className="wrap-anywhere">{key}</English>),
   flag: (v: unknown) => (typeof v === "boolean" ? (v ? WORDS.yes : WORDS.no) : none()),
 }
 
