@@ -1,3 +1,5 @@
+import { English } from "@/components/ui/bidi"
+import { he } from "@/lib/i18n/he"
 import type { ReactNode } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
@@ -20,7 +22,7 @@ export function LoadError({
 }) {
   return (
     <p role="alert" className={cn("p-6 text-sm text-bad", className)}>
-      Could not load {what}: {error.message}
+      {he.common.loadError(what)}: <English>{error.message}</English>
     </p>
   )
 }

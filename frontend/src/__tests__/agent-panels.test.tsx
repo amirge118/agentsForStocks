@@ -31,59 +31,61 @@ const agents: AgentRepository = {
 describe("AgentPanels", () => {
   it("shows a skeleton, then an error, then an empty state", async () => {
     const { unmount } = renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(() => pending()), agents })
-    expect(screen.getByLabelText("Loading agent results")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען את תוצאות הסוכנים")).toBeInTheDocument()
     unmount()
 
     const failing = renderWithProviders(<AgentPanels symbol="AAPL" />, {
       symbols: symbols(() => Promise.reject(new Error("down"))),
       agents,
     })
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the agent results: down")
+    expect(await screen.findByRole("alert")).toHaveTextContent("לא הצלחנו לטעון את תוצאות הסוכנים: down")
     failing.unmount()
 
     renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => []), agents })
-    expect(await screen.findByText("No agent has analysed AAPL yet.")).toBeInTheDocument()
+    expect(await screen.findByText("אף סוכן עוד לא ניתח את AAPL.")).toBeInTheDocument()
   })
 
   it("renders one panel per analyst, newest result, in pipeline order", async () => {
     renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => agentResults), agents })
     const panels = await screen.findAllByRole("article")
     expect(panels.map((p) => p.getAttribute("aria-label"))).toEqual([
-      "technicals analysis",
-      "valuation analysis",
-      "moat analysis",
-      "risk analysis",
-      "earnings analysis",
+      "ניתוח: ניתוח טכני",
+      "ניתוח: הערכת שווי",
+      "ניתוח: יתרון תחרותי",
+      "ניתוח: סיכונים",
+      "ניתוח: דוחות מול תחזיות",
     ])
 
-    const moat = screen.getByRole("article", { name: "moat analysis" })
+    const moat = screen.getByRole("article", { name: "ניתוח: יתרון תחרותי" })
     expect(within(moat).getByText("80%")).toBeInTheDocument() // newest run, not the older 10%
     const note = (label: string) => within(moat).getByText(`${label}:`, { exact: false }).closest("div")
-    expect(note("Missing data")).toHaveTextContent("Missing data: edgar")
-    expect(note("Check before trusting")).toHaveTextContent(
-      "Check before trusting: model unavailable for 1 judgement: a rule-based fallback was used",
+    expect(note("נתונים חסרים")).toHaveTextContent("נתונים חסרים: תיאור העסק מהדוחות")
+    expect(note("לבדוק לפני שסומכים")).toHaveTextContent(
+      "לבדוק לפני שסומכים: מקור באנגלית model unavailable for 1 judgement: a rule-based fallback was used",
     )
-    expect(note("Rule check")).toHaveTextContent("Rule check: bullish without a moat")
+    expect(note("בדיקת כללים")).toHaveTextContent("בדיקת כללים: מקור באנגלית bullish without a moat")
     // Its share of today's score, from the recommendation's breakdown
-    expect(within(moat).getByText(/Weighs/).closest("p")).toHaveTextContent("Weighs 15 of 100 in the score · added +12.0")
+    expect(within(moat).getByText(/משקל בציון/).closest("p")).toHaveTextContent("משקל בציון: 15 מתוך 100 · תרם +12.0")
     expect(within(moat).getByText("+12.0")).toHaveClass("text-ok")
-    expect(within(screen.getByRole("article", { name: "risk analysis" })).getByText("-6.0")).toHaveClass("text-bad")
+    expect(within(screen.getByRole("article", { name: "ניתוח: סיכונים" })).getByText("-6.0")).toHaveClass("text-bad")
 
-    const valuation = screen.getByRole("article", { name: "valuation analysis" })
-    expect(within(valuation).getByText("+12.00%")).toHaveClass("text-ok")
+    const valuation = screen.getByRole("article", { name: "ניתוח: הערכת שווי" })
+    expect(within(valuation).getByText("+12.00%").closest("dd")).toHaveClass("text-ok")
     expect(within(valuation).getByText("$3,260B")).toBeInTheDocument()
-    expect(within(valuation).getByText("+13.50% vs +15.80%")).toHaveClass("text-ok") // priced below its own growth
+    const priced = within(valuation).getByText("+13.50%").closest("dd")
+    expect(priced).toHaveTextContent("+13.50% מול +15.80%")
+    expect(priced).toHaveClass("text-ok") // priced below its own growth
 
-    const technicals = screen.getByRole("article", { name: "technicals analysis" })
-    expect(within(technicals).getByText("mean rev")).toBeInTheDocument()
+    const technicals = screen.getByRole("article", { name: "ניתוח: ניתוח טכני" })
+    expect(within(technicals).getByText("חזרה לממוצע")).toBeInTheDocument()
     expect(within(technicals).getByText("-0.20")).toHaveClass("text-bad")
 
-    const risk = screen.getByRole("article", { name: "risk analysis" })
-    expect(within(risk).getByText("0.90")).toHaveClass("text-bad") // current ratio below 1
+    const risk = screen.getByRole("article", { name: "ניתוח: סיכונים" })
+    expect(within(risk).getByText("0.90").closest("dd")).toHaveClass("text-bad") // current ratio below 1
 
     // A payload that doesn't match falls back instead of breaking the page
-    const earnings = screen.getByRole("article", { name: "earnings analysis" })
-    expect(within(earnings).getByText(/unexpected shape/)).toBeInTheDocument()
+    const earnings = screen.getByRole("article", { name: "ניתוח: דוחות מול תחזיות" })
+    expect(within(earnings).getByText(/במבנה לא צפוי/)).toBeInTheDocument()
   })
 })
 
@@ -95,11 +97,11 @@ describe("AgentPanels groups", () => {
     }
     renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => agentResults), agents: weighted })
 
-    const counting = await screen.findByRole("heading", { name: /Count toward the score/ })
-    const context = screen.getByRole("heading", { name: /Context only/ })
-    expect(counting.parentElement).not.toContainElement(screen.getByRole("article", { name: "technicals analysis" }))
-    expect(context.parentElement).toContainElement(screen.getByRole("article", { name: "technicals analysis" }))
-    expect(context.parentElement).not.toContainElement(screen.getByRole("article", { name: "moat analysis" }))
+    const counting = await screen.findByRole("heading", { name: /נספרים בציון/ })
+    const context = screen.getByRole("heading", { name: /להקשר בלבד/ })
+    expect(counting.parentElement).not.toContainElement(screen.getByRole("article", { name: "ניתוח: ניתוח טכני" }))
+    expect(context.parentElement).toContainElement(screen.getByRole("article", { name: "ניתוח: ניתוח טכני" }))
+    expect(context.parentElement).not.toContainElement(screen.getByRole("article", { name: "ניתוח: יתרון תחרותי" }))
   })
 })
 
@@ -127,22 +129,28 @@ describe("AgentPanels variants", () => {
     ]
     renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => rows), agents })
 
-    const fundamentals = await screen.findByRole("article", { name: "fundamentals analysis" })
-    expect(within(fundamentals).getByLabelText("bullish")).toHaveTextContent("✓")
-    expect(within(fundamentals).getByLabelText("bearish")).toHaveTextContent("✗")
+    const fundamentals = await screen.findByRole("article", { name: "ניתוח: מדדים פיננסיים" })
+    expect(within(fundamentals).getByLabelText("חיובי")).toHaveTextContent("✓")
+    expect(within(fundamentals).getByLabelText("שלילי")).toHaveTextContent("✗")
+    // A factor with no Hebrew shows its English name, not the raw key
     expect(within(fundamentals).getByText("profit margin")).toBeInTheDocument()
+    expect(within(fundamentals).getByText("צמיחה")).toBeInTheDocument()
 
-    const sentiment = screen.getByRole("article", { name: "sentiment analysis" })
-    expect(within(sentiment).getByText("bearish 55%")).toHaveClass("text-bad")
-    expect(within(sentiment).getByText("bullish 70%")).toHaveClass("text-ok")
+    const sentiment = screen.getByRole("article", { name: "ניתוח: חדשות ומנהלים" })
+    const insider = within(sentiment).getByText("55%").closest("dd")
+    expect(insider).toHaveTextContent("שלילי 55%")
+    expect(insider).toHaveClass("text-bad")
+    const news = within(sentiment).getByText("70%").closest("dd")
+    expect(news).toHaveTextContent("חיובי 70%")
+    expect(news).toHaveClass("text-ok")
 
-    const earnings = screen.getByRole("article", { name: "earnings analysis" })
-    expect(within(earnings).getByText("75%")).toHaveClass("text-ok")
+    const earnings = screen.getByRole("article", { name: "ניתוח: דוחות מול תחזיות" })
+    expect(within(earnings).getByText("75%").closest("dd")).toHaveClass("text-ok")
     expect(within(earnings).getByText("+4.20%")).toBeInTheDocument()
-    expect(within(earnings).getByText("2026-10-29")).toBeInTheDocument()
+    expect(within(earnings).getByText("29.10.2026")).toBeInTheDocument()
   })
 
-  it("gives every analyst its own figures, with N/A for what wasn't reported", async () => {
+  it("gives every analyst its own figures, with אין נתון for what wasn't reported", async () => {
     const row = (agent_type: string, result: Record<string, unknown>) => ({
       ...agentResults[1]!,
       agent_type,
@@ -166,37 +174,41 @@ describe("AgentPanels variants", () => {
     }
     renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => rows), agents: all })
 
-    const history = await screen.findByRole("article", { name: "financial history analysis" })
+    const history = await screen.findByRole("article", { name: "ניתוח: היסטוריה פיננסית" })
     expect(within(history).getByText("financial_history reasoning")).toBeVisible() // not behind a toggle
-    expect(within(history).getByText("+13.70%/yr")).toHaveClass("text-ok")
-    expect(within(history).getByText("-2.00%/yr")).toHaveClass("text-bad")
-    expect(within(history).getByText("N/A")).not.toHaveClass("text-ok") // not computable, not 0%
+    const perYear = (figure: string) => within(history).getByText(figure).closest("dd")
+    expect(perYear("+13.70%")).toHaveTextContent("+13.70% בשנה")
+    expect(perYear("+13.70%")).toHaveClass("text-ok")
+    expect(perYear("-2.00%")).toHaveClass("text-bad")
+    expect(within(history).getByText("אין נתון").closest("dd")).not.toHaveClass("text-ok") // not computable, not 0%
 
-    const moat = screen.getByRole("article", { name: "moat analysis" })
+    const moat = screen.getByRole("article", { name: "ניתוח: יתרון תחרותי" })
     expect(within(moat).getByText("68.8%")).toBeInTheDocument()
-    expect(within(moat).getByText("±1.0 pts")).toBeInTheDocument()
+    expect(within(moat).getByText("±1.0").closest("dd")).toHaveTextContent("±1.0 נק׳")
     expect(within(moat).getByText("switching costs")).toBeInTheDocument()
 
-    const institutional = screen.getByRole("article", { name: "institutional analysis" })
+    const institutional = screen.getByRole("article", { name: "ניתוח: גופים מוסדיים" })
     expect(within(institutional).getByText("75.7%")).toBeInTheDocument()
-    expect(within(institutional).getByText("N/A")).toBeInTheDocument()
-    expect(within(institutional).getByText("+33.8M sh")).toHaveClass("text-ok")
+    expect(within(institutional).getByText("אין נתון")).toBeInTheDocument()
+    const shares = within(institutional).getByText("+33.8M").closest("dd")
+    expect(shares).toHaveTextContent("+33.8M מניות")
+    expect(shares).toHaveClass("text-ok")
 
-    const growth = screen.getByRole("article", { name: "growth analysis" })
-    expect(within(growth).getByText("Earnings release")).toBeInTheDocument()
+    const growth = screen.getByRole("article", { name: "ניתוח: צמיחה" })
+    expect(within(growth).getByText("הודעה על הדוחות")).toBeInTheDocument()
 
-    const broad = screen.getByRole("article", { name: "broad analysis analysis" })
+    const broad = screen.getByRole("article", { name: "ניתוח: סקירת החברה" })
     expect(within(broad).getByText("$3,868.9B")).toBeInTheDocument()
 
-    const scanner = screen.getByRole("article", { name: "market scanner analysis" })
-    expect(within(scanner).getByText("-1.04%")).toHaveClass("text-bad")
+    const scanner = screen.getByRole("article", { name: "ניתוח: סורק שוק" })
+    expect(within(scanner).getByText("-1.04%").closest("dd")).toHaveClass("text-bad")
     expect(within(scanner).getByText("Volume near average")).toBeInTheDocument()
 
-    const review = screen.getByRole("article", { name: "outcome review analysis" })
-    expect(within(review).getByText(/nothing to learn from/)).toBeInTheDocument()
+    const review = screen.getByRole("article", { name: "ניתוח: בדיקת תוצאות" })
+    expect(within(review).getByText(/אין ממה ללמוד/)).toBeInTheDocument()
   })
 
-  it("shows N/A, not 0, for risk figures the sources didn't report", async () => {
+  it("shows אין נתון, not 0, for risk figures the sources didn't report", async () => {
     const row = {
       ...agentResults[1]!,
       agent_type: "risk",
@@ -205,8 +217,8 @@ describe("AgentPanels variants", () => {
     }
     renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => [row]), agents })
 
-    const risk = await screen.findByRole("article", { name: "risk analysis" })
-    expect(within(risk).getAllByText("N/A")).toHaveLength(2)
+    const risk = await screen.findByRole("article", { name: "ניתוח: סיכונים" })
+    expect(within(risk).getAllByText("אין נתון")).toHaveLength(2)
     expect(within(risk).getByText("1.10")).toBeInTheDocument()
   })
 
@@ -227,10 +239,10 @@ describe("AgentPanels variants", () => {
       },
     }
     renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => [older]), agents })
-    const valuation = await screen.findByRole("article", { name: "valuation analysis" })
-    expect(within(valuation).getByText("-63.00%")).toHaveClass("text-bad")
-    expect(within(valuation).getByLabelText("DCF scenarios against the market cap")).toBeInTheDocument()
-    expect(within(valuation).queryByText("Growth priced in")).not.toBeInTheDocument()
+    const valuation = await screen.findByRole("article", { name: "ניתוח: הערכת שווי" })
+    expect(within(valuation).getByText("-63.00%").closest("dd")).toHaveClass("text-bad")
+    expect(within(valuation).getByLabelText("תרחישי תזרים מול שווי השוק")).toBeInTheDocument()
+    expect(within(valuation).queryByText("צמיחה שהמחיר מניח")).not.toBeInTheDocument()
   })
 })
 
@@ -239,19 +251,22 @@ describe("ScoreHistoryChart", () => {
     renderWithProviders(<ScoreHistoryChart symbol="AAPL" />, {
       symbols: symbols(async () => agentResults.filter((r) => r.agent_type === "recommendation").slice(0, 1)),
     })
-    expect(await screen.findByText(/after the second daily run/)).toBeInTheDocument()
+    expect(await screen.findByText(/אחרי ההרצה היומית השנייה/)).toBeInTheDocument()
   })
 
   it("summarises the history for screen readers", async () => {
     renderWithProviders(<ScoreHistoryChart symbol="AAPL" />, {
       symbols: symbols(async () => agentResults.filter((r) => r.agent_type === "recommendation")),
     })
-    expect(await screen.findByRole("img", { name: /Score from -20.0 on Oct 21, 2026 to \+42.5 on Oct 23, 2026/ })).toBeInTheDocument()
-    expect(screen.getByText("3 runs, Oct 21, 2026 to Oct 23, 2026")).toBeInTheDocument()
+    const chart = await screen.findByRole("group", { name: /ציון מ: -20.0 בתאריך 21.10.2026, עד: \+42.5 בתאריך 23.10.2026/ })
+    expect(chart).toHaveAttribute("dir", "ltr") // time runs left to right
+    // The threshold is words and a number, with no hyphen against a minus sign
+    expect(screen.getByText(/אזור אדום: מכירה/)).toHaveTextContent("מתחת למינוס 15.")
+    expect(screen.getByText("21.10.2026").closest("span")).toHaveTextContent("הרצות: 3, 21.10.2026 עד 23.10.2026")
   })
 
   it("reports a failed load", async () => {
     renderWithProviders(<ScoreHistoryChart symbol="AAPL" />, { symbols: symbols(() => Promise.reject(new Error("boom"))) })
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the score history: boom")
+    expect(await screen.findByRole("alert")).toHaveTextContent("לא הצלחנו לטעון את היסטוריית הציון: boom")
   })
 })

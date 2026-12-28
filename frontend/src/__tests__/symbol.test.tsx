@@ -27,13 +27,15 @@ function runRepo(getAll: RunRepository["getAll"]): RunRepository {
 describe("RecommendationCard", () => {
   it("shows a skeleton while loading", () => {
     renderWithProviders(<RecommendationCard symbol="AAPL" />, { symbols: symbols(() => pending()) })
-    expect(screen.getByLabelText("Loading recommendation")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען את הקריאה")).toBeInTheDocument()
   })
 
   it("explains when there is no recommendation yet (404)", async () => {
     const notFound = () => Promise.reject(new ApiError("not found", 404))
     renderWithProviders(<RecommendationCard symbol="MSFT" />, { symbols: symbols(notFound) })
-    expect(await screen.findByRole("status")).toHaveTextContent("No recommendation for MSFT yet")
+    // The skeleton is a status too, so wait for the message itself
+    await screen.findByText(/עדיין אין קריאה למניה MSFT/)
+    expect(screen.getByRole("status")).toHaveTextContent("עדיין אין קריאה למניה MSFT")
   })
 
   it("shows other errors as alerts", async () => {
@@ -47,11 +49,11 @@ describe("RecommendationCard", () => {
       symbols: symbols(async () => recommendation),
     })
     expect(await screen.findByText("Wide moat and accelerating services growth")).toBeInTheDocument()
-    expect(screen.getByText("Missing analysts: institutional")).toBeInTheDocument()
-    expect(screen.getByText("+12.0")).toHaveClass("text-ok")
-    expect(screen.getByText("-6.0")).toHaveClass("text-bad")
+    expect(screen.getByText("סוכנים חסרים: גופים מוסדיים")).toBeInTheDocument()
+    expect(screen.getByText("+12.0").parentElement).toHaveClass("text-ok")
+    expect(screen.getByText("-6.0").parentElement).toHaveClass("text-bad")
     expect(screen.getByText("—")).toBeInTheDocument() // missing analyst has no confidence
-    expect(screen.queryByText(/Risk override/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/תקרת סיכון/)).not.toBeInTheDocument()
   })
 
   it("marks analysts whose reasoning was flagged or replaced in the breakdown", async () => {
@@ -69,32 +71,32 @@ describe("RecommendationCard", () => {
     }
     renderWithProviders(<RecommendationCard symbol="AAPL" />, { symbols: symbols(async () => marked) })
 
-    const table = await screen.findByRole("table", { name: "Agent breakdown" })
+    const table = await screen.findByRole("table", { name: "פירוט לפי סוכן" })
     const row = (agent: string) => within(table).getByRole("row", { name: new RegExp(`^${agent}`) })
-    expect(within(row("moat")).getByLabelText("Compliance: original reasoning replaced")).toHaveTextContent(
-      "Replaced",
+    expect(within(row("יתרון תחרותי")).getByLabelText("בדיקת ניסוח: הנימוק המקורי הוחלף")).toHaveTextContent(
+      "הוחלף",
     )
-    expect(within(row("risk")).getByLabelText("Compliance: flagged")).toHaveTextContent("Flagged")
-    expect(within(row("institutional")).queryByLabelText(/^Compliance:/)).not.toBeInTheDocument()
+    expect(within(row("סיכונים")).getByLabelText("בדיקת ניסוח: סומן")).toHaveTextContent("סומן")
+    expect(within(row("גופים מוסדיים")).queryByLabelText(/^בדיקת ניסוח:/)).not.toBeInTheDocument()
 
     await userEvent.tab() // the only focusable marker: moat has findings
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Promissory language “risk-free”")
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("ניסוח שמבטיח תוצאה “risk-free”")
   })
 
   it("shows no breakdown markers when every analyst passed or predates the review", async () => {
     renderWithProviders(<RecommendationCard symbol="AAPL" />, {
       symbols: symbols(async () => recommendation),
     })
-    const table = await screen.findByRole("table", { name: "Agent breakdown" })
-    expect(within(table).queryByLabelText(/^Compliance:/)).not.toBeInTheDocument()
+    const table = await screen.findByRole("table", { name: "פירוט לפי סוכן" })
+    expect(within(table).queryByLabelText(/^בדיקת ניסוח:/)).not.toBeInTheDocument()
   })
 
   it("always shows the disclaimer and hides the compliance badge when it passed", async () => {
     renderWithProviders(<RecommendationCard symbol="AAPL" />, {
       symbols: symbols(async () => recommendation),
     })
-    expect(await screen.findByText(/not investment advice/)).toBeInTheDocument()
-    expect(screen.queryByLabelText("Compliance review")).not.toBeInTheDocument()
+    expect(await screen.findByText(/ולא ייעוץ השקעות/)).toBeInTheDocument()
+    expect(screen.queryByLabelText("בדיקת ניסוח")).not.toBeInTheDocument()
   })
 
   it("shows compliance findings when the reasoning was replaced or flagged", async () => {
@@ -113,16 +115,16 @@ describe("RecommendationCard", () => {
     const { unmount } = renderWithProviders(<RecommendationCard symbol="AAPL" />, {
       symbols: symbols(async () => failed),
     })
-    const notice = await screen.findByLabelText("Compliance review")
-    expect(notice).toHaveTextContent("Compliance: original reasoning replaced")
-    expect(notice).toHaveTextContent("Promissory language “guaranteed”")
-    expect(notice).toHaveTextContent("No risk discussed")
-    expect(notice).toHaveTextContent("custom_rule")
+    const notice = await screen.findByLabelText("בדיקת ניסוח")
+    expect(notice).toHaveTextContent("בדיקת ניסוח: הנימוק המקורי הוחלף")
+    expect(notice).toHaveTextContent("ניסוח שמבטיח תוצאה “guaranteed”")
+    expect(notice).toHaveTextContent("לא צוינו סיכונים")
+    expect(notice).toHaveTextContent("custom rule")
     unmount()
 
     const flagged = { ...failed, compliance: { ...failed.compliance, status: "flag" as const } }
     renderWithProviders(<RecommendationCard symbol="AAPL" />, { symbols: symbols(async () => flagged) })
-    expect(await screen.findByText("Compliance: flagged")).toBeInTheDocument()
+    expect(await screen.findByText("בדיקת ניסוח: סומן")).toBeInTheDocument()
   })
 
   it("flags a risk override", async () => {
@@ -130,7 +132,7 @@ describe("RecommendationCard", () => {
     renderWithProviders(<RecommendationCard symbol="AAPL" />, {
       symbols: symbols(async () => overridden),
     })
-    expect(await screen.findByText(/Risk override applied/)).toBeInTheDocument()
+    expect(await screen.findByText(/תקרת סיכון/)).toBeInTheDocument()
   })
 
   it("says why a call needs review and marks the analysts that fell back", async () => {
@@ -141,12 +143,12 @@ describe("RecommendationCard", () => {
     }
     renderWithProviders(<RecommendationCard symbol="AAPL" />, { symbols: symbols(async () => shaky) })
 
-    expect(await screen.findByText("Needs review before you rely on it:")).toBeInTheDocument()
+    expect(await screen.findByText(/צריך לבדוק לפני שסומכים על זה/)).toBeInTheDocument()
     expect(screen.getByText("analysts needing review: risk")).toBeInTheDocument()
-    const table = screen.getByRole("table", { name: "Agent breakdown" })
-    const marked = within(table).getAllByText("Needs review")
+    const table = screen.getByRole("table", { name: "פירוט לפי סוכן" })
+    const marked = within(table).getAllByText("צריך בדיקה")
     expect(marked).toHaveLength(1)
-    expect(marked[0]!.closest("tr")).toHaveTextContent("risk")
+    expect(marked[0]!.closest("tr")).toHaveTextContent("סיכונים")
   })
 
   it("shows no review notice when nothing needs one", async () => {
@@ -154,14 +156,14 @@ describe("RecommendationCard", () => {
       symbols: symbols(async () => recommendation),
     })
     await screen.findByText("Wide moat and accelerating services growth")
-    expect(screen.queryByText(/Needs review/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/צריך (לבדוק|בדיקה)/)).not.toBeInTheDocument()
   })
 })
 
 describe("AgentRunsTable", () => {
   it("covers loading, error, empty and success states", async () => {
     const { unmount } = renderWithProviders(<AgentRunsTable />, { runs: runRepo(() => pending()) })
-    expect(screen.getByLabelText("Loading runs")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען הרצות")).toBeInTheDocument()
     unmount()
 
     const failed = renderWithProviders(<AgentRunsTable />, {
@@ -171,13 +173,13 @@ describe("AgentRunsTable", () => {
     failed.unmount()
 
     const empty = renderWithProviders(<AgentRunsTable />, { runs: runRepo(async () => []) })
-    expect(await screen.findByText("No agent runs here yet.")).toBeInTheDocument()
+    expect(await screen.findByText("עדיין אין כאן הרצות.")).toBeInTheDocument()
     empty.unmount()
 
     const getAll = jest.fn(async () => runs)
     renderWithProviders(<AgentRunsTable filters={{ symbol: "AAPL" }} />, { runs: runRepo(getAll) })
-    expect(await screen.findByText("financial history")).toBeInTheDocument()
-    expect(screen.getByText("failed")).toHaveClass("text-bad")
+    expect(await screen.findByText("היסטוריה פיננסית")).toBeInTheDocument()
+    expect(screen.getByText("נכשל")).toHaveClass("text-bad")
     expect(screen.getByText("provider down")).toBeInTheDocument()
     expect(getAll).toHaveBeenCalledWith({ symbol: "AAPL", hideSkipped: true })
   })
@@ -185,13 +187,13 @@ describe("AgentRunsTable", () => {
   it("hides skipped runs until asked, keeping the filters it was given", async () => {
     const getAll = jest.fn(async () => runs)
     renderWithProviders(<AgentRunsTable filters={{ symbol: "AAPL" }} />, { runs: runRepo(getAll) })
-    expect(screen.getByRole("button", { name: "Ran" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "רצו" })).toHaveAttribute("aria-pressed", "true")
 
-    await userEvent.click(screen.getByRole("button", { name: "Skipped" }))
+    await userEvent.click(screen.getByRole("button", { name: "דולגו" }))
     expect(getAll).toHaveBeenLastCalledWith({ symbol: "AAPL", status: "skipped" })
-    expect(screen.getByRole("button", { name: "Skipped" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "דולגו" })).toHaveAttribute("aria-pressed", "true")
 
-    await userEvent.click(screen.getByRole("button", { name: "All" }))
+    await userEvent.click(screen.getByRole("button", { name: "הכול" }))
     expect(getAll).toHaveBeenLastCalledWith({ symbol: "AAPL" })
   })
 })
@@ -203,10 +205,10 @@ describe("AgentErrorBoundary", () => {
     }
     jest.spyOn(console, "error").mockImplementation(() => undefined) // React logs caught errors
     render(
-      <AgentErrorBoundary label="The moat panel">
+      <AgentErrorBoundary label="ניתוח החפיר">
         <Boom />
       </AgentErrorBoundary>,
     )
-    expect(screen.getByRole("alert")).toHaveTextContent("The moat panel could not be displayed.")
+    expect(screen.getByRole("alert")).toHaveTextContent("אי אפשר להציג את ניתוח החפיר.")
   })
 })

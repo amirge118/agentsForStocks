@@ -19,7 +19,7 @@ describe("toast", () => {
     expect(screen.queryByText("First")).not.toBeInTheDocument()
     expect(screen.getByText("Second")).toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Close" }))
+    await user.click(screen.getByRole("button", { name: "סגירה" }))
     act(() => {
       jest.advanceTimersByTime(5_000)
     })

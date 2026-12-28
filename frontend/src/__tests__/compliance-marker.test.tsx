@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
-import { ComplianceMarker, findingLabel } from "@/components/features/stocks/compliance-marker"
+import { ComplianceMarker, FindingLabel } from "@/components/features/stocks/compliance-marker"
 
 const promissory = { rule: "promissory_language", severity: "fail" as const, phrase: "guaranteed" }
 const noRisk = { rule: "missing_risk_discussion", severity: "flag" as const, phrase: "" }
@@ -18,23 +18,24 @@ describe("ComplianceMarker", () => {
     render(<ComplianceMarker status="fail" findings={[promissory, noRisk]} />)
 
     await userEvent.tab()
-    const badge = screen.getByLabelText("Compliance: original reasoning replaced")
+    const badge = screen.getByLabelText("בדיקת ניסוח: הנימוק המקורי הוחלף")
     expect(badge).toHaveFocus()
 
     const tooltip = await screen.findByRole("tooltip")
-    expect(tooltip).toHaveTextContent("Promissory language “guaranteed”")
-    expect(tooltip).toHaveTextContent("No risk discussed")
+    expect(tooltip).toHaveTextContent("ניסוח שמבטיח תוצאה “guaranteed”")
+    expect(tooltip).toHaveTextContent("לא צוינו סיכונים")
   })
 
   it("has no tooltip and is not focusable without findings", async () => {
     render(<ComplianceMarker status="flag" />)
 
     await userEvent.tab()
-    expect(screen.getByLabelText("Compliance: flagged")).not.toHaveFocus()
+    expect(screen.getByLabelText("בדיקת ניסוח: סומן")).not.toHaveFocus()
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
   })
 
-  it("labels unknown rules by their id", () => {
-    expect(findingLabel({ rule: "new_rule", severity: "flag", phrase: "" })).toBe("new_rule")
+  it("shows a rule without a Hebrew name in English, not as a key", () => {
+    const { container } = render(<FindingLabel finding={{ rule: "new_rule", severity: "flag", phrase: "" }} />)
+    expect(container).toHaveTextContent("new rule")
   })
 })

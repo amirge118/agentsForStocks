@@ -18,10 +18,10 @@ const stored = (margin: number, fits?: boolean, intrinsic = 3.65e12) => ({
   ...(fits === undefined ? {} : { cash_flow_dcf_fits: fits }),
 })
 
-const NO_VALUE = "N/A: no intrinsic value could be calculated"
-const UNFIT = "The valuation model doesn't fit this company, so it gives no signal"
-const WEAK = "Weak fit: a cash-flow model suits lenders and insurers poorly"
-const BARS = "DCF scenarios against the market cap"
+const NO_VALUE = "אין נתון: לא הצלחנו לחשב שווי לחברה"
+const UNFIT = "מודל הערכת השווי לא מתאים לחברה הזו, ולכן אין ממנו סימן"
+const WEAK = "התאמה חלשה: מודל שמבוסס על תזרים מזומנים מתאים פחות לבנקים ולחברות ביטוח"
+const BARS = "תרחישי תזרים מול שווי השוק"
 
 const show = (result: unknown) => renderWithProviders(<AgentDetail agent="valuation" result={result} />)
 const toned = (root: HTMLElement) => root.querySelectorAll(".text-ok, .text-bad, .bg-ok, .bg-bad")
@@ -66,7 +66,7 @@ describe("Valuation panel", () => {
     [1, undefined, "+100.00%"],
   ])("shows margin %p (fit flag %p) with its tone", (margin, fits, text) => {
     show(stored(margin, fits))
-    expect(screen.getByText(text)).toHaveClass("text-ok")
+    expect(screen.getByText(text).closest("dd")).toHaveClass("text-ok")
     expect(screen.getByLabelText(BARS)).toBeVisible()
     expect(screen.queryByText(UNFIT)).not.toBeInTheDocument()
     expect(screen.queryByText(WEAK)).not.toBeInTheDocument()
@@ -75,7 +75,7 @@ describe("Valuation panel", () => {
   it.each([0, 0.2, 1])("shows margin %p of a weak fit without gain/loss colours", (margin) => {
     const { container } = show(stored(margin, false))
     expect(screen.getByText(WEAK)).toBeVisible()
-    expect(screen.getByText("Margin of safety")).toBeVisible()
+    expect(screen.getByText(/מרווח ביטחון/)).toBeVisible()
     expect(screen.getByLabelText(BARS)).toBeVisible()
     expect(toned(container)).toHaveLength(0)
   })
@@ -90,10 +90,10 @@ describe("Valuation panel", () => {
   ])("gives no signal for margin %p (fit flag %p) and keeps the figures closed", (margin, fits, text) => {
     const { container } = show(stored(margin, fits))
     expect(screen.getByText(UNFIT)).toBeVisible()
-    const summary = screen.getByText("Show the raw figures")
+    const summary = screen.getByText("להציג את המספרים הגולמיים")
     const details = summary.closest("details")!
     expect(details).not.toHaveAttribute("open")
-    for (const hidden of [screen.getByText(text), screen.getByText("Intrinsic value"), screen.getByLabelText(BARS)]) {
+    for (const hidden of [screen.getByText(text), screen.getByText("שווי מוערך"), screen.getByLabelText(BARS)]) {
       expect(details).toContainElement(hidden)
       expect(hidden).not.toBeVisible()
     }
@@ -101,19 +101,19 @@ describe("Valuation panel", () => {
   })
 
   // 0 is what results stored before the margin could be null hold
-  it.each([null, 0])("shows a stored margin of %p without a market cap as N/A, untoned", (margin) => {
+  it.each([null, 0])("shows a stored margin of %p without a market cap as missing, untoned", (margin) => {
     const { container } = show({ ...stored(0), margin_of_safety: margin, market_cap: 0, implied_growth: null })
-    expect(screen.getByText("Margin of safety").closest("div")).toHaveTextContent("N/A")
+    expect(screen.getByText(/מרווח ביטחון/).closest("div")).toHaveTextContent("אין נתון")
     expect(screen.queryByText("+0.00%")).not.toBeInTheDocument()
-    expect(screen.getByText("Market").parentElement).toHaveTextContent("N/A")
+    expect(screen.getByText("שוק").parentElement).toHaveTextContent("אין נתון")
     expect(toned(container)).toHaveLength(0)
   })
 
   it.each([0, -1e9])("shows no figures for an intrinsic value of %p", (intrinsic) => {
     show(stored(31.53, false, intrinsic))
     expect(screen.getByText(NO_VALUE)).toBeVisible()
-    expect(screen.queryByText("Margin of safety")).not.toBeInTheDocument()
+    expect(screen.queryByText(/מרווח ביטחון/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(BARS)).not.toBeInTheDocument()
-    expect(screen.queryByText("Show the raw figures")).not.toBeInTheDocument()
+    expect(screen.queryByText("להציג את המספרים הגולמיים")).not.toBeInTheDocument()
   })
 })

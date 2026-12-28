@@ -1,12 +1,18 @@
+import { Ltr, Original, SignedFigures } from "@/components/ui/bidi"
+import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
-import type { CallExplanation, ReasonCode } from "@/types/api"
+import type { CallExplanation } from "@/types/api"
 
-export const NO_EXPLANATION = "No explanation available for this call"
-
-const MARKER_LABEL: Record<Exclude<ReasonCode, "rule">, string> = {
-  thin_evidence: "Why? Thin data",
-  risk_cap: "Why? Risk cap",
-  model: "Why? Model’s call",
+/** The backend's sentence: Hebrew as it is, anything else marked as original English. */
+function ExplanationText({ text, className }: { text: string; className?: string }) {
+  // Decided by the text itself, so it holds whichever language the backend sends
+  return /\p{Script=Hebrew}/u.test(text) ? (
+    <p lang="he" dir="rtl" className={cn("max-w-[70ch]", className)}>
+      <SignedFigures text={text} />
+    </p>
+  ) : (
+    <Original className={className}>{text}</Original>
+  )
 }
 
 /**
@@ -23,9 +29,15 @@ export function CallWithReasoning({
   className?: string
 }) {
   return (
-    <div className={cn("max-w-prose space-y-2 text-start", className)}>
-      <p className="text-ink">{explanation?.text ?? NO_EXPLANATION}</p>
-      <p className="text-ink-2">{reasoning}</p>
+    <div className="space-y-2 text-start">
+      {explanation ? (
+        <ExplanationText text={explanation.text} className={cn("text-ink", className)} />
+      ) : (
+        <p className="text-ink">{he.why.none}</p>
+      )}
+      <Original by="model" className={className}>
+        {reasoning}
+      </Original>
     </div>
   )
 }
@@ -48,18 +60,25 @@ export function CallMarker({
 }) {
   if (!explanation || explanation.code === "rule") return null
 
-  const label = explanation.code === "model" && heldByCap ? "Why? Risk cap or model" : MARKER_LABEL[explanation.code]
+  const label = explanation.code === "model" && heldByCap ? he.why.capOrModel : he.why[explanation.code]
 
   // w-0 min-w-full: the marker takes the cell's width and never widens the table
   return (
     <details className="mt-1 w-0 min-w-full text-start text-xs xl:w-auto">
       <summary className="min-h-6 w-fit max-w-full cursor-pointer rounded-chip border border-rule-2 px-1.5 py-1 text-ink-2 xl:whitespace-nowrap">
         {label}
-        <span className="sr-only"> for {symbol}</span>
+        <span className="sr-only">
+          {" "}
+          {he.why.for} <Ltr>{symbol}</Ltr>
+        </span>
       </summary>
       <div className="mt-1 space-y-1 whitespace-normal break-words xl:w-64">
-        <p className="text-ink">{explanation.text}</p>
-        {explanation.code === "model" && <p className="text-ink-2">{reasoning}</p>}
+        <ExplanationText text={explanation.text} className="text-xs text-ink" />
+        {explanation.code === "model" && (
+          <Original by="model" className="text-xs">
+            {reasoning}
+          </Original>
+        )}
       </div>
     </details>
   )

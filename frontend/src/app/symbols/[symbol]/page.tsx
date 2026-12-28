@@ -9,6 +9,7 @@ import { RecommendationCard } from "@/components/features/stocks/recommendation-
 import { ScoreHistoryChart } from "@/components/features/stocks/score-history-chart"
 import { TrackRecordCard } from "@/components/features/stocks/track-record-card"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { he } from "@/lib/i18n/he"
 import { Suspense } from "react"
 
 export default async function SymbolPage({ params }: { params: Promise<{ symbol: string }> }) {
@@ -18,46 +19,46 @@ export default async function SymbolPage({ params }: { params: Promise<{ symbol:
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Link
           href={`/symbols/${encodeURIComponent(symbol)}/story`}
-          className="inline-flex h-9 items-center rounded-control border border-rule-2 bg-paper-2 px-4 text-sm hover:bg-paper-3"
+          className="inline-flex h-9 items-center rounded-control border border-control bg-paper-2 px-4 text-sm hover:bg-paper-3"
         >
-          Read it as a story
+          {he.symbol.story}
         </Link>
         <RunPipelineButton symbols={[symbol]} />
       </div>
-      <AgentErrorBoundary label="The recommendation">
+      <AgentErrorBoundary label={he.symbol.recommendation}>
         <RecommendationCard symbol={symbol} />
       </AgentErrorBoundary>
       <Card>
         <CardContent className="p-6">
-          <AgentErrorBoundary label="The price chart">
+          <AgentErrorBoundary label={he.symbol.priceChart}>
             <Suspense>
               <PriceChart symbol={symbol} />
             </Suspense>
           </AgentErrorBoundary>
         </CardContent>
       </Card>
-      <AgentErrorBoundary label="The filing news">
+      <AgentErrorBoundary label={he.symbol.filingNews}>
         <FilingNewsCard symbol={symbol} />
       </AgentErrorBoundary>
-      <AgentErrorBoundary label="The agent panels">
+      <AgentErrorBoundary label={he.symbol.agentPanels}>
         <AgentPanels symbol={symbol} />
       </AgentErrorBoundary>
       <Card>
         <CardContent className="p-6">
-          <AgentErrorBoundary label="The score history">
+          <AgentErrorBoundary label={he.symbol.scoreHistory}>
             <ScoreHistoryChart symbol={symbol} />
           </AgentErrorBoundary>
         </CardContent>
       </Card>
-      <AgentErrorBoundary label="The track record">
+      <AgentErrorBoundary label={he.symbol.trackRecord}>
         <TrackRecordCard symbol={symbol} />
       </AgentErrorBoundary>
       <Card>
         <CardHeader>
-          <CardTitle>Recent agent runs</CardTitle>
+          <CardTitle>{he.symbol.recentRuns}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <AgentErrorBoundary label="Agent runs">
+          <AgentErrorBoundary label={he.symbol.runs}>
             <AgentRunsTable filters={{ symbol, limit: 50 }} />
           </AgentErrorBoundary>
         </CardContent>

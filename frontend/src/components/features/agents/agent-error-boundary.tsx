@@ -1,5 +1,6 @@
 "use client"
 
+import { he } from "@/lib/i18n/he"
 import { Component, type ReactNode } from "react"
 
 interface Props {
@@ -23,7 +24,7 @@ export class AgentErrorBoundary extends Component<Props, State> {
     if (this.state.failed) {
       return (
         <div role="alert" className="rounded-card border border-rule bg-paper-2 p-6 text-sm text-bad">
-          {this.props.label} could not be displayed.
+          {he.common.displayError(this.props.label)}
         </div>
       )
     }

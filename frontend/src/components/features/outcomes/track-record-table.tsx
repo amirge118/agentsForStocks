@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { Empty, LoadError, Loading } from "@/components/features/common/query-states"
 import { HorizonPicker } from "@/components/features/outcomes/horizon-picker"
+import { Ltr, Term } from "@/components/ui/bidi"
 import {
   Table,
   TableBody,
@@ -20,6 +21,7 @@ import {
   formatTooFew,
 } from "@/lib/format"
 import { useTrackRecord } from "@/lib/hooks/queries"
+import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 import type { AgentTrackRecord, Horizon, TrackGroup, TrackStats } from "@/types/api"
 
@@ -37,30 +39,31 @@ export function TrackRecordTable() {
         <HorizonPicker value={horizon} onChange={setHorizon} />
       </div>
       {isPending ? (
-        <Loading label="Loading track record" />
+        <Loading label={he.outcomes.loading} />
       ) : isError ? (
-        <LoadError what="the track record" error={error} />
+        <LoadError what={he.outcomes.what} error={error} />
       ) : data.agents.length === 0 ? (
         <Empty>
-          No settled calls yet. {data.pending} outcomes are pending: a call is judged once its
-          window has fully traded.
+          {he.outcomes.emptyAll(data.pending)}
         </Empty>
       ) : (
         <>
-          <dl className="grid grid-cols-3 gap-4 px-6" aria-label="Outcomes">
-            <Stat label="Settled" value={data.settled} />
-            <Stat label="Pending" value={data.pending} />
-            <Stat label="No prices" value={data.unavailable} />
+          <dl className="grid grid-cols-3 gap-4 px-6" aria-label={he.outcomes.summary}>
+            <Stat label={he.outcomes.settled} value={data.settled} />
+            <Stat label={he.outcomes.pending} value={data.pending} />
+            <Stat label={he.outcomes.noPrices} value={data.unavailable} />
           </dl>
-          <Table aria-label="Track record">
+          <Table aria-label={he.outcomes.table}>
             <TableHeader>
               <TableRow>
-                <TableHead>Agent</TableHead>
-                <TableHead className="text-right">Right</TableHead>
-                <TableHead className="text-right">Alpha captured</TableHead>
+                <TableHead>{he.common.agent}</TableHead>
+                <TableHead className="text-end">{he.outcomes.right}</TableHead>
+                <TableHead className="text-end">
+                  <Term name="alpha" /> {he.outcomes.captured}
+                </TableHead>
                 {SIGNALS.map((s) => (
-                  <TableHead key={s} className="hidden text-right capitalize md:table-cell">
-                    {s}
+                  <TableHead key={s} className="hidden text-end md:table-cell">
+                    {he.names.signal(s)}
                   </TableHead>
                 ))}
               </TableRow>
@@ -68,10 +71,10 @@ export function TrackRecordTable() {
             <TableBody className="tabular-nums">
               {data.agents.map((a) => (
                 <TableRow key={a.agent}>
-                  <TableCell className="font-mono">{a.agent.replaceAll("_", " ")}</TableCell>
+                  <TableCell>{he.names.agent(a.agent)}</TableCell>
                   <OverallCells stats={a.overall} />
                   {SIGNALS.map((s) => (
-                    <TableCell key={s} className="hidden text-right md:table-cell">
+                    <TableCell key={s} className="hidden text-end md:table-cell">
                       <GroupCell group={a.by_signal.find((g) => g.key === s)} />
                     </TableCell>
                   ))}
@@ -90,15 +93,15 @@ export function TrackRecordTable() {
 function OverallCells({ stats }: { stats: TrackStats }) {
   if (stats.hit_rate === null) {
     return (
-      <TableCell colSpan={2} className="min-w-40 text-right text-ink-2">
+      <TableCell colSpan={2} className="min-w-40 text-end text-ink-2">
         {formatTooFew(stats)}
       </TableCell>
     )
   }
   return (
     <>
-      <TableCell className="text-right">
-        {formatHitRate(stats.hit_rate)} of {formatCalls(stats.calls)}
+      <TableCell className="text-end">
+        <Ltr>{formatHitRate(stats.hit_rate)}</Ltr> {he.outcomes.outOf} {formatCalls(stats.calls)}
         <span className="block text-xs text-muted">{formatDailyRows(stats.daily_rows)}</span>
       </TableCell>
       <AlphaCell value={stats.mean_alpha_captured} />
@@ -109,13 +112,15 @@ function OverallCells({ stats }: { stats: TrackStats }) {
 /** Right-rate per confidence bucket: a calibrated agent is right more often when surer. */
 function Calibration({ agents }: { agents: AgentTrackRecord[] }) {
   return (
-    <Table aria-label="Calibration">
+    <Table aria-label={he.outcomes.calibration}>
       <TableHeader>
         <TableRow>
-          <TableHead>Right, by confidence</TableHead>
+          <TableHead>
+            {he.outcomes.rightBy} <Term name="confidence" />
+          </TableHead>
           {BUCKETS.map((b) => (
-            <TableHead key={b} className="text-right whitespace-nowrap">
-              {b}%
+            <TableHead key={b} className="text-end whitespace-nowrap">
+              <Ltr>{b}%</Ltr>
             </TableHead>
           ))}
         </TableRow>
@@ -123,9 +128,9 @@ function Calibration({ agents }: { agents: AgentTrackRecord[] }) {
       <TableBody className="tabular-nums">
         {agents.map((a) => (
           <TableRow key={a.agent}>
-            <TableCell className="font-mono">{a.agent.replaceAll("_", " ")}</TableCell>
+            <TableCell>{he.names.agent(a.agent)}</TableCell>
             {BUCKETS.map((b) => (
-              <TableCell key={b} className="text-right">
+              <TableCell key={b} className="text-end">
                 <GroupCell group={a.by_confidence.find((g) => g.key === b)} />
               </TableCell>
             ))}
@@ -137,13 +142,17 @@ function Calibration({ agents }: { agents: AgentTrackRecord[] }) {
 }
 
 function GroupCell({ group }: { group: TrackGroup | undefined }) {
-  if (!group) return <span className="text-muted">none</span>
+  if (!group) return <span className="text-muted">{he.outcomes.none}</span>
   return (
     <>
       <span className="whitespace-nowrap">
-        {group.hit_rate === null
-          ? `${group.hits} right of ${group.calls}`
-          : `${formatHitRate(group.hit_rate)} of ${group.calls}`}
+        {group.hit_rate === null ? (
+          `${group.hits} ${he.outcomes.outOf} ${group.calls}`
+        ) : (
+          <>
+            <Ltr>{formatHitRate(group.hit_rate)}</Ltr> {he.outcomes.outOf} {group.calls}
+          </>
+        )}
       </span>
       <span className="block text-xs text-muted">{formatDailyRows(group.daily_rows)}</span>
     </>
@@ -154,12 +163,12 @@ export function AlphaCell({ value, className }: { value: number | null; classNam
   return (
     <TableCell
       className={cn(
-        "text-right font-mono",
+        "text-end font-mono",
         value === null || value === 0 ? "text-muted" : value > 0 ? "text-ok" : "text-bad",
         className,
       )}
     >
-      {formatReturn(value)}
+      <Ltr>{formatReturn(value)}</Ltr>
     </TableCell>
   )
 }
