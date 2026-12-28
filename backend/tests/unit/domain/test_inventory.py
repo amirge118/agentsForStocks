@@ -1,8 +1,9 @@
 """The data inventory (T-40): every result field is accounted for, one status per block."""
 
 import re
+from dataclasses import fields, is_dataclass
 from datetime import date
-from typing import Any, get_args
+from typing import Any, get_args, get_type_hints
 
 import pytest
 from pydantic import BaseModel
@@ -11,7 +12,7 @@ from app.agents.catalog import load_agents
 from app.agents.market_scanner import MarketScannerAgent
 from app.domain.explanations.page import explain_symbol
 from app.domain.explanations.questions import QUESTION_IDS
-from app.domain.inventory.catalog import BLOCKS, EXCLUDED
+from app.domain.inventory.catalog import AGENT_INPUTS, BLOCKS, EXCLUDED
 from app.domain.inventory.status import REASON_TEXTS, BlockStatus, Reason, stock_inventory
 from tests.factories import FakeLLM, make_context
 from tests.unit.domain.explanation_cases import RUN, TODAY, apple, bank
@@ -354,16 +355,46 @@ def test_a_fund() -> None:
 # What the page shows
 
 
-def test_a_stored_figure_the_sentence_calls_no_data_is_not_shown() -> None:
+def test_a_margin_of_zero_without_a_market_cap_is_missing() -> None:
+    """Old rows hold 0.0 where there was nothing to compare (agents/valuation.py)."""
     results = full_results()
-    results["valuation"]["market_cap"] = 0  # the page says the market cap isn't known
-    assert inventory(results)["valuation.margin_of_safety"].status == "stored_not_shown"
+    results["valuation"].update(margin_of_safety=0.0, market_cap=0)
+    assert status(inventory(results)["valuation.margin_of_safety"]) == ("missing", "unknown")
 
 
 def unfit_results() -> dict[str, dict[str, Any]]:
     results = full_results()
     results["valuation"]["margin_of_safety"] = 3.0
     return results
+
+
+def missing_results() -> dict[str, dict[str, Any]]:
+    """Some providers silent, one agent never ran, one valuation with nothing to value."""
+    results = _no_value()
+    del results["moat"]
+    results["sentiment"]["evidence"] = {"headlines": [], "insider_trades": []}
+    results["sentiment"]["insider"]["detail"] = "No insider trade data"
+    results["sentiment"]["news"]["detail"] = "No news available"
+    results["sentiment"]["data_gaps"] = ["insider_trades", "headlines"]
+    results["risk"].update(beta=None, data_gaps=["risk_text"], risk_keywords=[])
+    results["earnings"]["next_earnings"] = "Unknown"
+    return results
+
+
+def stale_results() -> dict[str, dict[str, Any]]:
+    """Results copied from an earlier run, and one stored before evidence was collected."""
+    results = full_results()
+    for name in ("moat", "financial_history", "broad_analysis"):
+        results[name]["reused_from"] = "2026-10-30"
+    for name in ("risk", "valuation", "market_scanner"):
+        del results[name]["evidence"]
+    return results
+
+
+def test_stale_results_are_dated_and_say_what_came_later() -> None:
+    blocks = inventory(stale_results())
+    assert blocks["moat.gross_margin"].data_date == date(2026, 10, 30)
+    assert status(blocks["risk.short_ratio"]) == ("missing", "not_run_since_added")
 
 
 def test_the_closed_raw_figures_of_an_unfit_model_count_as_shown() -> None:
@@ -379,6 +410,12 @@ def test_the_closed_raw_figures_of_an_unfit_model_count_as_shown() -> None:
     [
         ({"market_cap": 0}, "margin_of_safety"),  # drawn as "אין נתון"
         ({"growth_rate": None}, "implied_growth"),
+        # the page's schema refuses the whole result, so it draws none of the raw figures
+        ({"growth_rate": None}, "margin_of_safety"),
+        ({"growth_rate": None}, "scenarios"),
+        ({"discount_rate": None}, "intrinsic_value"),
+        ({"cash_flow_dcf_fits": "yes"}, "scenarios"),
+        ({"data_gaps": "none"}, "scenarios"),
         ({"dcf": {"bear": -1.0, "base": -2.0, "bull": -3.0}}, "scenarios"),
         ({"dcf": "none"}, "intrinsic_value"),  # the page can't read the result at all
         ({"avg_intrinsic_value": -5.0}, "margin_of_safety"),
@@ -411,3 +448,143 @@ def test_a_row_outside_the_page_window_is_not_shown() -> None:
     assert blocks["market_scanner.price"].status == "stored_not_shown"
     assert blocks["market_scanner.view"].status == "stored_not_shown"
     assert blocks["market_scanner.vs_sma20"].status == "shown"  # said by /explanations
+
+
+# A default is not information
+
+
+def _no_value() -> dict[str, dict[str, Any]]:
+    """The valuation found nothing to value: what it stores besides that is its defaults."""
+    results = full_results()
+    results["valuation"].update(
+        dcf={"bear": 0.0, "base": 0.0, "bull": 0.0},
+        avg_intrinsic_value=0.0,
+        margin_of_safety=None,
+        ev_ebitda_value=None,
+        earnings_power_value=None,
+        implied_growth=None,
+        growth_rate=0.04,
+        growth_source="no revenue history: default",
+        data_gaps=["fmp_cash_flow", "fmp_income"],
+    )
+    results["valuation"]["evidence"] = {
+        "cash_flow": None,
+        "cash_flow_source": "none",
+        "rule_signal": "neutral",
+        "rule_confidence": 0.0,
+    }
+    return results
+
+
+@pytest.mark.parametrize("name", ["rule", "model_fit", "assumptions"])
+def test_a_valuation_with_nothing_to_value_holds_only_defaults(name: str) -> None:
+    block = inventory(_no_value())[f"valuation.{name}"]
+    assert status(block) == ("missing", "provider_returned_nothing")
+
+
+def test_a_model_that_does_not_fit_is_a_finding_even_without_a_value() -> None:
+    results = _no_value()
+    results["valuation"]["cash_flow_dcf_fits"] = False
+    assert inventory(results)["valuation.model_fit"].status == "stored_not_shown"
+
+
+def test_a_vote_between_factors_without_data_is_not_information() -> None:
+    results = full_results()
+    for factor in results["fundamentals"]["factors"]:
+        factor.update(signal="neutral", score=5.0, detail="ROE=N/A (no data)")
+    assert inventory(results)["fundamentals.vote"].status == "missing"
+
+
+@pytest.mark.parametrize("name", ["margin_of_safety", "intrinsic_value", "scenarios", "methods"])
+def test_an_empty_input_of_the_valuation_is_the_reason(name: str) -> None:
+    block = inventory(_no_value())[f"valuation.{name}"]
+    assert status(block) == ("missing", "provider_returned_nothing")
+
+
+def test_a_market_cap_alone_is_not_an_intrinsic_value() -> None:
+    results = full_results()
+    results["valuation"]["avg_intrinsic_value"] = 0.0
+    assert inventory(results)["valuation.intrinsic_value"].status == "missing"
+
+
+def test_an_assumed_growth_rate_the_page_says_is_present() -> None:
+    results = full_results()
+    results["valuation"].update(implied_growth=None, growth_source="no revenue history: default")
+    assert inventory(results)["valuation.implied_growth"].status == "shown"
+
+
+@pytest.mark.parametrize(
+    "gaps, expected",
+    [
+        ([], ("stored_not_shown", None)),  # a real 0: the balance sheet has no intangibles
+        (["balance"], ("missing", "provider_returned_nothing")),
+        (None, ("missing", "unknown")),  # not recorded: can't tell
+    ],
+)
+def test_no_intangibles_against_no_balance_sheet(gaps: list[str] | None, expected: tuple) -> None:
+    results = full_results()
+    results["moat"]["intangibles_pct"] = 0.0
+    if gaps is None:
+        del results["moat"]["data_gaps"]
+    else:
+        results["moat"]["data_gaps"] = gaps
+    assert status(inventory(results)["moat.intangibles"]) == expected
+
+
+async def test_a_scan_the_model_did_not_judge_has_no_observations() -> None:
+    agent = MarketScannerAgent(make_context(llm=FakeLLM(fail=True)))
+    data = await agent.fetch("AAPL", RUN)
+    data.info.pop("averageVolume", None)  # no volume spike for the fallback to report
+    result = await agent.analyze("AAPL", data, [])
+    assert result.risk_level == "medium" and result.observations == []
+    blocks = inventory({"market_scanner": result.model_dump(mode="json")})
+    assert blocks["market_scanner.observations"].status == "missing"
+    assert blocks["market_scanner.price"].status != "missing"
+
+
+def test_rows_nested_in_rows_are_malformed_not_a_crash() -> None:
+    deep: Any = [1]
+    for _ in range(5000):
+        deep = [deep]
+    results = full_results()
+    results["financial_history"]["evidence"]["years"] = deep
+    block = inventory(results)["financial_history.income_statement"]
+    assert status(block) == ("missing", "unknown")
+
+
+def test_the_reasons_read_as_the_user_speaks() -> None:
+    assert REASON_TEXTS["not_run_since_added"] == "הסוכן עוד לא רץ מאז שהתחלנו לשמור את הנתון"
+    assert REASON_TEXTS["not_relevant"] == "לא רלוונטי לסוג ההשקעה הזה"
+
+
+@pytest.mark.parametrize("agent", sorted(AGENT_INPUTS))
+def test_the_declared_inputs_are_the_agents_own(agent: str) -> None:
+    hints = get_type_hints(REGISTRY.get(agent).agent_cls.fetch)
+    data = hints["return"]
+    expected = [f.name for f in fields(data)] if is_dataclass(data) else ["data"]
+    assert AGENT_INPUTS[agent] == frozenset(expected)
+
+
+def test_every_analyst_declares_its_inputs() -> None:
+    assert set(AGENT_INPUTS) == set(REGISTRY.names()) - {"recommendation", "outcome_review"}
+
+
+def test_why_nothing_arrived() -> None:
+    results = full_results()
+    results["institutional"]["data_gaps"] = sorted(AGENT_INPUTS["institutional"])
+    results["risk"]["data_gaps"] = sorted(AGENT_INPUTS["risk"])
+    del results["risk"]["evidence"]
+    blocks = inventory(results)
+    assert status(blocks["institutional.ownership_trend"]) == ("missing", "not_in_plan")
+    assert status(blocks["institutional.view"]) == ("missing", "provider_returned_nothing")
+    assert status(blocks["risk.short_ratio"]) == ("missing", "not_run_since_added")
+
+
+@pytest.mark.parametrize("confidence, present", [(0.0, False), (40.0, True)])
+def test_an_analyst_without_a_stored_result_counts_by_its_confidence(
+    confidence: float, present: bool
+) -> None:
+    results = {"recommendation": full_results()["recommendation"]}
+    for row in results["recommendation"]["agent_breakdown"]:
+        row["confidence"] = confidence
+    assert (inventory(results)["recommendation.call"].status != "missing") is present

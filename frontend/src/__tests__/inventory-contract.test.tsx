@@ -2,7 +2,8 @@
  * The inventory (T-40) says what the regular page shows; this holds it to the page.
  * inventory-contract.json is written and checked by the backend
  * (tests/unit/domain/test_inventory_page_contract.py): full results, the sentences
- * made from them, and the status the inventory gives each block.
+ * made from them, and the status the inventory gives each block: full, a fund, a
+ * valuation that doesn't fit (readable or not), with data missing, and stale.
  *
  * The page reads some figures from the stored results itself. For each block, those
  * figures are changed and the page is drawn again: it must change if the block is
@@ -114,7 +115,7 @@ function withChanged(state: State, block: InventoryBlock): AgentResult[] {
   )
 }
 
-describe.each(["company", "fund", "unfit"] as const)("%s page against the inventory", (state) => {
+describe.each(Object.keys(contract) as State[])("%s page against the inventory", (state) => {
   const { blocks } = InventorySchema.parse(contract[state].inventory)
   const sentences = ExplanationsSchema.parse(contract[state].explanations).questions.flatMap((q) => q.sentences)
   const bySentence = new Set<string>(contract[state].by_sentence)

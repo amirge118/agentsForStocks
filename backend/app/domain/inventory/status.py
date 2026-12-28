@@ -3,7 +3,7 @@ One status per inventory block for one stock, from its stored results. Pure, and
 defensively: a stored value of the wrong type or an impossible size gives a status.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import date
@@ -12,7 +12,7 @@ from typing import Any, Literal, get_args
 from app.domain.explanations.page import explain_symbol
 from app.domain.explanations.questions import UNFIT_MARGIN_ABOVE, Results, StoredResult
 from app.domain.explanations.sentence import Sentence, number
-from app.domain.inventory.catalog import BLOCKS, Block, Field
+from app.domain.inventory.catalog import AGENT_INPUTS, BLOCKS, Block, Field
 from app.domain.signals import SignalLabel
 
 Status = Literal["shown", "stored_not_shown", "fetched_not_stored", "missing"]
@@ -27,14 +27,14 @@ Reason = Literal[
 REASON_TEXTS: Mapping[Reason, str] = {
     "provider_returned_nothing": "ספק הנתונים לא החזיר אותו",
     "not_in_plan": "תוכנית הנתונים הנוכחית לא כוללת אותו",
-    "not_relevant": "לא רלוונטי לנייר הזה",
+    "not_relevant": "לא רלוונטי לסוג ההשקעה הזה",
     "not_run": "הסוכן עוד לא שמר תוצאה למניה הזאת",
-    "not_run_since_added": "הסוכן עוד לא רץ מאז שהשדה נוסף",
+    "not_run_since_added": "הסוכן עוד לא רץ מאז שהתחלנו לשמור את הנתון",
     "unknown": "חסר, הסיבה לא ידועה",
 }
 # What a fund's page keeps under "who said it": the agents of its one question
 _FUND_DISCLOSURE = frozenset({"sentiment", "technicals", "market_scanner"})
-_NO_WORDS = frozenset({"", "unknown", "n/a"})
+_NO_WORDS = frozenset({"", "unknown", "n/a", "insufficient data"})
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,9 @@ def stock_inventory(
             status, reason = "missing", "not_run"
         elif block.not_stored_input is not None:
             status, reason = _not_stored(block.not_stored_input, stored.result)
-        elif not _present(block, symbol, stored.result):
+        elif _nothing_arrived(block.agent, stored.result, results):
+            status, reason = "missing", _why_nothing(block, stored.result, free_plan)
+        elif not (_present(block, symbol, stored.result) or _stated(block, said)):
             status, reason = "missing", _why_missing(block, stored.result, free_plan)
         elif _shown(block, said, page_results, fund):
             status = "shown"
@@ -118,6 +120,51 @@ def _not_stored(name: str, result: Mapping[str, Any]) -> tuple[Status, Reason | 
     return "fetched_not_stored", None
 
 
+def _no_input(agent: str, result: Mapping[str, Any]) -> bool:
+    """The run recorded every one of the agent's inputs as empty."""
+    gaps = result.get("data_gaps")
+    inputs = AGENT_INPUTS.get(agent)
+    return inputs is not None and isinstance(gaps, list) and inputs <= _names(gaps)
+
+
+def _nothing_arrived(agent: str, result: Mapping[str, Any], results: Results) -> bool:
+    """
+    Whether anything the agent says rests on data. The recommendation reads the analysts,
+    not a provider: nothing arrived when none of those it weighed had any.
+    """
+    if agent != "recommendation":
+        return _no_input(agent, result)
+    breakdown = result.get("agent_breakdown")
+    weighed = [
+        row
+        for row in (breakdown if isinstance(breakdown, list) else [])
+        if isinstance(row, Mapping)
+        and (number(row.get("weight")) or 0) > 0
+        and row.get("signal") != "missing"
+    ]
+    return bool(weighed) and all(_analyst_empty(row, results) for row in weighed)
+
+
+def _analyst_empty(row: Mapping[str, Any], results: Results) -> bool:
+    name = row.get("agent")
+    stored = results.get(name) if isinstance(name, str) else None
+    if stored is None:
+        return number(row.get("confidence")) == 0
+    return _no_input(str(name), stored.result)
+
+
+def _why_nothing(block: Block, result: Mapping[str, Any], free_plan: bool) -> Reason:
+    if _why_missing(block, result, free_plan) == "not_run_since_added":
+        return "not_run_since_added"
+    if free_plan and block.plan_input is not None:
+        return "not_in_plan"
+    return "provider_returned_nothing"
+
+
+def _stated(block: Block, said: Mapping[str, Sentence]) -> bool:
+    return block.said_suffices and any(said[i].figures for i in block.sentences if i in said)
+
+
 @dataclass
 class _Found:
     values: list[Any]
@@ -130,12 +177,12 @@ def _find(result: Mapping[str, Any], path: str) -> _Found:
     found = _Found([])
     parts = path.split(".")
 
-    def walk(node: object, depth: int) -> None:
+    def walk(node: object, depth: int, in_rows: bool = False) -> None:
         if depth == len(parts):
             found.values.append(node)
-        elif isinstance(node, list):
+        elif isinstance(node, list) and not in_rows:  # one list per step: no result nests two
             for row in node:
-                walk(row, depth)
+                walk(row, depth, in_rows=True)
         elif isinstance(node, Mapping):
             if parts[depth] in node:
                 walk(node[parts[depth]], depth + 1)
@@ -258,34 +305,66 @@ def _shown(block: Block, said: Mapping[str, Sentence], page_results: Results, fu
     return True  # "call": the panel shows what the stored recommendation holds
 
 
+def _is_number(value: object) -> bool:
+    return number(value) is not None
+
+
+def _is_words(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _or_null(check: Callable[[object], bool]) -> Callable[[object], bool]:
+    return lambda value: value is None or check(value)
+
+
+def _of(kind: type) -> Callable[[object], bool]:
+    return lambda value: isinstance(value, kind)
+
+
+# Field by field as zod has it: (must be there, what it accepts)
+_PAGE_VALUATION: Mapping[str, tuple[bool, Callable[[object], bool]]] = {
+    "signal": (True, _of(str)),
+    "confidence": (True, _is_number),
+    "reasoning": (True, _of(str)),
+    "summary": (False, _of(str)),
+    "data_gaps": (False, _is_words),
+    "contract_violations": (False, _is_words),
+    "needs_review": (False, _is_words),
+    "reused_from": (False, _or_null(_of(str))),
+    "dcf": (True, lambda v: isinstance(v, Mapping) and all(map(_is_number, v.values()))),
+    "owner_earnings_value": (False, _or_null(_is_number)),
+    "earnings_power_value": (False, _or_null(_is_number)),
+    "ev_ebitda_value": (True, _or_null(_is_number)),
+    "avg_intrinsic_value": (True, _is_number),
+    "margin_of_safety": (True, _or_null(_is_number)),
+    "market_cap": (True, _is_number),
+    "growth_rate": (False, _is_number),
+    "discount_rate": (False, _is_number),
+    "implied_growth": (False, _or_null(_is_number)),
+    "cash_flow_dcf_fits": (False, _of(bool)),
+}
+
+
+def _page_reads_valuation(result: Mapping[str, Any]) -> bool:
+    return all(
+        accepts(result[name]) if name in result else not required
+        for name, (required, accepts) in _PAGE_VALUATION.items()
+    )
+
+
 def _in_raw_figures(block: Block, stored: StoredResult | None) -> bool:
     """
     The price question's closed disclosure (frontend UnfitFigures): drawn when the stored
     valuation reads as a result and its model doesn't fit. A closed figure counts as shown.
     """
-    if stored is None:
+    if stored is None or not _page_reads_valuation(stored.result):
         return False
     result = stored.result
-    dcf = result.get("dcf")
-    value = number(result.get("avg_intrinsic_value"))
-    margin = number(result.get("margin_of_safety"))
-    cap = number(result.get("market_cap"))
-    ev_ebitda = result.get("ev_ebitda_value")
-    drawn = (
-        _is_result(result)
-        and number(result.get("confidence")) is not None
-        and isinstance(result.get("reasoning"), str)
-        and isinstance(dcf, Mapping)
-        and all(number(v) is not None for v in dcf.values())
-        and "ev_ebitda_value" in result
-        and (ev_ebitda is None or number(ev_ebitda) is not None)
-        and value is not None
-        and value > 0
-        and margin is not None
-        and margin > UNFIT_MARGIN_ABOVE
-        and cap is not None
-    )
-    if not drawn:
+    dcf = result["dcf"]
+    value = number(result["avg_intrinsic_value"])
+    margin = number(result["margin_of_safety"])
+    cap = number(result["market_cap"])
+    if value is None or value <= 0 or margin is None or margin <= UNFIT_MARGIN_ABOVE or cap is None:
         return False
     if block.id == "valuation.margin_of_safety":  # "אין נתון" without a market cap
         return cap > 0

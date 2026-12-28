@@ -12,9 +12,10 @@ renders the page and changes each block's figures: see test_inventory_page_contr
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from app.domain.explanations.sentence import number
 from app.domain.explanations.stored_markers import (
     factor_has_data,
     insider_data_missing,
@@ -58,6 +59,8 @@ class Block:
     not_stored_input: str | None = None
     # False: what is stored is a placeholder, not a figure
     known: Callable[[Mapping[str, Any]], bool] | None = None
+    # A sentence with a figure is the block, though no field of it is stored
+    said_suffices: bool = False
 
     @property
     def agent(self) -> str:
@@ -110,6 +113,73 @@ def _insiders_known(result: Mapping[str, Any]) -> bool:
 
 def _news_known(result: Mapping[str, Any]) -> bool:
     return news_missing_reason(str(_mapping(result.get("news")).get("detail", ""))) is None
+
+
+# The inputs each agent fetches: the names its data_gaps can hold (a test ties them to
+# the agents). With all of them empty, whatever the agent stored is a default, a
+# placeholder or words about nothing. The two agents that read other results, not a
+# provider, aren't listed
+AGENT_INPUTS: Mapping[str, frozenset[str]] = {
+    "broad_analysis": frozenset({"profile", "business_text", "info"}),
+    "financial_history": frozenset({"income", "balance", "cash_flow", "ratios"}),
+    "moat": frozenset({"business_text", "ratios", "balance", "profile"}),
+    "fundamentals": frozenset({"data"}),
+    "growth": frozenset({"transcripts", "estimates", "income"}),
+    "earnings": frozenset({"surprises", "earnings_dates", "history"}),
+    "valuation": frozenset({"info", "fmp_cash_flow", "fmp_profile", "fmp_income"}),
+    "risk": frozenset({"risk_text", "balance", "ratios", "info"}),
+    "technicals": frozenset({"data"}),
+    "sentiment": frozenset({"insider_trades", "headlines"}),
+    "market_scanner": frozenset({"info", "history"}),
+    "institutional": frozenset({"holders", "ownership_trend", "info"}),
+}
+_VALUATION_INPUTS = ("info", "fmp_income", "fmp_cash_flow", "fmp_profile")
+# agents/market_scanner.py stores this when no model judged the scan
+_SCAN_NOT_JUDGED = "LLM unavailable"
+
+
+def _margin_known(result: Mapping[str, Any]) -> bool:
+    """A 0.0 without a market cap is from before the margin could be null (agents/valuation.py)."""
+    cap = number(result.get("market_cap"))
+    return cap is None or cap > 0
+
+
+def _valued(result: Mapping[str, Any]) -> bool:
+    value = number(result.get("avg_intrinsic_value"))
+    return value is not None and value > 0
+
+
+def _rule_compared(result: Mapping[str, Any]) -> bool:
+    """With nothing to compare the rule stores neutral at 0."""
+    return _valued(result) and _margin_known(result)
+
+
+def _fit_known(result: Mapping[str, Any]) -> bool:
+    """ "Fits" is the default; "doesn't fit" is read from the company's sector."""
+    return result.get("cash_flow_dcf_fits") is False or _valued(result)
+
+
+def _assumptions_known(result: Mapping[str, Any]) -> bool:
+    """Without a value, a cash flow or a revenue history, every assumption is a default."""
+    source = result.get("growth_source")
+    own_growth = isinstance(source, str) and not source.startswith("no revenue history")
+    cash = number(_mapping(result.get("evidence")).get("cash_flow"))
+    return _valued(result) or cash is not None or own_growth
+
+
+def _intangibles_known(result: Mapping[str, Any]) -> bool:
+    """A 0 is a finding only when the run recorded that the balance sheet arrived."""
+    gaps = result.get("data_gaps")
+    return number(result.get("intangibles_pct")) != 0 or (
+        isinstance(gaps, list) and "balance" not in gaps
+    )
+
+
+def _scan_judged(result: Mapping[str, Any]) -> bool:
+    """With the model down the risk level is a fixed "medium"."""
+    return bool(result.get("observations")) or not str(result.get("reasoning", "")).startswith(
+        _SCAN_NOT_JUDGED
+    )
 
 
 def _view(agent: str, question: str, title: str) -> Block:
@@ -192,8 +262,9 @@ BLOCKS: tuple[Block, ...] = (
         "moat.intangibles",
         "נכסים לא מוחשיים מתוך הנכסים",
         "business",
-        (num("intangibles_pct", zero_unknown=True),),
+        (num("intangibles_pct"),),
         inputs=("balance",),
+        known=_intangibles_known,
     ),
     Block(
         "moat.keywords",
@@ -264,6 +335,7 @@ BLOCKS: tuple[Block, ...] = (
         "business",
         (text("evidence.majority"), num("evidence.agreeing"), num("evidence.base_confidence")),
         inputs=("data",),
+        known=_factors_known,
     ),
     _view("financial_history", "business", "דעת סוכן ההיסטוריה הפיננסית"),
     _view("moat", "business", "דעת סוכן היתרון התחרותי"),
@@ -364,6 +436,8 @@ BLOCKS: tuple[Block, ...] = (
         (num("margin_of_safety"),),
         sentences=("price.margin",),
         unfit_raw=True,
+        inputs=_VALUATION_INPUTS,
+        known=_margin_known,
     ),
     Block(
         "valuation.implied_growth",
@@ -373,13 +447,18 @@ BLOCKS: tuple[Block, ...] = (
         sentences=("price.implied_growth",),
         unfit_raw=True,
         inputs=("fmp_income",),
+        said_suffices=True,  # "the model assumed X", without a revenue history
     ),
     Block(
         "valuation.intrinsic_value",
         "השווי המוערך מול שווי השוק",
         "price",
-        (num("avg_intrinsic_value", zero_unknown=True), num("market_cap", zero_unknown=True)),
+        (
+            num("avg_intrinsic_value", zero_unknown=True),
+            Field("market_cap", zero_unknown=True, context=True),
+        ),
         unfit_raw=True,
+        inputs=_VALUATION_INPUTS,
     ),
     Block(
         "valuation.scenarios",
@@ -387,6 +466,7 @@ BLOCKS: tuple[Block, ...] = (
         "price",
         (Field("dcf", "map", zero_unknown=True),),
         unfit_raw=True,
+        inputs=("info", "fmp_cash_flow"),
     ),
     Block(
         "valuation.methods",
@@ -396,6 +476,7 @@ BLOCKS: tuple[Block, ...] = (
             num("ev_ebitda_value", zero_unknown=True),
             num("earnings_power_value", zero_unknown=True),
         ),
+        inputs=("info", "fmp_cash_flow"),
     ),
     Block(
         "valuation.assumptions",
@@ -407,19 +488,27 @@ BLOCKS: tuple[Block, ...] = (
             num("evidence.cash_flow"),
             text("evidence.cash_flow_source"),
         ),
+        inputs=_VALUATION_INPUTS,
+        known=_assumptions_known,
     ),
+    # "Stored, not shown" although a sentence depends on it (price.weak_fit, only when it
+    # doesn't fit): the flag itself isn't drawn
     Block(
         "valuation.model_fit",
         "התאמת מודל השווי לחברה",
         "price",
         (flag("cash_flow_dcf_fits"),),
         sentences=("price.weak_fit",),
+        inputs=_VALUATION_INPUTS,
+        known=_fit_known,
     ),
     Block(
         "valuation.rule",
         "הסימן לפי כלל מרווח הביטחון",
         "price",
         (text("evidence.rule_signal"), num("evidence.rule_confidence")),
+        inputs=_VALUATION_INPUTS,
+        known=_rule_compared,
     ),
     Block(
         "fundamentals.multiples",
@@ -519,6 +608,7 @@ BLOCKS: tuple[Block, ...] = (
         "תצפיות ורמת הסיכון של הסריקה",
         "now",
         (Field("observations", "words"), text("risk_level")),
+        known=_scan_judged,
     ),
     Block(
         "market_scanner.multiples",
@@ -650,6 +740,8 @@ BLOCKS: tuple[Block, ...] = (
         ),
         element="call",
     ),
+    # "Stored, not shown" although the sentences under "what would change our mind" are
+    # worked out from it: the regular page doesn't draw its figures
     Block(
         "recommendation.breakdown",
         "פירוט הציון לפי סוכן",
@@ -685,10 +777,13 @@ BLOCKS: tuple[Block, ...] = (
             text("lessons.text"),
         ),
         element="lesson",
-        empty_is_finding=True,
     ),
     _view("recommendation", "change_mind", "נימוק ההמלצה"),
-    _view("outcome_review", "change_mind", "דעת סוכן בדיקת הקריאות"),
+    replace(
+        _view("outcome_review", "change_mind", "דעת סוכן בדיקת הקריאות"),
+        # without a lesson its words only say there was nothing to review
+        known=lambda result: bool(result.get("lessons")),
+    ),
 )
 
 # Result fields that are no block, and why. "*" applies to every agent
