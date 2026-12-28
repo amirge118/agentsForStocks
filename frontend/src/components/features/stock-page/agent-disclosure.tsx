@@ -68,7 +68,7 @@ function AgentRow({ name, row, weight }: { name: string; row?: AgentResult; weig
       {!row ? (
         <p className="text-sm text-ink-2">{he.stockPage.notRun}</p>
       ) : parsed?.success ? (
-        <Original by="model" className="break-words">
+        <Original by="model">
           {parsed.data.reasoning}
         </Original>
       ) : (

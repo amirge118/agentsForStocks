@@ -101,6 +101,19 @@ describe("WatchlistTable controls", () => {
     await waitFor(() => expect(repo.remove).toHaveBeenCalledWith("AAPL"))
   })
 
+  it("closes the remove question on Escape and gives focus back", async () => {
+    const repo = watchlist()
+    renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
+
+    await userEvent.click(await screen.findByRole("button", { name: "הסרה של AAPL" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "להשאיר" })).toHaveFocus())
+    await userEvent.keyboard("{Escape}")
+
+    expect(screen.queryByRole("button", { name: "להשאיר" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "הסרה של AAPL" })).toHaveFocus()
+    expect(repo.remove).not.toHaveBeenCalled()
+  })
+
   it("toasts when a reorder fails", async () => {
     const repo = watchlist({ reorder: () => Promise.reject(new Error("set mismatch")) })
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })

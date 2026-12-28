@@ -235,7 +235,12 @@ function SortableRow({ symbol, children }: { symbol: string; children: ReactNode
     <TableRow
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition: still ? undefined : transition }}
-      className={cn("relative", isDragging && "z-10 bg-paper-3")}
+      className={cn(
+        "relative",
+        // On a phone the remove question covers the row: what is under it takes no focus either
+        "max-sm:has-[[data-asking]]:[&>td:not(:last-child)]:invisible",
+        isDragging && "z-10 bg-paper-3",
+      )}
     >
       <TableCell className="w-8 px-2">
         <button
@@ -284,22 +289,24 @@ function RowControls({ symbol, index, symbols }: { symbol: string; index: number
   const first = index === 0
   const last = index === symbols.length - 1
 
+  const cancel = () => {
+    cancelled.current = true
+    setConfirming(false)
+  }
+
   if (confirming) {
     // On a phone the question covers its row: in the column it would push "keep" off the screen
     return (
-      <div className="flex items-center justify-end gap-1 max-sm:absolute max-sm:inset-0 max-sm:justify-center max-sm:bg-paper-2">
+      <div
+        data-asking
+        onKeyDown={(event) => {
+          if (event.key === "Escape") cancel()
+        }}
+        className="flex items-center justify-end gap-1 max-sm:absolute max-sm:inset-0 max-sm:justify-center max-sm:bg-paper-2">
         <Button variant="destructive" size="sm" disabled={busy} onClick={() => remove.mutate(symbol)}>
           {he.watchlist.removeSymbol(symbol)}
         </Button>
-        <Button
-          ref={keep}
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            cancelled.current = true
-            setConfirming(false)
-          }}
-        >
+        <Button ref={keep} variant="ghost" size="sm" onClick={cancel}>
           {he.watchlist.keep}
         </Button>
       </div>

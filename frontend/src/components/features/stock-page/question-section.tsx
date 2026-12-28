@@ -1,3 +1,4 @@
+import { UnfitFigures } from "@/components/features/stocks/agent-panels/variants"
 import { Ltr, Original } from "@/components/ui/bidi"
 import { formatConfidence } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
@@ -43,11 +44,12 @@ export function QuestionSection({ question, results, resultsKnown, agents, lesso
           </ul>
         )}
         {id === "company" && resultsKnown && <Description row={results.get("broad_analysis")} />}
+        {id === "price" && <UnfitFigures result={results.get("valuation")?.result} />}
         {id === "risk" && resultsKnown && <Bearish results={results} agents={agents} />}
         {id === "change_mind" && lesson && (
           <div className="space-y-2">
             <h3 className="text-sm">{he.stockPage.lesson}</h3>
-            <Original by="model" className="break-words">
+            <Original by="model">
               {lesson}
             </Original>
           </div>
@@ -62,13 +64,15 @@ export function QuestionSection({ question, results, resultsKnown, agents, lesso
 /** The provider's own words about the company: untrusted, so a text node, marked as English. */
 function Description({ row }: { row: AgentResult | undefined }) {
   const evidence = row?.result.evidence
-  const text = evidence && typeof evidence === "object" && "description" in evidence ? evidence.description : null
+  // A result stored before evidence was collected: the next run will ask for the description
+  const collected = typeof evidence === "object" && evidence !== null
+  const text = collected && "description" in evidence ? evidence.description : null
   return typeof text === "string" && text.trim() ? (
-    <Original by="provider" className="break-words">
+    <Original by="provider">
       {text}
     </Original>
   ) : (
-    <p className="text-sm text-muted">{he.stockPage.description}</p>
+    <p className="text-sm text-muted">{collected ? he.stockPage.noDescription : he.stockPage.description}</p>
   )
 }
 

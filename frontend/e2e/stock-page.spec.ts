@@ -45,6 +45,28 @@ async function open(page: Page, state: StockState): Promise<string> {
   return symbol
 }
 
+test("a very long word from a provider or a model stays on a phone's screen", async ({ page }) => {
+  const word = "w".repeat(200)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { symbol, results } = stockFixture("normal")
+  await open(page, "normal")
+  await page.route(`${API}/symbols/${symbol}/results**`, (route) =>
+    json(
+      route,
+      results.map((row) => {
+        const evidence = row.result.evidence as object | null | undefined
+        return { ...row, result: { ...row.result, reasoning: word, evidence: evidence && { ...evidence, description: word } } }
+      }),
+    ),
+  )
+  await page.reload()
+  await page.getByText("מי אמר את זה").first().click()
+  const words = page.getByText(word)
+  await expect(words.first()).toBeVisible()
+  expect(await words.count()).toBeGreaterThan(1) // the description and an agent's reasoning
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+})
+
 const questions = (page: Page) =>
   page.getByRole("heading", { level: 2 }).filter({ hasText: new RegExp(TITLES.map((t) => t.replace("?", "\\?")).join("|")) })
 
@@ -62,6 +84,7 @@ for (const viewport of WIDTHS) {
       expect(await violations(page)).toEqual([])
       // Every disclosure open: the widest and busiest the page gets
       for (const summary of await page.getByText("מי אמר את זה").all()) await summary.click()
+      for (const summary of await page.getByText("להציג את המספרים הגולמיים").all()) await summary.click()
       expect(await violations(page)).toEqual([])
       expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
     })

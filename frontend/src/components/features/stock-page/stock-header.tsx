@@ -3,14 +3,24 @@ import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
 import type { AgentResult } from "@/types/api"
 
-const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+/** Format characters go: a direction control in a provider's name would reorder the title. */
+const text = (value: unknown) => (typeof value === "string" ? value.replace(/\p{Cf}/gu, "").trim() : "")
 const figure = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null)
 
 /**
  * Name, symbol, and the price the market scan stored: only the chart asks the provider.
  * The name is the provider's; without one the symbol is the title.
  */
-export function StockHeader({ symbol, results }: { symbol: string; results?: Map<string, AgentResult> }) {
+export function StockHeader({
+  symbol,
+  results,
+  analysed,
+}: {
+  symbol: string
+  results?: Map<string, AgentResult>
+  /** false while that isn't known, and for a stock with no analysis: then no price is missed */
+  analysed: boolean
+}) {
   const stored = text(results?.get("broad_analysis")?.result.company_name)
   const name = stored.toUpperCase() === symbol.toUpperCase() ? "" : stored
   const scan = results?.get("market_scanner")
@@ -31,6 +41,7 @@ export function StockHeader({ symbol, results }: { symbol: string; results?: Map
           <Ltr>{symbol}</Ltr>
         )}
       </h1>
+      {analysed && results && price === null && <p className="text-sm text-muted">{he.stockPage.noPrice}</p>}
       {price !== null && priceDate && (
         <p>
           <Ltr className="font-mono text-3xl">{formatCurrency(price)}</Ltr>{" "}

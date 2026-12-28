@@ -64,6 +64,16 @@ beforeEach(() => {
 })
 afterEach(() => jest.useRealTimers())
 
+describe("the title", () => {
+  it("drops hidden direction characters from the provider's name", async () => {
+    await showState("normal", {}, (fixture) => {
+      const row = fixture.results.find((r) => r.agent_type === "broad_analysis")!
+      row.result = { ...row.result, company_name: "Apple\u2069\u202e Inc." }
+    })
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Apple Inc. AAPL")
+  })
+})
+
 describe("the call", () => {
   it("shows the name, the call as a word and arrow without colour, the score and the reason", async () => {
     await showState("normal")
@@ -95,6 +105,50 @@ describe("the call", () => {
       f.results.find((r) => r.agent_type === "market_scanner")!.result.reused_from = "2026-12-22"
     })
     expect(screen.getByText("$212.40").parentElement).toHaveTextContent("נכון ל-22.12.2026")
+  })
+
+  it("shows the score as the reason writes it, and one decimal without it", async () => {
+    const near = await showState("normal", {}, (f) => {
+      f.explanations.call.figures = [{ key: "score", value: 15.04, display: "+15.04" }]
+    })
+    const call = screen.getByRole("region", { name: "הקריאה" })
+    expect(await within(call).findByRole("meter")).toHaveAttribute("aria-valuetext", expect.stringContaining("+15.04"))
+    expect(call).toHaveTextContent("ציון+15.04")
+    near.unmount()
+
+    await showState("normal", {}, (f) => {
+      f.explanations.call.figures = []
+    })
+    expect(await within(screen.getByRole("region", { name: "הקריאה" })).findByRole("meter")).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "הקריאה" })).toHaveTextContent("ציון+24.0")
+  })
+
+  it("shows the newest of the latest review's lessons, not the first or the oldest", async () => {
+    await showState("normal", {}, (f) => {
+      const review = f.results.find((r) => r.agent_type === "outcome_review")!
+      const [lesson] = review.result.lessons as { decision_date: string; text: string }[]
+      review.result.lessons = [
+        { ...lesson!, decision_date: "2026-07-01", text: "The oldest lesson." },
+        { ...lesson!, decision_date: "2026-10-01", text: "The newest lesson." },
+        { ...lesson!, decision_date: "2026-08-01", text: "A middle lesson." },
+      ]
+    })
+    expect(await screen.findByText("The newest lesson.")).toBeInTheDocument()
+    expect(screen.queryByText(/oldest lesson|middle lesson/)).not.toBeInTheDocument()
+  })
+
+  it("doesn't repeat the symbol as the company's name", async () => {
+    await showState("normal", {}, (f) => {
+      f.results.find((r) => r.agent_type === "broad_analysis")!.result.company_name = "aapl"
+    })
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("AAPL")
+  })
+
+  it("says there is no stored price rather than dropping it", async () => {
+    await showState("normal", {}, (f) => {
+      f.results = f.results.filter((r) => r.agent_type !== "market_scanner")
+    })
+    expect(await screen.findByText("מחיר: אין נתון")).toBeInTheDocument()
   })
 
   it("adds the model's reasoning, marked as original English, when the call differs", async () => {
@@ -210,7 +264,7 @@ describe("the seven questions", () => {
     await showState("normal")
     const change = question("מה ישנה את דעתנו?")
     expect(change).toHaveTextContent("הציון רחוק 9.0 נקודות מהסף לקנייה, +15.")
-    expect(change).toHaveTextContent("הקריאה הייתה משתנה להחזקה: ההיסטוריה הפיננסית והיתרון התחרותי.")
+    expect(change).toHaveTextContent("הקריאה לפי הציון לבדו תשתנה להחזקה: ההיסטוריה הפיננסית והיתרון התחרותי.")
     expect(figures("מה ישנה את דעתנו?")).toEqual([
       "מרחק מהסף distance to limit9.0 נקודות",
       "ימים עד הדוח days to report34 ימים",
@@ -303,7 +357,7 @@ describe("missing and unfit data", () => {
     await showState("unfit")
     const price = question("האם היא יקרה?")
     expect(price).toHaveTextContent("מודל הערכת השווי לא מתאים")
-    expect([...price.querySelectorAll("dl > div")].map((d) => d.textContent)).toEqual([
+    expect([...price.querySelectorAll("dl.content-start > div")].map((d) => d.textContent)).toEqual([
       "מרווח ביטחון margin of safetyהמודל לא מתאים",
     ])
   })
@@ -340,6 +394,8 @@ describe("page states", () => {
       { getAll: jest.fn(), create },
     )
     expect(await screen.findByRole("heading", { name: "אין עדיין ניתוח למניה הזאת" })).toBeInTheDocument()
+    // Nothing to miss yet: the header doesn't report a missing price
+    expect(screen.queryByText("מחיר: אין נתון")).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^MSFT$/)
     expect(screen.getByTestId("chart")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "פרטי הסוכנים" })).toHaveAttribute("href", "/symbols/MSFT/details")
@@ -377,5 +433,32 @@ describe("page states", () => {
     const news = await screen.findByText("מה חדש מאז הדוח השנתי")
     const last = question("מה ישנה את דעתנו?")
     await waitFor(() => expect(last.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
+  })
+})
+
+describe("figures of a model that doesn't fit, and a missing description", () => {
+  it("keeps the raw figures closed and without gain or loss colour", async () => {
+    await showState("unfit")
+    const price = question("האם היא יקרה?")
+    const summary = await within(price).findByText("להציג את המספרים הגולמיים")
+    const raw = summary.closest("details")!
+    expect(raw.open).toBe(false)
+    expect(raw).toHaveTextContent("+140.00%")
+    expect(raw.querySelector(".text-ok, .text-bad, .bg-ok, .bg-bad")).toBeNull()
+  })
+
+  it("has no raw figures for a model that fits", async () => {
+    await showState("normal")
+    expect(screen.queryByText("להציג את המספרים הגולמיים")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["stored before evidence was collected", null, "הוא יופיע אחרי הריצה הבאה"],
+    ["that the provider didn't answer", { description: null }, "ספק הנתונים לא החזיר אותו"],
+  ])("explains a description %s", async (_, evidence, why) => {
+    await showState("normal", {}, (f) => {
+      f.results.find((r) => r.agent_type === "broad_analysis")!.result.evidence = evidence
+    })
+    expect(question("מה החברה עושה?")).toHaveTextContent(`תיאור החברה: אין נתון. ${why}.`)
   })
 })

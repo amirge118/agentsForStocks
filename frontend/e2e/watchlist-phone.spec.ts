@@ -54,6 +54,19 @@ test("asking to remove keeps both answers on screen and focus on the safe one", 
   await onScreen(page.getByRole("button", { name: "הסרה של AAPL" }))
   await expect(keep).toBeFocused()
 
+  // What the question covers is out of reach: not just hidden behind it
+  const covered = page.getByRole("link", { name: "AAPL", includeHidden: true })
+  await expect(covered).toBeHidden()
+  await covered.evaluate((link: HTMLElement) => link.focus())
+  await expect(keep).toBeFocused()
+
+  await keep.press("Escape")
+  await expect(keep).toBeHidden()
+  await expect(actions).toBeFocused()
+  await expect(covered).toBeVisible()
+
+  await actions.click()
+  await page.getByRole("menuitem", { name: "הסרה…" }).click()
   await keep.press("Enter")
   await expect(actions).toBeFocused()
 })
