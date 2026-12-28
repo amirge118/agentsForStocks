@@ -321,7 +321,7 @@ T-6, T-7, T-8, T-9, T-11 done. Summary: `docs/sprints/sprint-2.md`.
 
 ### T-26 · Pipeline lock can stay held after a failed unlock
 - type: bug
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -329,16 +329,20 @@ T-6, T-7, T-8, T-9, T-11 done. Summary: `docs/sprints/sprint-2.md`.
 - acceptance:
   - [ ] `invalidate()` before `close()` when the unlock failed, and in the `acquire()` exception path when the lock may have been taken
   - [ ] A Postgres test takes the lock for real, makes the unlock fail, and shows another engine can take it afterwards
+- log:
+  - 2026-12-28 team-lead: merged as #146
 
 ### T-27 · Concurrent daily-close saves return a 500
 - type: bug
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend
 - priority: P1
 - evidence: `backend/app/repositories/daily_closes.py:20-31` reads then inserts with no ON CONFLICT; reached from `backend/app/api/v1/endpoints/portfolio.py:285-287`. Strict xfail in `backend/tests/integration/test_postgres_money.py` reproduces the `IntegrityError` — confirmed by QA on PR #122
 - acceptance:
   - [ ] Insert with `ON CONFLICT DO NOTHING`; the strict xfail flips to XPASS and its marker is removed
+- log:
+  - 2026-12-28 team-lead: merged as #146
 
 # Information site (planned 2026-12-26)
 
@@ -390,7 +394,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-30 · Explain every call that differs from the score rule
 - type: story
-- status: in-progress
+- status: done
 - owner: agent-backend
 - area: agents, frontend
 - priority: P0
@@ -411,6 +415,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: a table test over all four codes, both conflict directions and ±15.0; component tests; a mocked page with score 69 / HOLD and +9.75 / SELL
 - log:
   - 2026-12-27 team-lead: branch feat/T-30-explain-call
+  - 2026-12-28 team-lead: merged as #145
 
 ### T-31 · Don't show a margin of safety when the valuation model doesn't fit
 - type: bug
@@ -469,7 +474,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-53 · Negative book value counts as a cheap valuation
 - type: bug
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -482,10 +487,12 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: all ratios are missing or negative → no valuation vote, never a neutral 0 presented as evidence
 - out of scope: changing thresholds or weights → T-47
 - verify by: table tests at negative, 0, low and high values; an eval report if any golden scenario moves
+- log:
+  - 2026-12-28 team-lead: merged as #147
 
 ### T-54 · A margin of safety of 0% when the market cap is unknown
 - type: bug
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -497,6 +504,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a stored result that already holds 0.0 for this reason → shown as N/A when no market cap was stored
 - out of scope: changing the valuation → `FUTURE_IMPROVEMENTS.md` section 3
 - verify by: unit tests with and without a market cap; the API contract and the panel accept null
+- log:
+  - 2026-12-28 team-lead: merged as #147
 
 ## F1 — assumptions recorded before the reports (foundation, unblocks M6)
 
@@ -525,7 +534,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-34 · Record testable assumptions with every new result
 - type: story
-- status: in-review
+- status: done
 - owner: agent-backend
 - area: agents
 - priority: P1
@@ -550,12 +559,13 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - log:
   - 2026-12-26 agent-pm: aim to have it running before mid-January, when the reporting season usually opens
   - 2026-12-27 team-lead: PR #141. A repeat now also has to be about the same reporting period (ADR-0001 amended there)
+  - 2026-12-28 team-lead: merged as #141; claims are written only once it is deployed
 
 ## M2 — the regular stock page in Hebrew, end to end
 
 ### T-35 · Design the regular stock page, right to left
 - type: task
-- status: in-progress
+- status: done
 - owner: agent-designer
 - area: design
 - priority: P1
@@ -573,10 +583,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: the user reviews the prototype; contrast check of the tokens used
 - log:
   - 2026-12-27 team-lead: branch docs/T-35-design
+  - 2026-12-28 team-lead: merged as #144; Gate 2 stays open until the user has seen the design
 
 ### T-36 · Hebrew, right-to-left shell
 - type: story
-- status: in-progress
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -598,10 +609,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: E2E on every route checks `dir`, no serious or critical axe violation, and no horizontal overflow at 390px; screenshots
 - log:
   - 2026-12-27 team-lead: branch feat/T-36-hebrew-shell
+  - 2026-12-28 team-lead: merged as #148
 
 ### T-37 · Hebrew explanations from code, over the numbers
 - type: story
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -623,10 +635,12 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: a missing figure → "אין נתון" with the reason when `data_gaps` gives one; the sentence never uses 0 in its place
 - out of scope: longer or model-written text → T-48; changing any signal, threshold or prompt; these limits are for wording only
 - verify by: table tests on every limit from both sides and on every missing field; a test that all sentences start with a Hebrew letter and contain no direction marks; the user reads the output for AAPL and JPM
+- log:
+  - 2026-12-28 team-lead: merged as #149 after a security review; open: the user reads the output for AAPL and JPM
 
 ### T-38 · The regular stock page, organised by seven questions
 - type: story
-- status: todo
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -649,10 +663,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: component tests per state; E2E with mocks for AAPL, JPM and a fund at 1280px and 390px; axe; the user tries three stocks
 - log:
   - 2026-12-26 agent-pm: can start before T-50 merges; the description shows "אין נתון" until it does. The layout may still change at Gate 2
+  - 2026-12-28 team-lead: merged as #151 after QA and a security review; open: the user tries three stocks, and the 2-second timing on real data
 
 ### T-39 · "What would change our mind"
 - type: story
-- status: todo
+- status: done
 - owner: agent-backend
 - area: backend, frontend
 - priority: P1
@@ -668,6 +683,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: fewer than 4 analysts reported → only "too little data for a call", without distances
 - out of scope: assumptions to be checked at the report → T-46 (recorded by T-34); alerts → `FUTURE_IMPROVEMENTS.md`
 - verify by: unit tests: a score of +16 with one analyst at +2; -16; exactly +15; an active risk cap; three analysts; a component test for each message
+- log:
+  - 2026-12-28 team-lead: merged as #150; every analyst is listed, with no limit
 
 ## M3 — the extended page: everything there is, and what is missing
 
@@ -697,7 +714,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-40 · Data inventory with a visible status
 - type: story
-- status: todo
+- status: in-review
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -714,10 +731,12 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: the reason isn't known → "missing, reason unknown"; never shown as present
 - out of scope: finding new sources → `docs/plans/agent-data-quality.md`
 - verify by: unit tests per status and reason; the coverage test above
+- log:
+  - 2026-12-28 team-lead: PR #153
 
 ### T-41 · The extended stock page
 - type: story
-- status: todo
+- status: in-progress
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -734,6 +753,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: the inventory fails to load → an error with a retry, and a link back to the regular page
 - out of scope: tables of the new evidence → T-42; moving blocks → T-43
 - verify by: component tests per status; E2E with mocks at 1280px and 390px; axe
+- log:
+  - 2026-12-28 team-lead: branch feat/T-41-extended-page
 
 ### T-42 · Show the stored evidence on the extended page
 - type: story
