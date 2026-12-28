@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { overview, recommendation } from "../src/test/fixtures"
 import { sidewaysOverflow, violations } from "./checks"
 import { agents, API, json, mockApi, openRoute, ROUTES } from "./routes"
 
@@ -25,6 +26,25 @@ for (const viewport of WIDTHS) {
       expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
     })
   }
+}
+
+// The route checks above use a BUY; each call has its own colours
+for (const [action, signal] of [["SELL", "bearish"], ["HOLD", "neutral"]] as const) {
+  test(`a ${action} call is readable wherever it shows`, async ({ page }) => {
+    const rec = { ...recommendation, action, signal }
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await mockApi(page)
+    await page.route(`${API}/symbols`, (route) =>
+      json(route, overview.map((row) => (row.symbol === "AAPL" ? { ...row, recommendation: rec } : row))),
+    )
+    await page.route(`${API}/symbols/AAPL/recommendation`, (route) => json(route, rec))
+
+    for (const [route, loaded] of ROUTES.filter(([route]) => route === "/" || route.startsWith("/symbols/AAPL"))) {
+      await openRoute(page, route, loaded)
+      await expect(page.getByText(action, { exact: true }).first()).toBeVisible()
+      expect(await violations(page), route).toEqual([])
+    }
+  })
 }
 
 test("loading, error and empty states are accessible too", async ({ page }) => {
