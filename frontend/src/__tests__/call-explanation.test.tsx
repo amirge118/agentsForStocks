@@ -79,6 +79,7 @@ describe("SignedFigures", () => {
     ["שהוא -12.4, הקריאה", ["-12.4"]],
     ["שהוא +42.5. מתחת ל--15 או +6.0%", ["+42.5", "-15", "+6.0%"]],
     ["צדקנו ב-3 מתוך 4 בתאריך 24.12.2026", []],
+    ["בטווח של 0-40% בשנה", []],
   ])("sets only the signed numbers of %s left to right", (text, signed) => {
     const { container } = render(<SignedFigures text={text} />)
     expect(container.textContent).toBe(text)
