@@ -640,7 +640,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-38 · The regular stock page, organised by seven questions
 - type: story
-- status: in-review
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -663,7 +663,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: component tests per state; E2E with mocks for AAPL, JPM and a fund at 1280px and 390px; axe; the user tries three stocks
 - log:
   - 2026-12-26 agent-pm: can start before T-50 merges; the description shows "אין נתון" until it does. The layout may still change at Gate 2
-  - 2026-12-28 team-lead: PR #151
+  - 2026-12-28 team-lead: merged as #151 after QA and a security review; open: the user tries three stocks, and the 2-second timing on real data
 
 ### T-39 · "What would change our mind"
 - type: story

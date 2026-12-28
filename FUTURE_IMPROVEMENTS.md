@@ -192,6 +192,7 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 ### API & frontend
 - [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
 - [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
+- [ ] Stock page: say why a price is missing; show the mock's caution line under the raw valuation figures; 44px for their summary (T-41) [PRIORITY: LOW]
 - [ ] Links and summaries under 24px high outside the stock page (axe target size) [PRIORITY: LOW]
 - [ ] Make the "story keeps a running score" E2E test independent of timing: it fails now and then on a loaded machine [PRIORITY: LOW]
 - [ ] A saved layout of the regular stock page per stock or per sector, not one for all (T-43) [PRIORITY: LOW]

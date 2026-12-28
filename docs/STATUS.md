@@ -4,7 +4,7 @@
 
 | Field | Value |
 |-------|-------|
-| Current stage | אתר מידע, אבני דרך M2 ו-M3. הושלמו: M1 ו-F1, ומתוך M2: T-35, T-36, T-37, T-39. בבדיקה: T-38. בעבודה: T-40. התוכנית ב-`docs/ROADMAP.md` |
+| Current stage | אתר מידע, אבן דרך M3. הושלמו: M1, F1 ו-M2. בעבודה: T-40. התוכנית ב-`docs/ROADMAP.md` |
 | Mode | lite |
 | Tracker | local · docs/BACKLOG.md |
 | Repo | https://github.com/amirge118/agentsForStocks |
@@ -81,9 +81,9 @@
 <!-- newest first -->
 
 ### 2026-12-28 · team-lead · M2
-**Summary:** The site is in Hebrew, right to left (#148). Every finding has a Hebrew sentence built by code (#149), including what would change the call (#150). Testable assumptions are recorded with each new result (#141). Calls that differ from the score are explained (#145). Lock, daily closes and meaningless ratios fixed (#146, #147). The regular stock page is in review (#151).
-**Tracker:** T-26, T-27, T-30, T-34, T-35, T-36, T-37, T-39, T-53, T-54 → done; T-38 → in-review; T-40 → in-progress.
-**Checks run:** CI green and QA approved on every merged PR; security approved #149.
+**Summary:** The site is in Hebrew, right to left (#148). Every finding has a Hebrew sentence built by code (#149), including what would change the call (#150). Testable assumptions are recorded with each new result (#141). Calls that differ from the score are explained (#145). Lock, daily closes and meaningless ratios fixed (#146, #147). The regular stock page answers seven questions; the former page is at `/details` (#151).
+**Tracker:** T-26, T-27, T-30, T-34, T-35, T-36, T-37, T-38, T-39, T-53, T-54 → done; T-40 → in-progress.
+**Checks run:** CI green and QA approved on every merged PR; security approved #149 and #151.
 **Blockers / questions:** user: approve the backup, the deployment and one forced run per symbol before mid-January; none of this is running in production yet.
 **Next:** T-40, then T-41 and T-42 (the extended page).
 
