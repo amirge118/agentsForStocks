@@ -14,6 +14,7 @@ function symbols(getRecommendation: SymbolRepository["getRecommendation"]): Symb
     getAll: jest.fn(),
     getRecommendation,
     getExplanations: jest.fn(),
+    getInventory: jest.fn(),
     getResults: jest.fn(),
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),

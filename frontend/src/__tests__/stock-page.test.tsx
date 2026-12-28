@@ -144,6 +144,18 @@ describe("the call", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("AAPL")
   })
 
+  it.each([
+    ["the scan never ran", null, "סורק השוק עוד לא שמר תוצאה למניה הזאת."],
+    ["the provider was silent", ["history"], "ספק הנתונים לא החזיר אותו."],
+    ["nothing says why", [], "הסיבה לא ידועה."],
+  ])("says why the price is missing when %s", async (_, gaps, why) => {
+    await showState("normal", {}, (f) => {
+      if (gaps === null) f.results = f.results.filter((r) => r.agent_type !== "market_scanner")
+      else Object.assign(f.results.find((r) => r.agent_type === "market_scanner")!.result, { metrics: {}, data_gaps: gaps })
+    })
+    expect(await screen.findByText(why)).toBeInTheDocument()
+  })
+
   it("says there is no stored price rather than dropping it", async () => {
     await showState("normal", {}, (f) => {
       f.results = f.results.filter((r) => r.agent_type !== "market_scanner")
@@ -398,7 +410,8 @@ describe("page states", () => {
     expect(screen.queryByText("מחיר: אין נתון")).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^MSFT$/)
     expect(screen.getByTestId("chart")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "פרטי הסוכנים" })).toHaveAttribute("href", "/symbols/MSFT/details")
+    expect(screen.getByRole("link", { name: "מורחב" })).toHaveAttribute("href", "/symbols/MSFT/extended")
+    expect(screen.getByRole("link", { name: "רגיל" })).toHaveAttribute("aria-current", "page")
     expect(screen.queryByRole("region", { name: "מה קורה עכשיו?" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "הרצת ניתוח" }))
     expect(create).toHaveBeenCalledWith({ symbols: ["MSFT"], agents: null, force: false })
@@ -444,6 +457,8 @@ describe("figures of a model that doesn't fit, and a missing description", () =>
     const raw = summary.closest("details")!
     expect(raw.open).toBe(false)
     expect(raw).toHaveTextContent("+140.00%")
+    expect(raw).toHaveTextContent("לבדיקה בלבד. פער כזה מעיד על קלט או הנחה שגויים, ולא על מציאה.")
+    expect(summary).toHaveClass("min-h-11")
     expect(raw.querySelector(".text-ok, .text-bad, .bg-ok, .bg-bad")).toBeNull()
   })
 

@@ -12,22 +12,23 @@ test("watchlist links through to the recommendation detail", async ({ page }) =>
 
   await page.getByRole("link", { name: "AAPL" }).click()
   await expect(page).toHaveURL(/\/symbols\/AAPL$/)
-  await page.getByRole("link", { name: "פרטי הסוכנים" }).click()
-  await expect(page).toHaveURL(/\/symbols\/AAPL\/details$/)
-  await expect(page.getByText("Wide moat and accelerating services growth")).toBeVisible()
+  await page.getByRole("link", { name: "מורחב" }).click()
+  await expect(page).toHaveURL(/\/symbols\/AAPL\/extended$/)
+  await expect(page.getByText("Wide moat and accelerating services growth").first()).toBeVisible()
   await expect(page.getByRole("table", { name: "פירוט לפי סוכן" })).toBeVisible()
+  await page.getByText("הרצות אחרונות של הסוכנים").click()
   await expect(page.getByRole("table", { name: "הרצות הסוכנים" })).toContainText("provider down")
 })
 
-test("the agents' details show the verdict, the charts and one panel per analyst", async ({ page }) => {
+test("the old details address leads to the extended page, with the verdict and the charts", async ({ page }) => {
   await mockApi(page)
   await page.goto("/symbols/AAPL/details")
+  await expect(page).toHaveURL(/\/symbols\/AAPL\/extended$/)
 
   await expect(page.getByRole("img", { name: "קריאה: קנייה (BUY)" })).toBeVisible()
   await expect(page.getByRole("meter", { name: "ציון משוקלל" })).toHaveAttribute("aria-valuenow", "42.5")
-  await expect(page.getByRole("img", { name: "חיובי: 1, ניטרלי: 0, שלילי: 1" })).toBeVisible()
-  await expect(page.getByRole("group", { name: /^תרומות: יתרון תחרותי \+12\.0, סיכונים -6\.0/ })).toBeVisible()
-  await expect(page.getByRole("article", { name: "ניתוח: הערכת שווי" })).toContainText("+12.00%")
+  await expect(page.getByRole("img", { name: /^חיובי: \d+, ניטרלי/ })).toBeVisible()
+  await expect(page.getByRole("group", { name: /^תרומות: / })).toBeVisible()
   await expect(page.getByRole("group", { name: /^ציון מ: -20\.0/ })).toBeVisible()
 })
 
@@ -162,7 +163,7 @@ test("track record page and a symbol's past calls", async ({ page }) => {
   await expect(table).toContainText("+1.23%")
   await expect(page.getByRole("table", { name: "דיוק לפי רמת ביטחון" })).toBeVisible()
 
-  await page.goto("/symbols/AAPL/details")
+  await page.goto("/symbols/AAPL/extended")
   const calls = page.getByRole("table", { name: "קריאות קודמות" })
   await expect(calls).toContainText("30.09.2026")
   await expect(calls).toContainText("לא נספרה")

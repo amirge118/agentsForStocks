@@ -7,6 +7,14 @@ import type { AgentResult } from "@/types/api"
 const text = (value: unknown) => (typeof value === "string" ? value.replace(/\p{Cf}/gu, "").trim() : "")
 const figure = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null)
 
+/** Only what the stored scan says; anything else is unknown. */
+function whyNoPrice(scan: AgentResult | undefined): string {
+  if (!scan) return he.stockPage.noPriceWhy.notRun
+  const gaps = scan.result.data_gaps
+  const silent = Array.isArray(gaps) && gaps.some((g) => g === "history" || g === "info")
+  return silent ? he.stockPage.noPriceWhy.provider : he.stockPage.noPriceWhy.unknown
+}
+
 /**
  * Name, symbol, and the price the market scan stored: only the chart asks the provider.
  * The name is the provider's; without one the symbol is the title.
@@ -41,7 +49,12 @@ export function StockHeader({
           <Ltr>{symbol}</Ltr>
         )}
       </h1>
-      {analysed && results && price === null && <p className="text-sm text-muted">{he.stockPage.noPrice}</p>}
+      {analysed && results && price === null && (
+        <p className="text-sm text-muted">
+          <span className="block">{he.stockPage.noPrice}</span>
+          <span className="block">{whyNoPrice(scan)}</span>
+        </p>
+      )}
       {price !== null && priceDate && (
         <p>
           <Ltr className="font-mono text-3xl">{formatCurrency(price)}</Ltr>{" "}

@@ -214,8 +214,9 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Run Hallmark's rendered sloplint (`--render --url`) in CI (needs puppeteer-core + Chrome) [PRIORITY: LOW]
 - [ ] Redis task queue (Celery or ARQ) if APScheduler proves insufficient [PRIORITY: LOW]
 - [ ] Stock page: the employees figure of DESIGN 2.3, once `/explanations` returns it [PRIORITY: LOW]
-- [ ] Draw the call without gain/loss colour outside the stock page too: watchlist badge, agents' details, story (DESIGN decision 5) [PRIORITY: LOW]
+- [ ] Draw the call without gain/loss colour outside the stock page too: watchlist badge, the extended page's recommendation card, story (DESIGN decision 5) [PRIORITY: LOW]
 - [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
+- [ ] Extended page: at 390px it runs to about 20,000px with everything open; try closing the agents' views or whole questions by default once the owner has used it [PRIORITY: LOW]
 - [ ] Inventory: record at run time why an input came back empty (HTTP 402 or no data); "not in the plan" is now inferred from the configured FMP limits and only for 13F ownership [PRIORITY: LOW]
 
 ## Done

@@ -32,7 +32,7 @@ Route: `/symbols/[symbol]`. Built by T-38, with sentences from T-37 and T-39.
 |---|---|---|
 | Top bar | 48px high, destinations from the right | Same; scrolls inside itself if it has to |
 | Name, symbol; price and day change | One row: name at the start (right), price at the end (left) | Two rows |
-| Actions: הרצת ניתוח, קריאה כסיפור, פרטי הסוכנים | One row, 44px targets | Wraps |
+| View tabs (רגיל, מורחב), then actions: הרצת ניתוח, קריאה כסיפור | One row, 44px targets | Wraps |
 | Call panel | Start column, 1.15 parts | Full width |
 | Price chart | End column, 1 part | Under the call panel |
 | Seven questions | Rows split by a hairline: sentences at the start, figures in a 300px end column | One column: title, sentences, figures, disclosure |

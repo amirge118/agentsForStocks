@@ -58,13 +58,20 @@ function Valuation({ result }: { result: unknown }) {
   )
 }
 
+export const RAW_SUMMARY = "min-h-11 cursor-pointer content-center rounded-chip text-sm text-ink-2 hover:text-ink"
+
+export function RawCaution() {
+  return <p className="text-xs text-muted">{he.detail.rawCaution}</p>
+}
+
 /** The figures of a model that doesn't fit: closed until asked for, and never coloured. */
 function RawFigures({ v }: { v: z.infer<typeof ValuationResultSchema> }) {
   return (
     <details>
-      <summary className="min-h-6 cursor-pointer rounded-chip text-xs text-muted hover:text-ink">{he.detail.showRaw}</summary>
+      <summary className={RAW_SUMMARY}>{he.detail.showRaw}</summary>
       <div className="mt-3 flex flex-col gap-3">
         <ValuationFigures v={v} toned={false} />
+        <RawCaution />
       </div>
     </details>
   )

@@ -12,6 +12,7 @@ import { formatConfidence, formatDate, formatScore, shownScore, toneClasses } fr
 import { useRecommendation } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
+import type { Contribution } from "@/types/api"
 
 import { AgentBreakdownTable } from "./agent-breakdown-table"
 import { CallWithReasoning } from "./call-explanation"
@@ -20,9 +21,33 @@ import { ConsensusBar } from "./consensus-bar"
 import { ContributionWaterfall } from "./contribution-waterfall"
 import { ScoreScale } from "./score-scale"
 
+/** What moved the score, agent by agent; the extended page shows it as its own block. */
+export function Breakdown({
+  agent_breakdown,
+  agents_missing,
+  weighted_score,
+}: {
+  agent_breakdown: Contribution[]
+  agents_missing: string[]
+  weighted_score: number | null
+}) {
+  return (
+    <>
+      <ConsensusBar breakdown={agent_breakdown} />
+      {weighted_score !== null && <ContributionWaterfall breakdown={agent_breakdown} score={weighted_score} />}
+      {agents_missing.length > 0 && (
+        <p className="text-sm text-muted">
+          {he.recommendation.missingAnalysts} {agents_missing.map(he.names.agent).join(", ")}
+        </p>
+      )}
+      <AgentBreakdownTable breakdown={agent_breakdown} />
+    </>
+  )
+}
+
 const ACTION_TONE = { BUY: "text-ok", SELL: "text-bad", HOLD: "text-ink" } as const
 
-export function RecommendationCard({ symbol }: { symbol: string }) {
+export function RecommendationCard({ symbol, breakdown = true }: { symbol: string; breakdown?: boolean }) {
   const { data: rec, isPending, isError, error } = useRecommendation(symbol)
 
   if (isPending) {
@@ -120,16 +145,7 @@ export function RecommendationCard({ symbol }: { symbol: string }) {
             </ul>
           </div>
         )}
-        <ConsensusBar breakdown={rec.agent_breakdown} />
-        {rec.weighted_score !== null && (
-          <ContributionWaterfall breakdown={rec.agent_breakdown} score={rec.weighted_score} />
-        )}
-        {rec.agents_missing.length > 0 && (
-          <p className="text-sm text-muted">
-            {he.recommendation.missingAnalysts} {rec.agents_missing.map(he.names.agent).join(", ")}
-          </p>
-        )}
-        <AgentBreakdownTable breakdown={rec.agent_breakdown} />
+        {breakdown && <Breakdown {...rec} />}
         <ComplianceNotice compliance={rec.compliance} disclaimer={rec.disclaimer} />
       </CardContent>
     </Card>

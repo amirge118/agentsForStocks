@@ -1,0 +1,148 @@
+import { expect, test, type Page } from "@playwright/test"
+
+import { symbolTrackRecord } from "../src/test/fixtures"
+import { inventoryFixture, withMissing, type ExtendedState } from "../src/test/inventory-fixtures"
+import { stockAgents } from "../src/test/stock-fixtures"
+import { sidewaysOverflow, violations } from "./checks"
+import { API, json, mockApi } from "./routes"
+
+const TITLES = [
+  "מה החברה עושה?",
+  "האם העסק טוב?",
+  "האם היא צומחת?",
+  "האם היא יקרה?",
+  "מה יכול להשתבש?",
+  "מה קורה עכשיו?",
+  "מה ישנה את דעתנו?",
+]
+const WIDTHS = [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]
+type State = ExtendedState | "missing"
+
+/** Set EXTENDED_SHOTS to a directory to keep a screenshot of every state. */
+async function shot(page: Page, name: string) {
+  const directory = process.env.EXTENDED_SHOTS
+  if (directory) await page.screenshot({ path: `${directory}/${name}-${page.viewportSize()!.width}.png`, fullPage: true })
+}
+
+async function open(page: Page, state: State): Promise<string> {
+  const fixture = inventoryFixture(state === "missing" ? "company" : state)
+  const inventory =
+    state === "missing"
+      ? withMissing(fixture.inventory, [
+          "moat.intangibles",
+          "moat.keywords",
+          "valuation.methods",
+          "risk.beta",
+          "risk.short_ratio",
+          "sentiment.headlines",
+        ])
+      : fixture.inventory
+  const symbol = inventory.symbol
+  await page.clock.setFixedTime(new Date("2026-12-25T12:00:00Z"))
+  await mockApi(page)
+  const at = `${API}/symbols/${symbol}`
+  // Registered after mockApi, so these win
+  await page.route(`${API}/agents`, (route) => json(route, stockAgents))
+  await page.route(`${at}/inventory`, (route) => json(route, inventory))
+  await page.route(`${at}/results**`, (route) => {
+    const agent = new URL(route.request().url()).searchParams.get("agent")
+    return json(route, agent ? fixture.results.filter((r) => r.agent_type === agent) : fixture.results)
+  })
+  await page.route(`${at}/outcomes**`, (route) => json(route, symbolTrackRecord))
+  if (state === "fund") await page.route(`${at}/recommendation`, (route) => json(route, { detail: "none" }, 404))
+  await page.goto(`/symbols/${symbol}/extended`)
+  await expect(page.getByRole("group", { name: "סינון לפי סטטוס" })).toBeVisible()
+  await expect(page.getByRole("table", { name: "קריאות קודמות" })).toBeVisible()
+  await page.waitForLoadState("networkidle")
+  return symbol
+}
+
+/** Controls of the page lower than the 44px of the information pages. */
+async function smallTargets(page: Page): Promise<string[]> {
+  return page.locator("main").evaluate((main) =>
+    [...main.querySelectorAll<HTMLElement>("a[href], button, summary, input, select, [tabindex='0']")]
+      .filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 0)
+      // The chart's own canvas and library controls are not targets of this page
+      .filter((e) => !e.closest(".recharts-wrapper") && e.getAttribute("role") !== "region")
+      .filter((e) => e.getBoundingClientRect().height < 43.5)
+      .map((e) => `${e.tagName} ${e.textContent?.trim().slice(0, 40)} ${e.getBoundingClientRect().height}`),
+  )
+}
+
+async function openEverything(page: Page) {
+  for (const details of await page.locator("main details").all()) {
+    await details.evaluate((d) => ((d as HTMLDetailsElement).open = true))
+  }
+}
+
+for (const viewport of WIDTHS) {
+  for (const state of ["company", "unfit", "fund", "missing"] as const) {
+    test(`${state} at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await open(page, state)
+
+      await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /\?$/ })).toHaveText(TITLES)
+      expect(await violations(page)).toEqual([])
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+      await shot(page, state)
+
+      await openEverything(page)
+      expect(await violations(page)).toEqual([])
+      expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+      expect(await smallTargets(page)).toEqual([])
+      await shot(page, `${state}-open`)
+    })
+  }
+
+  test(`filtered by keyboard at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await open(page, "company")
+    const filter = page.getByRole("group", { name: "סינון לפי סטטוס" })
+    const hidden = filter.getByRole("button", { name: /שמור ולא מוצג/ })
+    await hidden.focus()
+    await page.keyboard.press("Enter")
+    await expect(hidden).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByRole("status").filter({ hasText: "בסטטוס ״שמור ולא מוצג״" })).toBeVisible()
+    await expect(page.locator('[data-block="moat.gross_margin"]')).toHaveCount(0)
+    await expect(page.locator('[data-block="moat.intangibles"]')).toBeVisible()
+    expect(await violations(page)).toEqual([])
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+    await shot(page, "filtered")
+  })
+
+  test(`a failed load offers a retry and the way back at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await mockApi(page)
+    await page.route(`${API}/symbols/AAPL/inventory`, (route) => json(route, { detail: "Backend unavailable" }, 502))
+    await page.goto("/symbols/AAPL/extended")
+    const alert = page.getByRole("alert").filter({ hasText: "רשימת המידע לא נטענה" })
+    await expect(alert).toContainText("Backend unavailable")
+    expect(await violations(page)).toEqual([])
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await smallTargets(page)).toEqual([])
+    await shot(page, "failed")
+
+    await page.route(`${API}/symbols/AAPL/inventory`, (route) => json(route, inventoryFixture("company").inventory))
+    await alert.getByRole("button", { name: "ניסיון חוזר" }).click()
+    await expect(page.getByRole("group", { name: "סינון לפי סטטוס" })).toBeVisible()
+  })
+}
+
+test("reached from the regular page and back, by keyboard", async ({ page }) => {
+  await mockApi(page)
+  await page.goto("/symbols/AAPL")
+  await page.getByRole("link", { name: "מורחב" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/symbols\/AAPL\/extended$/)
+  await expect(page.getByRole("link", { name: "מורחב" })).toHaveAttribute("aria-current", "page")
+  const view = page.locator('[data-block="moat.view"]')
+  await view.locator("summary").focus()
+  await page.keyboard.press("Enter")
+  await expect(view.locator("details")).toHaveAttribute("open", "")
+  await page.getByRole("link", { name: "חזרה לדף המניה" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/symbols\/AAPL$/)
+})

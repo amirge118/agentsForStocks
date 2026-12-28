@@ -39,7 +39,7 @@ for (const [action, signal] of [["SELL", "bearish"], ["HOLD", "neutral"]] as con
     )
     await page.route(`${API}/symbols/AAPL/recommendation`, (route) => json(route, rec))
 
-    for (const route of ["/", "/symbols/AAPL", "/symbols/AAPL/details", "/symbols/AAPL/story"]) {
+    for (const route of ["/", "/symbols/AAPL", "/symbols/AAPL/extended", "/symbols/AAPL/story"]) {
       await openRoute(page, route, () => page.getByText(action, { exact: true }).first())
       expect(await violations(page), route).toEqual([])
     }
@@ -67,7 +67,7 @@ test("loading, error and empty states are accessible too", async ({ page }) => {
 
 test("figures keep their minus on the left, and time runs left to right", async ({ page }) => {
   await mockApi(page)
-  await page.goto("/symbols/AAPL/details")
+  await page.goto("/symbols/AAPL/extended")
   const figure = page.getByRole("table", { name: "פירוט לפי סוכן" }).locator("bdi", { hasText: "-6.0" })
   await expect(figure).toHaveAttribute("dir", "ltr")
   await expect(page.getByRole("group", { name: /^ציון מ:/ })).toHaveCSS("direction", "ltr")
