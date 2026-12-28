@@ -50,6 +50,36 @@ export const CallExplanationSchema = z.object({
   text: z.string(),
 })
 
+// Hebrew sentences from /symbols/{symbol}/explanations: `text` has one `{key}` slot per figure
+export const SentenceSchema = z.object({
+  id: z.string(),
+  agent: z.string().nullable(),
+  data_date: z.string().nullable(),
+  tone: z.enum(["good", "bad", "neutral", "no_data"]),
+  text: z.string(),
+  figures: z.array(
+    z.object({
+      key: z.string(),
+      value: z.union([z.number(), z.string()]).nullable(),
+      display: z.string(),
+      unit: z.string().nullable().optional(),
+    }),
+  ),
+})
+
+export const QuestionSchema = z.object({
+  id: z.enum(["company", "business", "growth", "price", "risk", "now", "change_mind"]),
+  sentences: z.array(SentenceSchema),
+})
+
+export const ExplanationsSchema = z.object({
+  symbol: z.string(),
+  run_date: z.string(),
+  call: SentenceSchema,
+  disclaimer: z.string(),
+  questions: z.array(QuestionSchema),
+})
+
 export const RecommendationSchema = z.object({
   symbol: z.string().min(1).max(10),
   run_date: z.string(),
@@ -412,6 +442,9 @@ export type Recommendation = z.infer<typeof RecommendationSchema>
 export type CallExplanation = z.infer<typeof CallExplanationSchema>
 export type ReasonCode = z.infer<typeof ReasonCodeSchema>
 export type SymbolOverview = z.infer<typeof SymbolOverviewSchema>
+export type Sentence = z.infer<typeof SentenceSchema>
+export type Question = z.infer<typeof QuestionSchema>
+export type Explanations = z.infer<typeof ExplanationsSchema>
 export type AgentInfo = z.infer<typeof AgentInfoSchema>
 export type AgentResult = z.infer<typeof AgentResultSchema>
 export type AgentRun = z.infer<typeof AgentRunSchema>
@@ -455,6 +488,9 @@ export type ContractChecks = [
   Assert<Exact<Recommendation, Schemas["Recommendation"]>>,
   Assert<Exact<CallExplanation, Schemas["CallExplanation"]>>,
   Assert<Exact<SymbolOverview, Schemas["SymbolOverview"]>>,
+  Assert<Exact<Sentence, Schemas["Sentence"]>>,
+  Assert<Exact<Question, Schemas["QuestionOut"]>>,
+  Assert<Exact<Explanations, Schemas["ExplanationsOut"]>>,
   Assert<Exact<AgentInfo, Schemas["AgentInfo"]>>,
   Assert<Exact<AgentResult, Schemas["AgentResultOut"]>>,
   Assert<Exact<AgentRun, Schemas["AgentRunOut"]>>,

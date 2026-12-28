@@ -162,8 +162,8 @@ async def test_recommendation_is_explained_when_read(
         "score_action": "HOLD",
         "against_score": True,
         "analysts_reported": 8,
-        "text": "The score alone says HOLD (+9.8). The call goes against the direction of the "
-        "score. The model chose SELL; the reason it gave:",
+        "text": "לפי הציון לבדו, שהוא +9.8, הקריאה היא החזקה. "
+        "הקריאה בפועל הולכת נגד כיוון הציון. המודל בחר בקריאת מכירה. זה הנימוק שלו:",
     }
     overview = {s["symbol"]: s["recommendation"] for s in (await api.get("/api/v1/symbols")).json()}
     assert overview["AAPL"]["explanation"] == one["explanation"]
@@ -171,6 +171,36 @@ async def test_recommendation_is_explained_when_read(
     assert (broken["action"], broken["weighted_score"], broken["explanation"]) == (None, None, None)
     assert broken["reasoning"] == "r"
     assert (await api.get("/api/v1/symbols/MSFT/recommendation")).json() == broken
+
+
+@pytest.mark.integration
+async def test_explanations_come_from_the_latest_results(api: httpx.AsyncClient) -> None:
+    body = (await api.get("/api/v1/symbols/aapl/explanations")).json()
+    assert (body["symbol"], body["run_date"]) == ("AAPL", "2026-10-23")
+    assert [q["id"] for q in body["questions"]] == [
+        "company",
+        "business",
+        "growth",
+        "price",
+        "risk",
+        "now",
+        "change_mind",
+    ]
+    call = body["call"]
+    assert call["id"].startswith("call.")
+    assert call["figures"][0]["key"] == "score"
+    assert body["disclaimer"]
+    # the stored moat result has a signal and nothing else
+    assert body["questions"][1]["sentences"][0] == {
+        "id": "business.gross_margin",
+        "agent": "moat",
+        "data_date": "2026-10-23",
+        "tone": "no_data",
+        "text": "אין נתון על הרווח הגולמי.",
+        "figures": [],
+    }
+    assert (await api.get("/api/v1/symbols/NVDA/explanations")).status_code == 404
+    assert (await api.get("/api/v1/symbols/x;y/explanations")).status_code == 422
 
 
 @pytest.mark.integration

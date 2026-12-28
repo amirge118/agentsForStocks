@@ -10,6 +10,7 @@ from app.agents.recommendation import ComplianceView, ContributionView, Recommen
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
 from app.domain.explanations.call import CallExplanation, explain_call
+from app.domain.explanations.sentence import Sentence
 from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
 from app.domain.portfolio import Kind
 from app.domain.scoring import Action
@@ -111,6 +112,32 @@ class Recommendation(BaseModel):
 class SymbolOverview(BaseModel):
     symbol: str
     recommendation: Recommendation | None
+
+
+QuestionId = Literal["company", "business", "growth", "price", "risk", "now", "change_mind"]
+
+
+class QuestionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: QuestionId
+    sentences: list[Sentence]
+
+
+class ExplanationsOut(BaseModel):
+    """
+    Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's
+    `text` has one `{key}` slot per figure; show each `display` left to right. A figure
+    shown on its own takes its Hebrew `unit` after it.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    symbol: str
+    run_date: date
+    call: Sentence
+    disclaimer: str
+    questions: list[QuestionOut] = Field(description="Always seven, in page order")
 
 
 class PriceBarOut(BaseModel):
