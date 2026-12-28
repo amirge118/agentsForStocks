@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { symbolTrackRecord } from "../src/test/fixtures"
-import { inventoryFixture, withMissing, type ExtendedState } from "../src/test/inventory-fixtures"
+import { inventoryFixture, withEvidence, withMissing, type ExtendedState } from "../src/test/inventory-fixtures"
 import { stockAgents } from "../src/test/stock-fixtures"
 import { sidewaysOverflow, violations } from "./checks"
 import { API, json, mockApi } from "./routes"
@@ -19,7 +19,7 @@ const WIDTHS = [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },
 ]
-type State = ExtendedState | "missing"
+type State = ExtendedState | "missing" | "old"
 
 /** Set EXTENDED_SHOTS to a directory to keep a screenshot of every state. */
 async function shot(page: Page, name: string) {
@@ -28,7 +28,8 @@ async function shot(page: Page, name: string) {
 }
 
 async function open(page: Page, state: State): Promise<string> {
-  const fixture = inventoryFixture(state === "missing" ? "company" : state)
+  const fixture = inventoryFixture(state === "missing" || state === "old" ? "company" : state)
+  const results = withEvidence(fixture.results, state === "old" ? "old" : "full")
   const inventory =
     state === "missing"
       ? withMissing(fixture.inventory, [
@@ -49,7 +50,7 @@ async function open(page: Page, state: State): Promise<string> {
   await page.route(`${at}/inventory`, (route) => json(route, inventory))
   await page.route(`${at}/results**`, (route) => {
     const agent = new URL(route.request().url()).searchParams.get("agent")
-    return json(route, agent ? fixture.results.filter((r) => r.agent_type === agent) : fixture.results)
+    return json(route, agent ? results.filter((r) => r.agent_type === agent) : results)
   })
   await page.route(`${at}/outcomes**`, (route) => json(route, symbolTrackRecord))
   if (state === "fund") await page.route(`${at}/recommendation`, (route) => json(route, { detail: "none" }, 404))
@@ -79,7 +80,7 @@ async function openEverything(page: Page) {
 }
 
 for (const viewport of WIDTHS) {
-  for (const state of ["company", "unfit", "fund", "missing"] as const) {
+  for (const state of ["company", "unfit", "fund", "missing", "old"] as const) {
     test(`${state} at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport)
       await open(page, state)
@@ -133,6 +134,71 @@ for (const viewport of WIDTHS) {
     await page.route(`${API}/symbols/AAPL/inventory`, (route) => json(route, inventoryFixture("company").inventory))
     await alert.getByRole("button", { name: "ניסיון חוזר" }).click()
     await expect(page.getByRole("group", { name: "סינון לפי סטטוס" })).toBeVisible()
+  })
+}
+
+for (const viewport of WIDTHS) {
+  test(`stored evidence by keyboard at ${viewport.width}px`, async ({ page }) => {
+    const dialogs: string[] = []
+    page.on("dialog", (dialog) => {
+      dialogs.push(dialog.message())
+      void dialog.dismiss()
+    })
+    await page.setViewportSize(viewport)
+    await open(page, "company")
+    await openEverything(page)
+    await page.locator("main details details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = false)))
+
+    const income = page.locator('[data-block="financial_history.income_statement"]')
+    await income.getByText("הטבלה המלאה").focus()
+    await page.keyboard.press("Enter")
+    const table = income.getByRole("table")
+    await expect(table).toBeVisible()
+    // The oldest year is drawn left of the newest, in the table and in the chart
+    const x = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())!.x
+    expect(await x(table.getByRole("columnheader", { name: "2022" }))).toBeLessThan(
+      await x(table.getByRole("columnheader", { name: "2026" })),
+    )
+    const chart = income.getByRole("img", { name: /^הכנסות/ })
+    expect(await x(chart.locator('[data-year="2022"]'))).toBeLessThan(await x(chart.locator('[data-year="2026"]')))
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await violations(page)).toEqual([])
+    // The names of the measures stay in view beside whichever years are scrolled to
+    const name = table.getByRole("rowheader", { name: "הכנסות" })
+    await expect(name).toBeInViewport({ ratio: 1 })
+    // A year's figures end where its heading ends
+    const end = async (locator: ReturnType<Page["locator"]>) =>
+      locator.evaluate((cell) => {
+        const range = document.createRange()
+        range.selectNodeContents(cell)
+        return range.getBoundingClientRect().right
+      })
+    const newest = table.getByRole("row", { name: /^הכנסות/ }).getByRole("cell").last()
+    expect(Math.abs((await end(newest)) - (await end(table.getByRole("columnheader", { name: "2026" }))))).toBeLessThan(4)
+    await income.screenshot(snap("table"))
+
+    const headlines = page.locator('[data-block="sentiment.headlines"]')
+    await expect(headlines.locator("img, script")).toHaveCount(0)
+    await expect(headlines.getByRole("link").first()).toHaveAttribute("rel", "noopener noreferrer")
+    for (const link of await headlines.locator("a").all()) {
+      expect(await link.getAttribute("href")).toMatch(/^https:\/\//)
+    }
+    expect(dialogs).toEqual([])
+
+    function snap(name: string) {
+      const directory = process.env.EXTENDED_SHOTS
+      return directory ? { path: `${directory}/${name}-${viewport.width}.png` } : {}
+    }
+    for (const id of [
+      "financial_history.margins",
+      "growth.estimates",
+      "earnings.surprises",
+      "sentiment.headlines",
+      "sentiment.insider_trades",
+      "institutional.holders",
+    ]) {
+      await page.locator(`[data-block="${id}"]`).screenshot(snap(id))
+    }
   })
 }
 

@@ -147,15 +147,6 @@ describe("the extended page", () => {
     }
   })
 
-  it("counts years and rows of the evidence instead of listing it", async () => {
-    show()
-    await loaded()
-    expect(card("financial_history.income_statement")).toHaveTextContent("שנים שמורות1")
-    expect(card("sentiment.headlines")).toHaveTextContent("כותרות שמורות1")
-    expect(card("sentiment.headlines")).not.toHaveTextContent("A new phone is announced")
-    expect(card("sentiment.insider_trades")).not.toHaveTextContent("John Placeholder")
-  })
-
   it("says אין נתון, not 0, for a figure stored as unknown", async () => {
     show("company", {
       results: (rows) => {
@@ -166,7 +157,7 @@ describe("the extended page", () => {
     })
     await loaded()
     expect(card("valuation.methods")).toHaveTextContent("לפי מכפיל הענף (EV/EBITDA)אין נתון")
-    expect(card("valuation.methods")).toHaveTextContent("$1.70T")
+    expect(card("valuation.methods")).toHaveTextContent("1.70 טריליון דולר")
     expect(card("valuation.assumptions")).toHaveTextContent("שיעור היווןאין נתון")
   })
 

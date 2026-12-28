@@ -30,6 +30,7 @@ import {
 } from "@/types/api"
 
 import { BLOCK_FIGURES, FiguresMark } from "./block-figures"
+import { Later } from "./evidence/stored"
 import { StatusTag } from "./status-tag"
 
 export interface BlockContext {
@@ -79,7 +80,10 @@ export function BlockCard({
         <StatusTag status={block.status} />
       </header>
       {block.status === "missing" ? (
-        <p className="text-sm text-ink-2">{block.reason_text ?? he.common.notAvailable}</p>
+        <>
+          <p className="text-sm text-ink-2">{block.reason_text ?? he.common.notAvailable}</p>
+          {block.reason === "not_run_since_added" && <Later />}
+        </>
       ) : (
         meaning && <p className="max-w-[64ch] text-sm text-ink-2">{meaning}</p>
       )}
@@ -100,7 +104,7 @@ function BlockValue({ block, row, symbol }: { block: InventoryBlock; row?: Agent
   return (
     <div className="space-y-1">
       <FiguresMark id={block.id} />
-      {entry.draw({ result: row.result, symbol })}
+      {entry.draw({ result: row.result, symbol, title: block.title })}
     </div>
   )
 }

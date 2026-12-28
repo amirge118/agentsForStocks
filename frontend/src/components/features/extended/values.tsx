@@ -2,7 +2,7 @@
 import type { ReactNode } from "react"
 
 import { English, Ltr } from "@/components/ui/bidi"
-import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
+import { formatCurrency, formatDate, formatLarge, formatPercent } from "@/lib/format"
 import { WORDS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
 
@@ -37,6 +37,17 @@ export function num(value: unknown, zeroUnknown = false): number | null {
 const measured = (text: string) => <Ltr className="font-mono whitespace-nowrap">{text}</Ltr>
 const plain = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 })
 
+export function large(n: number, of?: string): ReactNode {
+  const { number, unit } = formatLarge(n)
+  const words = [unit, of].filter(Boolean).join(" ")
+  return (
+    <span className="whitespace-nowrap">
+      {measured(number)}
+      {words && <span className="font-sans"> {words}</span>}
+    </span>
+  )
+}
+
 export const show = {
   number: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => measured(plain(n))),
   /** A share held as a fraction: no sign */
@@ -45,12 +56,10 @@ export const show = {
   change: (v: unknown) => orNone(num(v), (n) => measured(formatPercent(n * 100))),
   /** A change already in percent */
   percent: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => measured(formatPercent(n))),
-  money: (v: unknown, zero?: boolean) =>
-    orNone(num(v, zero), (n) =>
-      measured(
-        n.toLocaleString("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 }),
-      ),
-    ),
+  /** A company's sum of money, in Hebrew units */
+  money: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => large(n, "דולר")),
+  /** A large count, of shares */
+  amount: (v: unknown) => orNone(num(v), (n) => large(n)),
   price: (v: unknown) => orNone(num(v), (n) => measured(formatCurrency(n))),
   date: (v: unknown) => {
     const text = words(v)
