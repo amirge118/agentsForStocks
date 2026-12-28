@@ -1,0 +1,71 @@
+"""
+What the inventory calls "shown" must be what the regular page shows. The frontend test
+(frontend/src/__tests__/inventory-contract.test.tsx) renders the page from this file and
+checks every block against it, so the file has to be what the backend says today:
+
+    UPDATE_SNAPSHOTS=1 pytest tests/unit/domain/test_inventory_page_contract.py
+"""
+
+import json
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.agents.catalog import load_agents
+from app.domain.explanations.page import explain_symbol
+from app.domain.inventory.catalog import BLOCKS
+from app.domain.inventory.status import stock_inventory
+from app.schemas.api import AgentResultOut, ExplanationsOut, InventoryOut
+from tests.unit.domain.explanation_cases import RUN, TODAY
+from tests.unit.domain.inventory_cases import full_results, stored
+from tests.unit.domain.test_inventory import fund_results
+
+CONTRACT = Path(__file__).parents[4] / "frontend/src/test/inventory-contract.json"
+
+
+def _state(symbol: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    rows = stored(results)
+    inventory = stock_inventory(
+        symbol,
+        rows,
+        rows,
+        TODAY,
+        company_only=load_agents().company_only(),
+        free_plan=True,
+    )
+    return {
+        "explanations": ExplanationsOut.model_validate(
+            explain_symbol(symbol, rows, TODAY)
+        ).model_dump(mode="json"),
+        "results": [
+            AgentResultOut(
+                agent_type=name,
+                symbol=symbol,
+                run_date=RUN,
+                run_id="r",
+                updated_at=datetime(2026, 12, 24, 23, 0, tzinfo=UTC),
+                result_json=result,
+            ).model_dump(mode="json")
+            for name, result in sorted(results.items())
+        ],
+        # Blocks a sentence shows: the page doesn't read their figures from the results
+        "by_sentence": [b.id for b in BLOCKS if b.sentences],
+        "inventory": InventoryOut.model_validate(inventory).model_dump(mode="json"),
+    }
+
+
+@pytest.mark.unit
+def test_the_page_contract_is_up_to_date() -> None:
+    states = {
+        "company": _state("AAPL", full_results()),
+        "fund": _state("FUND", fund_results()),
+    }
+    rendered = json.dumps(states, ensure_ascii=False, indent=1) + "\n"
+    if os.environ.get("UPDATE_SNAPSHOTS") == "1":
+        CONTRACT.write_text(rendered, encoding="utf-8")
+    assert (
+        CONTRACT.read_text(encoding="utf-8") == rendered
+    ), f"{CONTRACT.name} is stale — run: UPDATE_SNAPSHOTS=1 pytest {__file__}"

@@ -80,6 +80,35 @@ export const ExplanationsSchema = z.object({
   questions: z.array(QuestionSchema),
 })
 
+// Every block of information about one stock and where it is (/symbols/{symbol}/inventory)
+export const InventoryStatusSchema = z.enum(["shown", "stored_not_shown", "fetched_not_stored", "missing"])
+export const MissingReasonSchema = z.enum([
+  "provider_returned_nothing",
+  "not_in_plan",
+  "not_relevant",
+  "not_run",
+  "not_run_since_added",
+  "unknown",
+])
+
+export const InventoryBlockSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  question: z.string(),
+  agent: z.string(),
+  figures: z.array(z.string()),
+  status: InventoryStatusSchema,
+  reason: MissingReasonSchema.nullable(),
+  reason_text: z.string().nullable(),
+  data_date: z.string().nullable(),
+})
+
+export const InventorySchema = z.object({
+  symbol: z.string(),
+  run_date: z.string(),
+  blocks: z.array(InventoryBlockSchema),
+})
+
 export const RecommendationSchema = z.object({
   symbol: z.string().min(1).max(10),
   run_date: z.string(),
@@ -445,6 +474,8 @@ export type SymbolOverview = z.infer<typeof SymbolOverviewSchema>
 export type Sentence = z.infer<typeof SentenceSchema>
 export type Question = z.infer<typeof QuestionSchema>
 export type Explanations = z.infer<typeof ExplanationsSchema>
+export type InventoryBlock = z.infer<typeof InventoryBlockSchema>
+export type Inventory = z.infer<typeof InventorySchema>
 export type AgentInfo = z.infer<typeof AgentInfoSchema>
 export type AgentResult = z.infer<typeof AgentResultSchema>
 export type AgentRun = z.infer<typeof AgentRunSchema>
@@ -491,6 +522,8 @@ export type ContractChecks = [
   Assert<Exact<Sentence, Schemas["Sentence"]>>,
   Assert<Exact<Question, Schemas["QuestionOut"]>>,
   Assert<Exact<Explanations, Schemas["ExplanationsOut"]>>,
+  Assert<Exact<InventoryBlock, Schemas["InventoryBlockOut"]>>,
+  Assert<Exact<Inventory, Schemas["InventoryOut"]>>,
   Assert<Exact<AgentInfo, Schemas["AgentInfo"]>>,
   Assert<Exact<AgentResult, Schemas["AgentResultOut"]>>,
   Assert<Exact<AgentRun, Schemas["AgentRunOut"]>>,

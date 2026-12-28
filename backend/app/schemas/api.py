@@ -11,6 +11,7 @@ from app.core.clock import market_today
 from app.core.symbols import validate_symbol
 from app.domain.explanations.call import CallExplanation, explain_call
 from app.domain.explanations.sentence import Sentence
+from app.domain.inventory.status import Reason, Status
 from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
 from app.domain.portfolio import Kind
 from app.domain.scoring import Action
@@ -138,6 +139,33 @@ class ExplanationsOut(BaseModel):
     call: Sentence
     disclaimer: str
     questions: list[QuestionOut] = Field(description="Always seven, in page order")
+
+
+class InventoryBlockOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str = Field(description="Stable block id, <agent>.<name>")
+    title: str
+    question: str = Field(description="The page question it belongs to, as in /explanations")
+    agent: str
+    figures: list[str] = Field(description="Its fields in the agent's stored result (dot paths)")
+    status: Status
+    reason: Reason | None = Field(description="Only when missing")
+    reason_text: str | None = Field(description="The reason in Hebrew")
+    data_date: date | None = Field(
+        description="Of the run that produced the data (for a reused result, the original); "
+        "None when missing"
+    )
+
+
+class InventoryOut(BaseModel):
+    """Every block of information about one stock and where it is, computed when read."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    symbol: str
+    run_date: date
+    blocks: list[InventoryBlockOut]
 
 
 class PriceBarOut(BaseModel):

@@ -301,6 +301,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/symbols/{symbol}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inventory */
+        get: operations["get_inventory_api_v1_symbols__symbol__inventory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/symbols/{symbol}/outcomes": {
         parameters: {
             query?: never;
@@ -742,6 +759,63 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InventoryBlockOut */
+        InventoryBlockOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * Data Date
+             * @description Of the run that produced the data (for a reused result, the original); None when missing
+             */
+            data_date: string | null;
+            /**
+             * Figures
+             * @description Its fields in the agent's stored result (dot paths)
+             */
+            figures: string[];
+            /**
+             * Id
+             * @description Stable block id, <agent>.<name>
+             */
+            id: string;
+            /**
+             * Question
+             * @description The page question it belongs to, as in /explanations
+             */
+            question: string;
+            /**
+             * Reason
+             * @description Only when missing
+             */
+            reason: ("provider_returned_nothing" | "not_in_plan" | "not_relevant" | "not_run" | "not_run_since_added" | "unknown") | null;
+            /**
+             * Reason Text
+             * @description The reason in Hebrew
+             */
+            reason_text: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "shown" | "stored_not_shown" | "fetched_not_stored" | "missing";
+            /** Title */
+            title: string;
+        };
+        /**
+         * InventoryOut
+         * @description Every block of information about one stock and where it is, computed when read.
+         */
+        InventoryOut: {
+            /** Blocks */
+            blocks: components["schemas"]["InventoryBlockOut"][];
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /** Symbol */
+            symbol: string;
         };
         /**
          * LLMCallOut
@@ -2163,6 +2237,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_inventory_api_v1_symbols__symbol__inventory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ticker, e.g. AAPL or BRK.B */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

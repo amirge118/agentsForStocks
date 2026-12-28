@@ -45,6 +45,7 @@ async def test_requests_without_a_valid_key_are_rejected(client_for, headers) ->
             ("GET", "/api/v1/agents"),
             ("GET", "/api/v1/symbols"),
             ("GET", "/api/v1/symbols/AAPL/explanations"),
+            ("GET", "/api/v1/symbols/AAPL/inventory"),
             ("GET", "/api/v1/watchlist"),
             ("POST", "/api/v1/watchlist"),
             ("GET", "/api/v1/runs"),
