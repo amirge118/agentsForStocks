@@ -10,7 +10,7 @@ from datetime import date
 from typing import Any, Literal, get_args
 
 from app.domain.explanations.page import explain_symbol
-from app.domain.explanations.questions import Results, StoredResult
+from app.domain.explanations.questions import Results
 from app.domain.explanations.sentence import Sentence, number
 from app.domain.inventory.catalog import BLOCKS, Block, Field
 from app.domain.signals import SignalLabel
@@ -71,7 +71,6 @@ def stock_inventory(
     `page_results`: the latest per agent among the rows the page itself loads, and for
     outcome_review the newest of them with a lesson, as the page picks it.
     """
-    results, page_results = _clean(results), _clean(page_results)
     explanations = explain_symbol(symbol, results, today)
     fund = explanations.call.id == "call.fund"
     said = {s.id: s for question in explanations.questions for s in question.sentences}
@@ -108,14 +107,6 @@ def stock_inventory(
             )
         )
     return Inventory(symbol, explanations.run_date, blocks)
-
-
-def _clean(results: Results) -> dict[str, StoredResult]:
-    """A stored row that isn't an object at all reads as an empty one."""
-    return {
-        name: stored if isinstance(stored.result, Mapping) else StoredResult(stored.run_date, {})
-        for name, stored in results.items()
-    }
 
 
 def _not_stored(name: str, result: Mapping[str, Any]) -> tuple[Status, Reason | None]:

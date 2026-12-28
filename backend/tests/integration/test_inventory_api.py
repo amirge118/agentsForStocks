@@ -123,3 +123,16 @@ async def test_a_bad_symbol(api) -> None:
 async def test_no_key_no_inventory(api) -> None:
     response = await api.get("/api/v1/symbols/AAPL/inventory", headers={"X-API-Key": "wrong"})
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize("junk", [["a", "list"], "text", 7, None])
+async def test_explanations_read_a_row_that_is_not_an_object_as_empty(
+    api, session_factory, junk
+) -> None:
+    await store(session_factory, [(name, DAY, junk) for name in full_results()])
+
+    response = await api.get("/api/v1/symbols/AAPL/explanations")
+
+    assert response.status_code == 200, response.text
+    await store(session_factory, [(name, DAY, {}) for name in full_results()])
+    assert response.json() == (await api.get("/api/v1/symbols/AAPL/explanations")).json()
