@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from app.domain.explanations.call import explain_call
 from app.domain.explanations.change_mind import (
     change_mind,
     changing_analysts,
@@ -54,10 +55,10 @@ def test_sixteen_with_an_analyst_at_two_points() -> None:
         "הציון רחוק 1.0 נקודות מהסף לקנייה, +15. "
         "אם הציון היה מגיע לסף הזה, הקריאה לפי הציון לבדו הייתה משתנה להחזקה."
     )
-    assert said["analyst.broad_analysis"].filled() == (
-        "אם רק סוכן סקירת החברה היה ניטרלי, לפי הציון לבדו הקריאה הייתה משתנה להחזקה."
+    assert said["analysts_to_hold"].filled() == (
+        "אם רק אחד מהסוכנים האלה היה ניטרלי, לפי הציון לבדו הקריאה הייתה משתנה להחזקה: "
+        "ההיסטוריה הפיננסית וסקירת החברה."
     )
-    assert "analyst.financial_history" in said
     assert "decided_by" not in said
     assert "no_single_analyst" not in said
 
@@ -67,7 +68,7 @@ def test_minus_sixteen() -> None:
     said = _said(_with_score(-16))
     assert said["distance"].filled().startswith("הציון רחוק 1.0 נקודות מהסף למכירה, -15.")
     assert "החזקה" in said["distance"].text
-    assert "analyst.financial_history" in said
+    assert said["analysts_to_hold"].filled().startswith("אם רק סוכן ההיסטוריה הפיננסית היה")
 
 
 @pytest.mark.unit
@@ -108,7 +109,7 @@ def test_an_active_risk_cap() -> None:
         "לפי הציון לבדו הקריאה הייתה קנייה, אבל מגבלת הסיכון חוסמת אותה, "
         "כי סוכן הסיכונים שלילי בביטחון גבוה."
     )
-    assert said["analyst.risk"].text.endswith("הקריאה הייתה משתנה לקנייה.")
+    assert said["analysts_to_buy"].text.endswith("הקריאה הייתה משתנה לקנייה.")
 
 
 @pytest.mark.unit
@@ -132,7 +133,7 @@ def test_an_active_cap_below_the_buy_limit_says_it_would_block() -> None:
     said = _said(_with_score(20, risk=("bearish", 80)))  # +8 after the risk analyst
     assert said["risk_cap"].filled() == (
         "מגבלת הסיכון פעילה, כי סוכן הסיכונים שלילי בביטחון גבוה. "
-        "גם אם הציון יעבור את הסף לקנייה, +15, היא תחסום קנייה."
+        "כל עוד זה המצב, המגבלה חוסמת קנייה, גם אם הציון יעבור את הסף לקנייה, +15."
     )
 
 
@@ -141,7 +142,7 @@ def test_three_analysts_are_too_little_data_and_nothing_else_is_said() -> None:
     stored = recommendation({a: ("bullish", 90) for a in ("moat", "risk", "valuation")})
     said = _said(stored)
     assert [(s.tone, s.text, s.figures) for s in said.values()] == [
-        ("no_data", "יש מעט מדי נתונים לקריאה.", ())
+        ("no_data", "אין מספיק נתונים כדי לקבוע קריאה.", ())
     ]
 
 
@@ -149,13 +150,13 @@ def test_three_analysts_are_too_little_data_and_nothing_else_is_said() -> None:
 def test_no_single_analyst() -> None:
     said = _said(_with_score(60))
     assert said["no_single_analyst"].text == (
-        "אף סוכן לבדו לא היה משנה את הקריאה שלפי הציון, גם אם היה ניטרלי."
+        "גם אם אחד הסוכנים היה הופך לניטרלי, הקריאה שלפי הציון לא הייתה משתנה."
     )
-    assert not [k for k in said if k.startswith("analyst.")]
+    assert not [k for k in said if k.startswith("analysts_to_")]
 
 
 @pytest.mark.unit
-def test_more_than_three_names_the_heaviest_and_counts() -> None:
+def test_every_analyst_that_changes_the_call_is_named_heaviest_first() -> None:
     stored = recommendation(
         {
             "earnings": ("bullish", 100),  # +5
@@ -165,16 +166,82 @@ def test_more_than_three_names_the_heaviest_and_counts() -> None:
         }
     )  # 16.5: each one alone takes it to 15 or below
     said = _said(stored)
-    assert [k for k in said if k.startswith("analyst.")] == [
-        "analyst.financial_history",
-        "analyst.moat",
-        "analyst.growth",
-    ]
+    assert [k for k in said if k.startswith("analysts_to_")] == ["analysts_to_hold"]
     assert (
-        said["more_analysts"]
+        said["analysts_to_hold"]
         .filled()
-        .startswith("יש 4 סוכנים שכל אחד מהם לבדו היה משנה את הקריאה שלפי הציון. ")
+        .endswith(": ההיסטוריה הפיננסית, היתרון התחרותי, הצמיחה והדוחות מול התחזיות.")
     )
+
+
+@pytest.mark.unit
+def test_analysts_that_lead_to_different_calls_are_said_apart() -> None:
+    stored = recommendation(
+        {
+            "financial_history": ("bullish", 100),  # +20
+            "valuation": ("bearish", 100),  # -20
+            "moat": ("neutral", 50),
+            "growth": ("neutral", 50),
+        }
+    )
+    said = _said(stored)
+    assert [k for k in said if k.startswith("analysts_to_")] == [
+        "analysts_to_sell",
+        "analysts_to_buy",
+    ]
+
+
+@pytest.mark.unit
+def test_a_stored_buy_the_cap_would_hold_says_so_first() -> None:
+    capped = _with_score(30, risk=("bearish", 80))
+    said = _said({**capped, "action": "BUY", "risk_override_applied": False})
+    assert next(iter(said)) == "decided_by"
+    assert said["decided_by"].text.startswith(
+        "הקריאה הנוכחית לא תואמת את מגבלת הסיכון, שלפיה היא הייתה החזקה."
+    )
+    assert "risk_cap" not in said
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("score", "shown_score", "distance"),
+    [
+        (9.75, "+9.8", "5.2"),
+        (-9.75, "-9.8", "5.2"),
+        (14.96, "+14.96", "0.04"),
+        (15.04, "+15.04", "0.04"),
+        (14.999999, "+14.99", "0.01"),
+        (15.06, "+15.1", "0.1"),
+    ],
+)
+def test_the_distance_adds_up_with_the_score_and_the_limit_shown(
+    score: float, shown_score: str, distance: str
+) -> None:
+    stored = _with_score(score)
+    call = explain_call(
+        action=stored["action"],
+        score=stored["weighted_score"],
+        analysts_reported=stored["agents_available"],
+        risk_override_applied=False,
+    )
+    assert call is not None and shown_score in call.text
+    assert _said(stored)["distance"].figures[0].display == distance
+
+
+@pytest.mark.unit
+def test_under_the_cap_a_hold_needs_the_limit_to_be_passed() -> None:
+    distance = _said(_with_score(20, risk=("bearish", 80)))["distance"]
+    assert distance.text.endswith(
+        "הקריאה לפי הציון ומגבלת הסיכון הייתה משתנה למכירה רק אם הציון יעבור את הסף הזה."
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("agent", ["moat\n", "Moat", "", "a b"])
+def test_a_malformed_agent_id_gives_no_distance(agent: str) -> None:
+    stored = _with_score(16)
+    stored["agent_breakdown"][0]["agent"] = agent
+    assert list(_said(stored)) == ["unavailable", "report"]
 
 
 @pytest.mark.unit
@@ -182,7 +249,8 @@ def test_more_than_three_names_the_heaviest_and_counts() -> None:
     ("report", "today", "text"),
     [
         ("2027-01-28", TODAY, "הדוח הבא צפוי בעוד 32 ימים, בתאריך 28.01.2027."),
-        ("2026-12-29", TODAY, "הדוח הבא צפוי בעוד 2 ימים, בתאריך 29.12.2026."),
+        ("2026-12-30", TODAY, "הדוח הבא צפוי בעוד 3 ימים, בתאריך 30.12.2026."),
+        ("2026-12-29", TODAY, "הדוח הבא צפוי בעוד יומיים, בתאריך 29.12.2026."),
         ("2026-12-28", TODAY, "הדוח הבא צפוי מחר, בתאריך 28.12.2026."),
         ("2026-12-27", TODAY, "הדוח הבא צפוי היום, בתאריך 27.12.2026."),
         ("2026-12-26", TODAY, "אין נתון על מועד הדוח הבא, כי התאריך שנשמר כבר עבר."),
@@ -220,8 +288,8 @@ def test_an_analyst_without_a_hebrew_name_is_a_figure() -> None:
     for row in stored["agent_breakdown"]:
         if row["agent"] == "financial_history":
             row["agent"] = "new_agent"
-    sentence = _said(stored)["analyst.new_agent"]
-    assert sentence.text.startswith("אם רק סוכן {name} היה ניטרלי")
+    sentence = _said(stored)["analysts_to_hold"]
+    assert sentence.text.startswith("אם רק סוכן {name_new_agent} היה ניטרלי")
     assert sentence.figures[0].value == "new_agent"
 
 

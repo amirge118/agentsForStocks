@@ -12,19 +12,18 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Any, get_args
 
-from app.domain.explanations.call import ACTION_WORDS, explain_call
+from app.domain.explanations.call import ACTION_WORDS, explain_call, shown_score
 from app.domain.explanations.questions import AGENT_WORDS, Results, StoredResult
 from app.domain.explanations.sentence import (
     Figure,
     Sentence,
     Tone,
     day,
-    decimal,
     number,
     provider_text,
-    whole,
 )
 from app.domain.scoring import (
     BUY_THRESHOLD,
@@ -38,11 +37,9 @@ from app.domain.scoring import (
 )
 
 QUESTION = "change_mind"
-# More analysts than this and only the heaviest are named, with the count
-ANALYSTS_NAMED = 3
 _SIGNALS = ("bullish", "bearish", "neutral")
 _LIMIT_WORDS = {BUY_THRESHOLD: "הסף לקנייה", SELL_THRESHOLD: "הסף למכירה"}
-_AGENT_ID = re.compile(r"^[a-z_]+$")
+_AGENT_ID = re.compile(r"[a-z_]+")
 
 
 @dataclass(frozen=True)
@@ -86,7 +83,7 @@ def read_breakdown(result: Mapping[str, Any]) -> Breakdown | None:
             return None
         agent, signal = row.get("agent"), row.get("signal")
         weight, confidence = number(row.get("weight")), number(row.get("confidence"))
-        if not isinstance(agent, str) or not _AGENT_ID.match(agent) or weight is None:
+        if not isinstance(agent, str) or not _AGENT_ID.fullmatch(agent) or weight is None:
             return None
         weights[agent] = weight
         if signal == "missing":
@@ -145,7 +142,9 @@ def change_mind(results: Results, today: date) -> list[Sentence]:
     stored = recommendation.result
     reported = number(stored.get("agents_available"))
     if reported is not None and reported < MIN_ANALYSTS_FOR_CONVICTION:
-        return [_say(recommendation, "too_little_data", "no_data", "יש מעט מדי נתונים לקריאה.")]
+        return [
+            _say(recommendation, "too_little_data", "no_data", "אין מספיק נתונים כדי לקבוע קריאה.")
+        ]
 
     breakdown = read_breakdown(stored)
     call = explain_call(
@@ -160,10 +159,12 @@ def change_mind(results: Results, today: date) -> list[Sentence]:
 
     sentences = []
     action = next(a for a in get_args(Action) if a == stored.get("action"))
+    # A call that isn't the rule's, even when it matches the score (a BUY the cap would hold)
     if call.code in ("risk_cap", "model") or action != breakdown.rule_action():
         sentences.append(_who_decided(recommendation, breakdown, call.code, action))
     sentences.append(_distance(recommendation, breakdown))
-    if breakdown.cap_active:
+    # "The cap blocks a BUY" would be false beside a stored BUY
+    if breakdown.cap_active and action != "BUY":
         sentences.append(_cap(recommendation, breakdown))
     sentences.extend(_analysts(recommendation, breakdown))
     sentences.append(report)
@@ -191,14 +192,19 @@ def _who_decided(
     recommendation: StoredResult, breakdown: Breakdown, code: str, action: Action
 ) -> Sentence:
     capped = recommendation.result.get("risk_override_applied") is True
+    about = "את הציון ואת מגבלת הסיכון" if breakdown.cap_active else "רק את הציון"
+    scope = f"מה שכתוב כאן על המרחק ועל הסוכנים מתאר {about}."
+    if code not in ("risk_cap", "model"):  # it matches the score, not the cap
+        word = ACTION_WORDS[breakdown.rule_action()]
+        text = f"הקריאה הנוכחית לא תואמת את מגבלת הסיכון, שלפיה היא הייתה {word}. {scope}"
+        return _say(recommendation, "decided_by", "neutral", text)
     if code == "risk_cap":
         who = "קבעה מגבלת הסיכון, ולא הציון"
     elif capped and action == "HOLD":  # as call.py: the stored result can't tell them apart
         who = "קבעו מגבלת הסיכון או המודל, ולא הציון"
     else:
         who = "קבע המודל, ולא הציון"
-    about = "את הציון ואת מגבלת הסיכון" if breakdown.cap_active else "רק את הציון"
-    text = f"את הקריאה הנוכחית {who}. מה שכתוב כאן על המרחק ועל הסוכנים מתאר {about}."
+    text = f"את הקריאה הנוכחית {who}. {scope}"
     return _say(recommendation, "decided_by", "neutral", text)
 
 
@@ -210,17 +216,19 @@ def _cap(recommendation: StoredResult, breakdown: Breakdown) -> Sentence:
         return _say(recommendation, "risk_cap", "neutral", text)
     text = (
         f"מגבלת הסיכון פעילה, {why}. "
-        f"גם אם הציון יעבור את {_LIMIT_WORDS[BUY_THRESHOLD]}, {{limit}}, היא תחסום קנייה."
+        "כל עוד זה המצב, המגבלה חוסמת קנייה, "
+        f"גם אם הציון יעבור את {_LIMIT_WORDS[BUY_THRESHOLD]}, {{limit}}."
     )
     return _say(recommendation, "risk_cap", "neutral", text, limit)
 
 
-def _points(distance: float) -> Figure:
-    """A distance that isn't zero never prints as zero: 15.04 is 0.04 past the limit."""
-    shown = decimal("distance", distance, 1).display
-    if distance and float(shown) == 0:
-        shown = decimal("distance", max(distance, 0.01), 2).display
-    return Figure("distance", distance, shown, "נקודות")
+def _points(distance: float, limit: float, score: float) -> Figure:
+    """
+    The gap between the limit and the score as the page shows it, so the three figures
+    add up. A score off a limit never shows on it, so the gap never shows as zero.
+    """
+    gap = abs(Decimal(int(limit)) - Decimal(shown_score(score)))
+    return Figure("distance", distance, str(gap), "נקודות")
 
 
 def _limit(key: str, value: float) -> Figure:
@@ -231,7 +239,8 @@ def _distance(recommendation: StoredResult, breakdown: Breakdown) -> Sentence:
     limits = nearest_limits(breakdown)
     current = breakdown.rule_action()
     first = limits[0]
-    points = _points(first.distance)
+    score = number(recommendation.result.get("weighted_score")) or 0.0
+    points = _points(first.distance, first.value, score)
     if len(limits) == 2:
         text = (
             f"הציון רחוק {{distance}} {points.unit} משני הספים: "
@@ -251,42 +260,59 @@ def _distance(recommendation: StoredResult, breakdown: Breakdown) -> Sentence:
             f"{ACTION_WORDS[current]}, וכל צעד מעבר לסף היה משנה אותה ל{word}."
         )
         return _say(recommendation, "distance", "neutral", text, limit)
-    when = "רק מעבר לסף הזה" if current == "HOLD" else "אם הציון היה מגיע לסף הזה,"
-    text = (
-        f"הציון רחוק {{distance}} {points.unit} מ{name}, {{limit}}. "
-        f"{when} הקריאה {basis} הייתה משתנה ל{word}."
-    )
+    if current != "HOLD":
+        then = f"אם הציון היה מגיע לסף הזה, הקריאה {basis} הייתה משתנה ל{word}."
+    elif breakdown.cap_active:
+        then = f"הקריאה {basis} הייתה משתנה ל{word} רק אם הציון יעבור את הסף הזה."
+    else:
+        then = f"רק מעבר לסף הזה הקריאה {basis} הייתה משתנה ל{word}."
+    text = f"הציון רחוק {{distance}} {points.unit} מ{name}, {{limit}}. {then}"
     return _say(recommendation, "distance", "neutral", text, points, limit)
 
 
 def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Sentence]:
-    found = changing_analysts(breakdown)
+    """Every analyst that alone changes the call: one sentence per action it leads to."""
     basis = _basis(breakdown)
-    if not found:
-        of = basis.replace("לפי", "שלפי", 1).removesuffix(" לבדו")
-        text = f"אף סוכן לבדו לא היה משנה את הקריאה {of}, גם אם היה ניטרלי."
+    by_action: dict[Action, list[str]] = {}
+    for agent, action in changing_analysts(breakdown):  # heaviest first
+        by_action.setdefault(action, []).append(agent)
+    if not by_action:
+        text = (
+            f"אף סוכן לבדו לא היה משנה את הקריאה ש{basis}, גם אם היה ניטרלי."
+            if breakdown.cap_active
+            else "גם אם אחד הסוכנים היה הופך לניטרלי, הקריאה שלפי הציון לא הייתה משתנה."
+        )
         return [_say(recommendation, "no_single_analyst", "neutral", text)]
     sentences = []
-    for agent, action in found[:ANALYSTS_NAMED]:
-        words = AGENT_WORDS.get(agent)
-        name = None if words else provider_text("name", agent)
+    for action, agents in by_action.items():
+        names, figures = _names(agents)
+        change = f"{basis} הקריאה הייתה משתנה ל{ACTION_WORDS[action]}"
         text = (
-            f"אם רק סוכן {words or '{name}'} היה ניטרלי, "
-            f"{basis} הקריאה הייתה משתנה ל{ACTION_WORDS[action]}."
+            f"אם רק סוכן {names[0]} היה ניטרלי, {change}."
+            if len(names) == 1
+            else f"אם רק אחד מהסוכנים האלה היה ניטרלי, {change}: {_listed(names)}."
         )
-        figures = (name,) if name else ()
-        sentences.append(
-            _say(recommendation, f"analyst.{agent}", "neutral", text, *figures, agent=agent)
-        )
-    if len(found) > ANALYSTS_NAMED:
-        of = basis.replace("לפי", "שלפי", 1).removesuffix(" לבדו")
-        text = (
-            f"יש {{count}} סוכנים שכל אחד מהם לבדו היה משנה את הקריאה {of}. "
-            "מוצגים שלושת בעלי המשקל הגדול."
-        )
-        count = whole("count", len(found))
-        sentences.append(_say(recommendation, "more_analysts", "neutral", text, count))
+        finding = f"analysts_to_{action.lower()}"
+        sentences.append(_say(recommendation, finding, "neutral", text, *figures))
     return sentences
+
+
+def _names(agents: list[str]) -> tuple[list[str], list[Figure]]:
+    """Hebrew names; an agent without one stays a figure, set left to right."""
+    names, figures = [], []
+    for agent in agents:
+        words = AGENT_WORDS.get(agent)
+        if words is None and (figure := provider_text(f"name_{agent}", agent)):
+            figures.append(figure)
+            words = f"{{{figure.key}}}"
+        names.append(words or agent)
+    return names, figures
+
+
+def _listed(names: list[str]) -> str:
+    """ "א, ב וג"; before a slot the "and" takes a hyphen."""
+    and_ = "ו-" if names[-1].startswith("{") else "ו"
+    return f"{', '.join(names[:-1])} {and_}{names[-1]}"
 
 
 def _report(earnings: StoredResult | None, today: date) -> Sentence:
@@ -303,8 +329,8 @@ def _report(earnings: StoredResult | None, today: date) -> Sentence:
         text = "אין נתון על מועד הדוח הבא, כי התאריך שנשמר כבר עבר."
         return _say(earnings, "report", "no_data", text, agent="earnings")
     on = day("date", report)
-    if days < 2:
-        when = "היום" if days == 0 else "מחר"
+    if days <= 2:  # Hebrew has a word for each of these
+        when = ("היום", "מחר", "בעוד יומיים")[days]
         text = f"הדוח הבא צפוי {when}, בתאריך {{date}}."
         return _say(earnings, "report", "neutral", text, on, agent="earnings")
     left = Figure("days", days, str(days), "ימים")
