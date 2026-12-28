@@ -39,7 +39,7 @@ for (const [action, signal] of [["SELL", "bearish"], ["HOLD", "neutral"]] as con
     )
     await page.route(`${API}/symbols/AAPL/recommendation`, (route) => json(route, rec))
 
-    for (const route of ["/", "/symbols/AAPL", "/symbols/AAPL/story"]) {
+    for (const route of ["/", "/symbols/AAPL", "/symbols/AAPL/details", "/symbols/AAPL/story"]) {
       await openRoute(page, route, () => page.getByText(action, { exact: true }).first())
       expect(await violations(page), route).toEqual([])
     }

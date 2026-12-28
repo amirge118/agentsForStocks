@@ -136,3 +136,37 @@ test("the range buttons read number first, in Hebrew order", async ({ page }) =>
     expect(digit, name).toBeGreaterThan(word!)
   }
 })
+
+test("a negative number in a question sentence keeps its minus on the left", async ({ page }) => {
+  const { explanations } = stockFixture("normal")
+  const change = explanations.questions.find((q) => q.id === "change_mind")!
+  const sentence = change.sentences[0]!
+  // One number arrives as a figure, one is already written into the sentence
+  sentence.text = "הציון רחוק מהסף למכירה, {limit}. הסף השני הוא -12."
+  sentence.figures = [{ key: "limit", value: -15, display: "-15", unit: null }]
+  await open(page, "normal")
+  await page.route(`${API}/symbols/AAPL/explanations`, (route) => json(route, explanations))
+  await page.reload()
+
+  const region = page.getByRole("region", { name: "מה ישנה את דעתנו?" })
+  await expect(region).toContainText("הסף השני")
+  for (const number of ["-15", "-12"]) {
+    // Where the glyphs land: without isolation the minus is drawn to the right of the digits
+    const [minus, digit] = await region.evaluate((section, wanted) => {
+      const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text
+        const at = node.data.indexOf(wanted)
+        if (at < 0) continue
+        return [at, at + 1].map((start) => {
+          const range = document.createRange()
+          range.setStart(node, start)
+          range.setEnd(node, start + 1)
+          return range.getBoundingClientRect().left
+        })
+      }
+      return []
+    }, number)
+    expect(minus, number).toBeLessThan(digit!)
+  }
+})

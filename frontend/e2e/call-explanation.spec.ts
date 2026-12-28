@@ -63,7 +63,7 @@ test("a negative score inside the Hebrew sentence keeps its minus on the left", 
   const rec = { ...RISK_CAP, action: "HOLD", weighted_score: -12.4, explanation: { ...RISK_CAP.explanation, code: "rule", text } }
   await mockApi(page)
   await page.route("**/api/backend/symbols/AAPL/recommendation", (route) => route.fulfill({ json: rec }))
-  await page.goto("/symbols/AAPL")
+  await page.goto("/symbols/AAPL/details")
 
   const [minus, digit] = await page.getByText(text).evaluate((paragraph) => {
     const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)

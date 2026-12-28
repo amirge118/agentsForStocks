@@ -1,3 +1,4 @@
+import { SignedFigures } from "@/components/ui/bidi"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 import type { Sentence } from "@/types/api"
@@ -17,7 +18,8 @@ export function isMeasured({ value }: Figure): boolean {
  */
 export function SentenceText({ sentence }: { sentence: Sentence }) {
   return sentence.text.split(/\{(\w+)\}/).map((part, i) => {
-    if (i % 2 === 0) return part
+    // A number the sentence spells out itself needs the same isolation as a figure
+    if (i % 2 === 0) return <SignedFigures key={i} text={part} />
     const figure = sentence.figures.find((f) => f.key === part)
     if (!figure) return he.common.notAvailable
     return (
