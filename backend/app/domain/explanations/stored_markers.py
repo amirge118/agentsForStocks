@@ -47,4 +47,5 @@ def known_multiples(detail: str) -> list[str]:
     The multiples the valuation factor had a value for: "P/E", "P/B", "P/S". One of 0
     or less (stored before such values counted as missing) says nothing about price.
     """
-    return [name for name, value in _MULTIPLE.findall(detail) if float(value) > 0]
+    known = [name for name, value in _MULTIPLE.findall(detail) if float(value) > 0]
+    return list(dict.fromkeys(known))

@@ -6,6 +6,7 @@ figure is "אין נתון" with a reason, never a 0.
 """
 
 import math
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -41,6 +42,7 @@ from app.domain.valuation import MAX_GROWTH
 UNFIT_MARGIN_ABOVE = 1.0
 # Only where nothing else explains the gap
 _NOT_RETURNED = "ספק הנתונים לא החזיר אותו"
+_YEAR = re.compile(r"[0-9]{4}")
 _MULTIPLE_WORDS = {"P/E": "לרווח", "P/B": "להון", "P/S": "למכירות"}
 
 
@@ -62,7 +64,7 @@ class StoredResult:
 
 Results = Mapping[str, StoredResult]
 
-_AGENT_WORDS = {
+AGENT_WORDS = {
     "broad_analysis": "סקירת החברה",
     "financial_history": "ההיסטוריה הפיננסית",
     "moat": "היתרון התחרותי",
@@ -128,7 +130,7 @@ def _agent(
     """The agent's sentences, or one saying its analysis isn't there."""
     stored = results.get(name)
     if stored is None:
-        text = f"אין נתון: הניתוח של {_AGENT_WORDS[name]} עוד לא רץ."
+        text = f"אין נתון: הניתוח של {AGENT_WORDS[name]} עוד לא רץ."
         return [Sentence(f"{question}.{name}_not_run", name, None, "no_data", text, ())]
     return body(_Agent(question, name, stored))
 
@@ -176,7 +178,8 @@ def _gross_margin(a: _Agent) -> list[Sentence]:
     # 0 is what an empty list of margins averages to (banks, insurers): unknown
     margin = number(a.result.get("avg_gross_margin"))
     if not margin:
-        return [a.missing("gross_margin", "הרווח הגולמי", "ratios")]
+        why = "לא התקבל ערך כזה, או שהמדד לא קיים בעסק מהסוג הזה"
+        return [a.missing("gross_margin", "הרווח הגולמי", "ratios", why=why)]
     figure = percent("margin", margin, sign=False)
     if shown(figure) >= limit.GROSS_MARGIN_HIGH_FROM:
         tone, band = "good", "גבוהה"
@@ -270,8 +273,9 @@ def _latest_growth(a: _Agent) -> list[Sentence]:
     rows = _rows(_mapping(a.result.get("evidence")).get("revenue_growth"))
     rate = number(rows[0].get("growth")) if rows else None
     year = str(rows[0].get("year") or "") if rows else ""
-    if rate is None or not year.isdecimal():
-        return [a.missing("latest_revenue", "השינוי בהכנסות בשנה האחרונה", "income")]
+    if rate is None or not _YEAR.fullmatch(year):
+        why = "בתוצאה השמורה אין השוואה תקינה בין שתי שנים"
+        return [a.missing("latest_revenue", "השינוי בהכנסות בשנה האחרונה", "income", why=why)]
     growth = percent("growth", rate)
     tone, words = _growth_band(growth)
     return [
@@ -306,7 +310,7 @@ def _beats(a: _Agent) -> list[Sentence]:
     quarters = number(a.result.get("quarters_analyzed"))
     rate = number(a.result.get("beat_rate"))
     # With no quarters the stored beat rate is 0: unknown, not "never beats"
-    if not quarters or rate is None:
+    if not quarters or rate is None or not 0 <= rate <= 1:
         return [a.missing("beats", "הדוחות מול תחזיות האנליסטים", "surprises")]
     count = int(quarters)
     if count < limit.BEAT_MIN_QUARTERS:
@@ -634,7 +638,7 @@ _SECTIONS: dict[str, tuple[tuple[str, Callable[[_Agent], list[Sentence]]], ...]]
     "price": (("valuation", _price), ("fundamentals", _multiples)),
     "risk": (("risk", _current_ratio), ("risk", _beta)),  # the debt is added per page
     "now": (("technicals", _trend), ("sentiment", _insiders), ("sentiment", _news)),
-    # T-39: "what would change our mind" adds its sentences here
+    # "what would change our mind" is built in change_mind.py: added by page.py
     "change_mind": (),
 }
 

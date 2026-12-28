@@ -10,7 +10,7 @@ from app.agents.recommendation import ComplianceView, ContributionView, Recommen
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
 from app.domain.explanations.call import CallExplanation, explain_call
-from app.domain.explanations.sentence import Sentence
+from app.domain.explanations.sentence import Sentence, number
 from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
 from app.domain.portfolio import Kind
 from app.domain.scoring import Action
@@ -81,9 +81,7 @@ class Recommendation(BaseModel):
         cls, symbol: str, run_date: date, updated_at: datetime, result_json: dict[str, Any]
     ) -> "Recommendation":
         action = next((a for a in get_args(Action) if a == result_json.get("action")), None)
-        score = result_json.get("weighted_score")
-        if not isinstance(score, int | float):
-            score = None
+        score = number(result_json.get("weighted_score"))
         # A result with an unknown action or no score is still shown, without those two
         result = RecommendationResult.model_validate(
             {**result_json, "action": action or "HOLD", "weighted_score": score or 0.0}
