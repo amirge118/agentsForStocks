@@ -133,7 +133,7 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] TypeScript 7 (native Go compiler): typescript-eslint (`<6.1`) and Next's build type-check need the classic compiler API — upgrade once both support TS 7, and drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] openapi-typescript 7.13 declares `typescript ^5`; an npm `overrides` entry gives it TS 6 (output verified identical) — drop the override when it supports TS 6 [PRIORITY: LOW]
 - [ ] ESLint 10: eslint-plugin-react / -import / -jsx-a11y (inside eslint-config-next 16) still declare `eslint ≤9` peers, so `npm ci` prints ERESOLVE warnings; their rules were checked to fire under 10 [PRIORITY: LOW]
-- [ ] Unpin aiosqlite (held at 0.20.0, test-only): with SQLAlchemy 2.1.6, 0.22.1 hangs the event loop at teardown after a session is cancelled mid-query. Retry when either library fixes it — check with `pytest tests/integration/test_api.py`, and drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
+- [ ] Unpin aiosqlite (held at 0.20.0, test-only): with SQLAlchemy 2.1.6, 0.22.1 hangs the event loop at teardown after a session is cancelled mid-query. Retry when either library fixes it — check with `pytest tests/integration/test_api.py`, and SQLAlchemy 2.1.10 fixed a cancel path in its aiosqlite dialect, so it is worth a retry now; drop its `ignore` in `.github/dependabot.yml` [PRIORITY: LOW]
 - [ ] Dependabot `cooldown` (≥7 days before a new release gets a PR), then consider auto-merging patch updates of dev dependencies once CI is green [PRIORITY: LOW]
 - [ ] Watchlist table at 390px is about 13px wider than its card, so it scrolls sideways slightly (seen before T-30's marker, which adds no width) [LOW]
 - [ ] Hebrew shell follow-ups (T-36): in the story, text fading in on scroll is below WCAG contrast until it settles (the axe check runs with reduced motion); at 390px a negative value in the contribution chart sits on the zero line; DESIGN.md section 7 terms beyond the required ten have no English beside them [LOW]
@@ -192,6 +192,8 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Optional LLM second-pass compliance review for subtler issues (cherry-picking, unbalanced framing) [PRIORITY: LOW]
 
 ### API & frontend
+- [ ] The score-contribution chart's tooltip value is black on the dark tooltip (recharts takes the item colour from the series, and each bar is coloured per cell): set `itemStyle` to a token [MEDIUM]
+- [ ] `npm audit` still reports dev-only findings with no Dependabot alert (`parse5` through jsdom, `semver` 6, `ws` 8): check for a lockfile-only update [LOW]
 - [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
 - [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
 - [ ] Stock page: say why a price is missing; show the mock's caution line under the raw valuation figures; 44px for their summary (T-41) [PRIORITY: LOW]
