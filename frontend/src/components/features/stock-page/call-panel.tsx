@@ -143,7 +143,7 @@ export function CallPanel({ symbol, explanations }: { symbol: string; explanatio
           <SentenceText sentence={call} />
         </p>
         {call.id === "call.model" && rec && (
-          <Original by="model" className="break-words">
+          <Original by="model">
             {rec.reasoning}
           </Original>
         )}

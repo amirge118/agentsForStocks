@@ -47,7 +47,7 @@ export function QuestionSection({ question, results, resultsKnown, agents, lesso
         {id === "change_mind" && lesson && (
           <div className="space-y-2">
             <h3 className="text-sm">{he.stockPage.lesson}</h3>
-            <Original by="model" className="break-words">
+            <Original by="model">
               {lesson}
             </Original>
           </div>
@@ -64,7 +64,7 @@ function Description({ row }: { row: AgentResult | undefined }) {
   const evidence = row?.result.evidence
   const text = evidence && typeof evidence === "object" && "description" in evidence ? evidence.description : null
   return typeof text === "string" && text.trim() ? (
-    <Original by="provider" className="break-words">
+    <Original by="provider">
       {text}
     </Original>
   ) : (

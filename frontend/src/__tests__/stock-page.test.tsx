@@ -64,6 +64,16 @@ beforeEach(() => {
 })
 afterEach(() => jest.useRealTimers())
 
+describe("the title", () => {
+  it("drops hidden direction characters from the provider's name", async () => {
+    await showState("normal", {}, (fixture) => {
+      const row = fixture.results.find((r) => r.agent_type === "broad_analysis")!
+      row.result = { ...row.result, company_name: "Apple\u2069\u202e Inc." }
+    })
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Apple Inc. AAPL")
+  })
+})
+
 describe("the call", () => {
   it("shows the name, the call as a word and arrow without colour, the score and the reason", async () => {
     await showState("normal")

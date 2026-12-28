@@ -3,7 +3,8 @@ import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
 import type { AgentResult } from "@/types/api"
 
-const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+/** Format characters go: a direction control in a provider's name would reorder the title. */
+const text = (value: unknown) => (typeof value === "string" ? value.replace(/\p{Cf}/gu, "").trim() : "")
 const figure = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null)
 
 /**
