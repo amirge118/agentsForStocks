@@ -5,6 +5,7 @@ import { WatchlistTable } from "@/components/features/dashboard/watchlist-table"
 import { CallMarker, CallWithReasoning } from "@/components/features/stocks/call-explanation"
 import { AnalysisStory } from "@/components/features/stocks/analysis-story"
 import { RecommendationCard } from "@/components/features/stocks/recommendation-card"
+import { SignedFigures } from "@/components/ui/bidi"
 import type { SymbolRepository } from "@/lib/api/repositories"
 import { he } from "@/lib/i18n/he"
 import { agentResults, recommendation } from "@/test/fixtures"
@@ -73,6 +74,19 @@ describe("the backend's sentence", () => {
   })
 })
 
+describe("SignedFigures", () => {
+  it.each([
+    ["שהוא -12.4, הקריאה", ["-12.4"]],
+    ["שהוא +42.5. מתחת ל--15 או +6.0%", ["+42.5", "-15", "+6.0%"]],
+    ["צדקנו ב-3 מתוך 4 בתאריך 24.12.2026", []],
+  ])("sets only the signed numbers of %s left to right", (text, signed) => {
+    const { container } = render(<SignedFigures text={text} />)
+    expect(container.textContent).toBe(text)
+    const isolated = [...container.querySelectorAll('bdi[dir="ltr"]')].map((el) => el.textContent)
+    expect(isolated).toEqual(signed)
+  })
+})
+
 describe("CallMarker", () => {
   it.each([
     ["thin_evidence", "למה? מעט נתונים"],
@@ -111,7 +125,8 @@ describe("a marker's name", () => {
 describe("a call on the dashboard", () => {
   it("is explained on the stock page", async () => {
     renderWithProviders(<RecommendationCard symbol="AAPL" />, { symbols: symbols(recommendation) })
-    expect(await screen.findByText(recommendation.explanation!.text)).toBeInTheDocument()
+    const { text } = recommendation.explanation!
+    expect(await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === text)).toBeInTheDocument()
   })
 
   it.each([
