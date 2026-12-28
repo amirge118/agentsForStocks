@@ -159,6 +159,8 @@ Sentence {id: "business.gross_margin", agent: string|null, data_date: date|null,
 - `text` is plain text with `{key}` slots, each with exactly one figure. The frontend fills them in one pass and wraps each `display` in
   `<bdi dir="ltr">`; this keeps `-9.8%` and symbols in order without invisible marks. No HTML. A provider's text (company name, industry)
   enters only as a figure, already sanitized.
+- A figure may carry `unit`, only when the unit is Hebrew words ("טריליון דולר"): `display` is then the number alone, and a figure shown
+  outside its sentence puts `unit` after it, outside the `<bdi>`. `%` and `$` stay in `display`.
 - Question ids: `company`, `business`, `growth`, `price`, `risk`, `now`, `change_mind`. T-39 returns the same `Sentence`.
 - `/recommendation` keeps T-30's reason code. Its Hebrew text is a `Sentence` with a `call.` id, in the `call` field beside `questions`.
 

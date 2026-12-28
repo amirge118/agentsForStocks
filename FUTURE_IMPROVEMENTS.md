@@ -186,6 +186,9 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Optional LLM second-pass compliance review for subtler issues (cherry-picking, unbalanced framing) [PRIORITY: LOW]
 
 ### API & frontend
+- [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
+- [ ] Hebrew explanations (T-37): `/recommendation` `explanation.text` is plain text with signed figures; show `/explanations` `call` (figures apart) wherever the page is right to left [MEDIUM]
+- [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
 - [ ] A saved layout of the regular stock page per stock or per sector, not one for all (T-43) [PRIORITY: LOW]
 - [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
 - [ ] Try stratgen-skill in an isolated throwaway project, for timing rules on long-history symbols only: `docs/plans/verification-lab.md` [PRIORITY: LOW]

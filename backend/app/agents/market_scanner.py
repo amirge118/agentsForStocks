@@ -31,6 +31,7 @@ class MarketScanEvidence(BaseModel):
     market_cap: Figure = None
     trailing_pe: Figure = None
     forward_pe: Figure = None
+    quote_type: Label = None  # "EQUITY", "ETF", ... — how a later read tells a fund
 
 
 class MarketScanResult(AnalysisResult):
@@ -89,6 +90,7 @@ class MarketScannerAgent(Agent[MarketScanData, MarketScanResult]):
             },
             evidence=MarketScanEvidence(
                 sector=data.info.get("sector"),
+                quote_type=data.info.get("quoteType"),
                 # 0 is shown as N/A in the prompt: unknown, not a figure
                 market_cap=plain_number(data.info.get("marketCap")) or None,
                 trailing_pe=plain_number(data.info.get("trailingPE")) or None,

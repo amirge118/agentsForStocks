@@ -267,6 +267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/symbols/{symbol}/explanations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Explanations */
+        get: operations["get_explanations_api_v1_symbols__symbol__explanations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/symbols/{symbol}/filing-news": {
         parameters: {
             query?: never;
@@ -652,6 +669,29 @@ export interface components {
             /** Weight */
             weight: number;
         };
+        /**
+         * ExplanationsOut
+         * @description Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's
+         *     `text` has one `{key}` slot per figure; show each `display` left to right. A figure
+         *     shown on its own takes its Hebrew `unit` after it.
+         */
+        ExplanationsOut: {
+            call: components["schemas"]["Sentence"];
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Questions
+             * @description Always seven, in page order
+             */
+            questions: components["schemas"]["QuestionOut"][];
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /** Symbol */
+            symbol: string;
+        };
         /** ExposureOut */
         ExposureOut: {
             /** Actions */
@@ -664,6 +704,17 @@ export interface components {
             risk: components["schemas"]["RiskOut"];
             /** Sectors */
             sectors: components["schemas"]["SectorShareOut"][];
+        };
+        /** Figure */
+        Figure: {
+            /** Display */
+            display: string;
+            /** Key */
+            key: string;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value: number | string | null;
         };
         /** FilingNewsLineOut */
         FilingNewsLineOut: {
@@ -1138,6 +1189,16 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** QuestionOut */
+        QuestionOut: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "company" | "business" | "growth" | "price" | "risk" | "now" | "change_mind";
+            /** Sentences */
+            sentences: components["schemas"]["Sentence"][];
+        };
         /** Recommendation */
         Recommendation: {
             /**
@@ -1256,6 +1317,24 @@ export interface components {
             sector: string;
             /** Target Pct */
             target_pct: number;
+        };
+        /** Sentence */
+        Sentence: {
+            /** Agent */
+            agent: string | null;
+            /** Data Date */
+            data_date: string | null;
+            /** Figures */
+            figures: components["schemas"]["Figure"][];
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "good" | "bad" | "neutral" | "no_data";
         };
         /** SymbolFilingNews */
         SymbolFilingNews: {
@@ -2012,6 +2091,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SymbolOverview"][];
+                };
+            };
+        };
+    };
+    get_explanations_api_v1_symbols__symbol__explanations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ticker, e.g. AAPL or BRK.B */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplanationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
