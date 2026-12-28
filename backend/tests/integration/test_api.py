@@ -196,7 +196,7 @@ async def test_explanations_come_from_the_latest_results(api: httpx.AsyncClient)
         "agent": "moat",
         "data_date": "2026-10-23",
         "tone": "no_data",
-        "text": "אין נתון על הרווח הגולמי.",
+        "text": "אין נתון על הרווח הגולמי, כי לא התקבל ערך כזה, או שהמדד לא קיים בעסק מהסוג הזה.",
         "figures": [],
     }
     assert (await api.get("/api/v1/symbols/NVDA/explanations")).status_code == 404

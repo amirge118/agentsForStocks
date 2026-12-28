@@ -204,3 +204,9 @@ def test_a_replaced_reason_is_not_called_the_models() -> None:
 )
 def test_no_explanation_without_a_score_or_a_known_action(action: object, score: object) -> None:
     assert _explain(action, score) is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("score", [1e30, -1e30, 10**400])
+def test_an_absurd_score_has_no_explanation(score: float) -> None:
+    assert _explain("BUY", score) is None
