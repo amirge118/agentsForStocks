@@ -191,19 +191,37 @@ describe("the seven questions", () => {
     first.unmount()
 
     await showState("normal", {}, (f) => {
+      f.explanations.questions[6]!.sentences = []
       f.results = f.results.filter((r) => r.agent_type !== "outcome_review")
     })
     expect(titles()).toEqual(TITLES.slice(0, 6))
   })
 
-  it("renders whatever T-39 says there", async () => {
+  const figures = (title: string) => [...question(title).querySelectorAll("dl > div")].map((d) => d.textContent)
+
+  it("says what would change the call, with the distance to the limit and the days to the report", async () => {
+    await showState("normal")
+    const change = question("מה ישנה את דעתנו?")
+    expect(change).toHaveTextContent("הציון רחוק 9.0 נקודות מהסף לקנייה, +15.")
+    expect(change).toHaveTextContent("אם רק סוכן ההיסטוריה הפיננסית היה ניטרלי")
+    expect(figures("מה ישנה את דעתנו?")).toEqual([
+      "מרחק מהסף distance to limit9.0 נקודות",
+      "ימים עד הדוח days to report34 ימים",
+    ])
+  })
+
+  it("leaves out a figure that doesn't exist, instead of calling it unknown", async () => {
     await showState("normal", {}, (f) => {
-      f.explanations.questions[6]!.sentences = [
-        { id: "change_mind.distance", agent: "recommendation", data_date: null, tone: "neutral", text: "המרחק הוא {points}.", figures: [{ key: "points", value: 9, display: "9.0" }] },
-      ]
-      f.results = f.results.filter((r) => r.agent_type !== "outcome_review")
+      // Exactly on a limit, on the day of the report: neither sentence carries its number
+      for (const sentence of f.explanations.questions[6]!.sentences)
+        sentence.figures = sentence.figures.filter((x) => x.key !== "distance" && x.key !== "days")
     })
-    expect(question("מה ישנה את דעתנו?")).toHaveTextContent("המרחק הוא 9.0.")
+    expect(figures("מה ישנה את דעתנו?")).toEqual([])
+  })
+
+  it("shows the beats as a count out of the reports", async () => {
+    await showState("normal")
+    expect(figures("האם היא צומחת?")[1]).toBe("דוחות מעל התחזית beats3 מתוך 4")
   })
 
   it("names every bearish agent, the heaviest first, or says there is none", async () => {
@@ -259,7 +277,7 @@ describe("missing and unfit data", () => {
   it("says אין נתון with the reason, keeps the labels and renders the other questions", async () => {
     await showState("missing")
     const business = question("האם העסק טוב?")
-    expect(business).toHaveTextContent("אין נתון על הרווח הגולמי, כי לא התקבלו: היחסים הפיננסיים.")
+    expect(business).toHaveTextContent("אין נתון על הרווח הגולמי, כי חסרים: היחסים הפיננסיים.")
     expect([...business.querySelectorAll("dl dd")].map((d) => d.textContent)).toEqual(["אין נתון", "אין נתון"])
 
     const growth = question("האם היא צומחת?")
@@ -267,7 +285,7 @@ describe("missing and unfit data", () => {
     // The multi-year rate stands in for the latest year's, under its own name
     expect([...growth.querySelectorAll("dl > div")].map((d) => d.textContent)).toEqual([
       "צמיחה שנתית ממוצעת CAGR+5.0%",
-      "דוחות מעל התחזית beat rateאין נתון",
+      "דוחות מעל התחזית beatsאין נתון",
     ])
     await userEvent.click(within(growth).getByText("מי אמר את זה"))
     expect(within(growth).getAllByText("עוד לא רץ")).toHaveLength(2)

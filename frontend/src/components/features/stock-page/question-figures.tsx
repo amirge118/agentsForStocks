@@ -11,6 +11,8 @@ interface Source {
   term: Term
   sentence: string
   key: string
+  /** A second count the first is out of: "3 מתוך 4" */
+  of?: string
 }
 
 /** Up to three figures per question; a slot's later sources stand in when the first is missing. */
@@ -25,7 +27,7 @@ const SLOTS: Record<Question["id"], Source[][]> = {
       { term: "revenueGrowth", sentence: "growth.latest_revenue", key: "growth" },
       { term: "cagr", sentence: "growth.revenue_trend", key: "cagr" },
     ],
-    [{ term: "beatRate", sentence: "growth.beats", key: "beats" }],
+    [{ term: "beatRate", sentence: "growth.beats", key: "beats", of: "reports" }],
   ],
   price: [
     [{ term: "marginOfSafety", sentence: "price.margin", key: "margin" }],
@@ -40,13 +42,16 @@ const SLOTS: Record<Question["id"], Source[][]> = {
     [{ term: "sma20Gap", sentence: "now.price_vs_average", key: "gap" }],
     [{ term: "nextReport", sentence: "now.next_report", key: "date" }],
   ],
-  // T-39's figures are added with its sentence ids
-  change_mind: [],
+  change_mind: [
+    [{ term: "distanceToLimit", sentence: "change_mind.distance", key: "distance" }],
+    [{ term: "daysToReport", sentence: "change_mind.report", key: "days" }],
+  ],
 }
 
 interface Shown {
   term: Term
   figure?: Sentence["figures"][number]
+  total?: Sentence["figures"][number]
   missing: string
 }
 
@@ -56,14 +61,15 @@ function shownFigures(question: Question, onlyKnown: boolean): Shown[] {
   const slots = unfit ? SLOTS[question.id].slice(0, 1) : SLOTS[question.id]
   const shown = slots.map((sources): Shown => {
     for (const source of sources) {
-      const figure = question.sentences
-        .find((s) => s.id === source.sentence)
-        ?.figures.find((f) => f.key === source.key)
-      if (figure) return { term: source.term, figure, missing: "" }
+      const figures = question.sentences.find((s) => s.id === source.sentence)?.figures
+      const figure = figures?.find((f) => f.key === source.key)
+      const total = figures?.find((f) => f.key === source.of)
+      if (figure) return { term: source.term, figure, total, missing: "" }
     }
     return { term: sources[0]!.term, missing: unfit ? he.stockPage.modelUnfit : he.common.notAvailable }
   })
-  return onlyKnown ? shown.filter((s) => s.figure) : shown
+  // At exactly a limit, or on the report's eve, there is no such number: absent, not unknown
+  return onlyKnown || question.id === "change_mind" ? shown.filter((s) => s.figure) : shown
 }
 
 /** The question's figures, repeated from its sentences so the two can't disagree. */
@@ -72,7 +78,7 @@ export function QuestionFigures({ question, onlyKnown = false }: { question: Que
   if (shown.length === 0) return null
   return (
     <dl className="grid content-start gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-      {shown.map(({ term, figure, missing }, i) => (
+      {shown.map(({ term, figure, total, missing }, i) => (
         <div key={term}>
           <dt className="text-sm font-medium">
             {GLOSSARY[term].he} <English className="font-normal text-muted">{GLOSSARY[term].en}</English>
@@ -85,6 +91,12 @@ export function QuestionFigures({ question, onlyKnown = false }: { question: Que
                 </bdi>
                 {/* A Hebrew unit goes after the number, outside its left-to-right box */}
                 {figure.unit && <span className="text-base text-ink-2"> {figure.unit}</span>}
+                {total && (
+                  <span className="text-base text-ink-2">
+                    {" "}
+                    {he.stockPage.outOf} <bdi dir="ltr">{total.display}</bdi>
+                  </span>
+                )}
               </>
             ) : (
               <span className="text-base text-ink-2">{missing}</span>
