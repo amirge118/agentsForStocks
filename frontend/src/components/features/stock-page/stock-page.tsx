@@ -61,7 +61,11 @@ export function StockPage({ symbol }: { symbol: string }) {
   )
   const frame = (children: ReactNode) => (
     <div className="space-y-4 md:px-2">
-      <StockHeader symbol={symbol} results={results.data} />
+      <StockHeader
+        symbol={symbol}
+        results={results.data}
+        analysed={!isPending && !(error instanceof ApiError && error.status === 404)}
+      />
       {children}
     </div>
   )

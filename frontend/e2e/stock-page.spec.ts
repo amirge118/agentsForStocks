@@ -84,6 +84,7 @@ for (const viewport of WIDTHS) {
       expect(await violations(page)).toEqual([])
       // Every disclosure open: the widest and busiest the page gets
       for (const summary of await page.getByText("מי אמר את זה").all()) await summary.click()
+      for (const summary of await page.getByText("להציג את המספרים הגולמיים").all()) await summary.click()
       expect(await violations(page)).toEqual([])
       expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
     })

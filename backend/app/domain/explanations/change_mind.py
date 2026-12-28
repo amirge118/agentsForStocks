@@ -292,7 +292,10 @@ def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Senten
         text = (
             f"אם רק סוכן {names[0]} היה ניטרלי, {change}."
             if len(names) == 1
-            else f"מספיק שאחד מהסוכנים האלה היה ניטרלי, ו{change}: {_listed(names)}."
+            else (
+                f"מספיק שאחד מהסוכנים האלה יהיה ניטרלי כדי שהקריאה {basis} "
+                f"תשתנה ל{ACTION_WORDS[action]}: {_listed(names)}."
+            )
         )
         finding = f"analysts_to_{action.lower()}"
         sentences.append(_say(recommendation, finding, "neutral", text, *figures))

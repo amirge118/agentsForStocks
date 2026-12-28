@@ -47,15 +47,17 @@ function Call({ rec }: { rec: Recommendation }) {
   )
 }
 
-function Facts({ rec }: { rec: Recommendation }) {
+function Facts({ rec, sent }: { rec: Recommendation; sent?: string }) {
   const { confidence } = GLOSSARY
+  // The reason below names the score as the API wrote it (+15.04 past a limit of +15): say the same
+  const score = sent ?? (rec.weighted_score === null ? null : formatScore(rec.weighted_score))
   return (
     <>
       <dl className="flex flex-wrap gap-x-8 gap-y-3">
         <div>
           <dt className="text-xs text-muted">{he.common.score}</dt>
           <dd className="font-mono text-xl">
-            {rec.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(rec.weighted_score)}</Ltr>}
+            {score === null ? he.common.notAvailable : <Ltr>{score}</Ltr>}
           </dd>
         </div>
         <div>
@@ -73,7 +75,7 @@ function Facts({ rec }: { rec: Recommendation }) {
           </dd>
         </div>
       </dl>
-      {rec.weighted_score !== null && <ScoreScale score={rec.weighted_score} />}
+      {rec.weighted_score !== null && <ScoreScale score={rec.weighted_score} display={score ?? undefined} />}
     </>
   )
 }
@@ -134,7 +136,7 @@ export function CallPanel({ symbol, explanations }: { symbol: string; explanatio
         <>
           <ReviewNotices rec={rec} />
           <Call rec={rec} />
-          <Facts rec={rec} />
+          <Facts rec={rec} sent={call.figures.find((f) => f.key === "score")?.display} />
         </>
       )}
       <div className="space-y-2">

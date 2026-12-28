@@ -56,7 +56,7 @@ def test_sixteen_with_an_analyst_at_two_points() -> None:
         "אם הציון היה מגיע לסף הזה, הקריאה לפי הציון לבדו הייתה משתנה להחזקה."
     )
     assert said["analysts_to_hold"].filled() == (
-        "מספיק שאחד מהסוכנים האלה היה ניטרלי, ולפי הציון לבדו הקריאה הייתה משתנה להחזקה: "
+        "מספיק שאחד מהסוכנים האלה יהיה ניטרלי כדי שהקריאה לפי הציון לבדו תשתנה להחזקה: "
         "ההיסטוריה הפיננסית וסקירת החברה."
     )
     assert "decided_by" not in said
@@ -361,3 +361,19 @@ def test_every_stated_change_holds_in_the_scoring_code() -> None:
             assert limit.action in (_at(past, rows), _at(limit.value, rows))
             assert _at(short, rows) == current or limit.distance == 0
     assert changes > 100  # the draw really exercises the flips
+
+
+@pytest.mark.unit
+def test_several_analysts_under_the_cap_are_one_grammatical_sentence() -> None:
+    held = recommendation(
+        {
+            "financial_history": ("bullish", 100),  # +20
+            "valuation": ("bearish", 100),  # -20
+            "moat": ("bearish", 100),  # -15
+            "risk": ("bearish", 80),
+        }
+    )
+    assert _said(held)["analysts_to_hold"].filled() == (
+        "מספיק שאחד מהסוכנים האלה יהיה ניטרלי כדי שהקריאה לפי הציון ומגבלת הסיכון "
+        "תשתנה להחזקה: הערכת השווי, היתרון התחרותי והסיכונים."
+    )

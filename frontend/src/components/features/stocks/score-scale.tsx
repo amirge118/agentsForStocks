@@ -18,7 +18,16 @@ const LABELS: readonly [string, number, string][] = [
  * The weighted score on its −100…+100 scale, with a tick at each of the SELL and BUY
  * limits, so a +16 reads as "only just a BUY". No colour: a call is not a gain.
  */
-export function ScoreScale({ score, label = he.scale.weighted }: { score: number; label?: string }) {
+export function ScoreScale({
+  score,
+  label = he.scale.weighted,
+  display = formatScore(score),
+}: {
+  score: number
+  label?: string
+  /** The score as it is shown beside the scale, when that isn't the usual one decimal */
+  display?: string
+}) {
   return (
     /* A number line: negative on the left in any language */
     <div dir="ltr" className="pb-6">
@@ -29,7 +38,7 @@ export function ScoreScale({ score, label = he.scale.weighted }: { score: number
         aria-valuemax={SCORE_RANGE.max}
         aria-valuenow={shownScore(score)}
         aria-valuetext={he.scale.value(
-          formatScore(score),
+          display,
           SCORE_RANGE.min,
           SCORE_RANGE.max,
           SCORE_THRESHOLDS.buy,
