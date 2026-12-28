@@ -392,6 +392,20 @@ describe("a fund", () => {
   })
 })
 
+describe("a fund with old company rows", () => {
+  it("leaves the company agents out of who said it", async () => {
+    const old = stockFixture("normal").results.filter((r) => ["earnings", "institutional"].includes(r.agent_type))
+    expect(old).toHaveLength(2)
+    await showState("fund", {}, (fixture) => fixture.results.push(...old))
+    const now = question("מה קורה עכשיו?")
+    await userEvent.click(within(now).getByText("מי אמר את זה"))
+    const said = within(now.querySelector("details")!)
+    expect(said.getAllByRole("listitem")).toHaveLength(3)
+    expect(now.querySelector("details")).not.toHaveTextContent("דוחות מול תחזיות")
+    expect(now.querySelector("details")).not.toHaveTextContent("גופים מוסדיים")
+  })
+})
+
 describe("page states", () => {
   it("is busy while loading", () => {
     show(repository(stockFixture("normal"), { getExplanations: () => pending() }))

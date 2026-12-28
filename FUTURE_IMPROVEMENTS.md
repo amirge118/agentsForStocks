@@ -66,6 +66,8 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [ ] `domain/stats.cagr` (and `margin_profile`) pass a NaN row through to the result's top-level figures, which Postgres would reject; no provider sends NaN today (yahoo_statements filters it), so treat non-finite as missing there [PRIORITY: LOW]
 - [ ] Point-in-time runs keep today's `ceo`, `employees` and `description` from the company profile (`LIVE_PROFILE_FIELDS` doesn't list them); the prompt already carried them and `broad_analysis.evidence` now stores them under the past date. Withhold them, or mark them as current [PRIORITY: LOW]
 - [ ] Risk agent: a negative D/E (negative equity) reaches its prompt and `_bullish_needs_a_sound_balance_sheet` as a figure, so it never counts as high leverage; say "negative equity" instead (the fundamentals vote already treats it as missing) [PRIORITY: MED]
+- [ ] A stored `result_json` that isn't an object still breaks `/symbols/{symbol}/results`, `/recommendation` and `GET /symbols`; read it as empty, as `/explanations` does. Only a row changed outside the pipeline can look like that [PRIORITY: LOW]
+- [ ] `daily_closes.py`: insert in chunks; one statement holds at most 10,922 rows on Postgres [PRIORITY: LOW]
 
 ## 4. Measure, then improve what exists (needs settled outcomes)
 - [ ] The recommendation was frozen from 2026-11-13 to 11-27 (identical score per symbol): its only daily weighted input is `valuation`; `technicals`, `sentiment` and `market_scanner` change daily but weigh 0, the rest are reused until a report. Decide whether something daily should carry weight (`technicals` had the 2nd-best 5-day record, 58%) once the 20-session outcomes settle; meanwhile `track_report` shows `decisions` (signal changes) next to calls [PRIORITY: HIGH]
@@ -189,10 +191,12 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 
 ### API & frontend
 - [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
-- [ ] Hebrew explanations (T-37): `/recommendation` `explanation.text` is plain text with signed figures; show `/explanations` `call` (figures apart) wherever the page is right to left [MEDIUM]
 - [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
+- [ ] Links and summaries under 24px high outside the stock page (axe target size) [PRIORITY: LOW]
+- [ ] Make the "story keeps a running score" E2E test independent of timing: it fails now and then on a loaded machine [PRIORITY: LOW]
 - [ ] A saved layout of the regular stock page per stock or per sector, not one for all (T-43) [PRIORITY: LOW]
 - [ ] Stock page: "who said it" reads the last 200 stored results, so an agent whose newest row is older drops out [PRIORITY: LOW]
+- [ ] Stock page: "who said it" shows the placeholder words of an agent that had no data at all. The stored result holds only the empty inputs (`data_gaps`), not the full list, so the backend should say "no data" (a flag on the result, or the inventory view status) before the page can show "לא היו נתונים" [PRIORITY: MED]
 - [ ] Price chart: the library's logo link is a small touch target [PRIORITY: LOW]
 - [ ] Stock page: show filing news for a stock that was never analysed [PRIORITY: LOW]
 - [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
@@ -218,6 +222,7 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Extended page charts: a bar's year and figure show only on mouse hover (native `title`); a readout that also works by touch and keyboard would spare opening the table [PRIORITY: LOW]
 - [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
 - [ ] Inventory: record at run time why an input came back empty (HTTP 402 or no data); "not in the plan" is now inferred from the configured FMP limits and only for 13F ownership [PRIORITY: LOW]
+- [ ] Data inventory: give reasons for "nothing to review yet" (outcome_review) and "the model was unavailable" (market scan); both now read "reason unknown" [LOW]
 
 ## Done
 - [x] Alembic migrations; Dockerfiles (API / worker / migrations / Next standalone), full Compose stack + CI smoke test
