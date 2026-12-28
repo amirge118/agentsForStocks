@@ -149,8 +149,8 @@ Structure for the later cards. **Open** marks what the card must still settle.
 ### 3.1 Extended stock page: `/symbols/[symbol]/extended`
 1. Same header, without the call panel and chart.
 2. **Status filter:** four buttons, each with a count, the status and one line on what it means. One active at a time; pressing it again clears it.
-3. The seven questions in the same order, and under each its blocks: two columns from 1024px, one below. Cards keep their own height; the prototype stretched them and left large holes.
-4. **Block card:** title with English, status tag, one Hebrew line, figures as label and value rows, then agent, signal, confidence and data date, data gaps, rule violations, and a disclosure with the English reasoning. Violations (`contract_violations`) sit under "חריגות מהכללים" as original English with a count, and are absent when there are none. The add button is at the bottom, **only on blocks with status "קיים ומוצג" or "שמור ולא מוצג"**. The other two have no button, not a disabled one.
+3. The seven questions in the same order, and under each its blocks: two columns from 1024px, one below. Cards in a row share its height, with their last line at the foot, and a card left alone on a row takes the whole row; own heights left holes between the rows. The order never changes.
+4. **Data card:** title with English, status tag, one Hebrew line, figures as label and value rows, then the agent and the data date. No signal or confidence: beside a figure they read as a verdict on it ("the company's name, positive, 70%"). **Agent view card** (one per agent): signal, confidence, weight, data gaps, rule violations, and a disclosure with the English reasoning. Violations (`contract_violations`) sit under "חריגות מהכללים" as original English with a count, and are absent when there are none. The add button is at the bottom, **only on blocks with status "קיים ומוצג" or "שמור ולא מוצג"**. The other two have no button, not a disabled one.
 
 | Status | Tag text | Look besides the words |
 |---|---|---|
@@ -162,7 +162,7 @@ Structure for the later cards. **Open** marks what the card must still settle.
 - **Evidence tables (T-42):** real tables with a caption, one small chart above. A gap stays a gap. Years run left to right, oldest to newest, in the table as in its chart (section 4). The stored list is newest first, so reverse it.
 - **Outside links (T-42):** only `http` or `https`, checked again in the frontend; anything else shows as plain text. `target="_blank" rel="noopener noreferrer"`. The host name is visible beside the title (`<bdi dir="ltr">`), taken from the parsed URL and never from the provider's text. The accessible name says that it opens in a new tab.
 - **Choosing blocks (T-43):** the button reads "הוסף לדף הרגיל" or "הסר". Moving uses two buttons, "הזזה למעלה" and "הזזה למטה"; dragging is optional and never the only way. Focus stays on the button pressed, and a polite live region says what happened. "חזרה לברירת המחדל" opens a confirmation dialog. Blocks added to the regular page span the full width under their question.
-- **Open:** the page is long (over 7,000px in the prototype). Default: everything open, with links to the seven questions at the top.
+- **Length:** each question is a native disclosure whose summary holds the question (an `h2`) and its count. From 1024px all are open, below it only the first. A link from the list at the top, or a filter that matches inside, opens a question. The choice stays out of the address. The word on screen for a block is "פריט מידע".
 
 ### 3.2 Home: `/`
 1. **Run status,** first and only when the last run failed, was partial or is old.

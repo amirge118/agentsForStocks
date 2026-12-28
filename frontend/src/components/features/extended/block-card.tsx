@@ -45,21 +45,31 @@ export const isView = (block: InventoryBlock) => block.id === `${block.agent}.vi
 
 export const hasData = (block: InventoryBlock) => block.status === "shown" || block.status === "stored_not_shown"
 
-export function BlockCard({ block, context }: { block: InventoryBlock; context: BlockContext }) {
+/** Whether the card takes the whole row of the two-column grid on its own account. */
+export const isWide = (block: InventoryBlock) => hasData(block) && BLOCK_FIGURES[block.id]?.wide === true
+
+export function BlockCard({
+  block,
+  context,
+  fullRow = false,
+}: {
+  block: InventoryBlock
+  context: BlockContext
+  fullRow?: boolean
+}) {
   const heading = useId()
   const stored = hasData(block)
   const row =
     block.id === "outcome_review.lessons" ? (context.lessons ?? undefined) : context.results?.get(block.agent)
-  const wide = BLOCK_FIGURES[block.id]?.wide && stored
   const meaning = BLOCK_MEANINGS[block.id]
   return (
     <article
       aria-labelledby={heading}
       data-block={block.id}
       className={cn(
-        "min-w-0 space-y-3 rounded-card border p-4",
+        "flex min-w-0 flex-col gap-3 rounded-card border p-4",
         stored ? "border-rule bg-paper-2" : "border-dashed border-rule-2",
-        wide && "lg:col-span-2",
+        fullRow && "lg:col-span-2",
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -79,7 +89,7 @@ export function BlockCard({ block, context }: { block: InventoryBlock; context: 
         ) : (
           <BlockValue block={block} row={row} symbol={context.symbol} />
         ))}
-      <Meta block={block} row={row} />
+      <Meta block={block} />
     </article>
   )
 }
@@ -95,22 +105,15 @@ function BlockValue({ block, row, symbol }: { block: InventoryBlock; row?: Agent
   )
 }
 
-/** Who and when; the agent's signal beside it, so a figure is read with its source. */
-function Meta({ block, row }: { block: InventoryBlock; row?: AgentResult }) {
-  // The recommendation's own signal beside the call would read as a second, different call
-  const signed = hasData(block) && !isView(block) && block.agent !== "recommendation"
-  const parsed = row && signed ? BaseAgentResultSchema.safeParse(row.result) : null
+/**
+ * Who and when. Not the agent's signal: beside a figure it reads as a verdict on that figure
+ * ("the company's name, positive"), so it stays on the agent's view.
+ */
+function Meta({ block }: { block: InventoryBlock }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-x-3 text-xs text-muted">
+    // Pinned to the foot, so cards that share a row's height line up
+    <p className="mt-auto flex flex-wrap items-baseline gap-x-3 text-xs text-muted">
       <span className="text-ink-2">{he.names.agent(block.agent)}</span>
-      {parsed?.success && (
-        <>
-          <span>{he.names.signal(parsed.data.signal)}</span>
-          <span>
-            {he.stockPage.confidence} <Ltr className="font-mono">{formatConfidence(parsed.data.confidence)}</Ltr>
-          </span>
-        </>
-      )}
       {block.data_date ? (
         <span className="whitespace-nowrap">
           {he.extended.dataDate}: <Ltr className="font-mono">{formatDate(block.data_date)}</Ltr>

@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState, type ReactNode } from "react"
+import { useState, type MouseEvent, type ReactNode } from "react"
 
 import { AgentErrorBoundary } from "@/components/features/agents/agent-error-boundary"
 import { AgentRunsTable } from "@/components/features/agents/agent-runs-table"
@@ -23,12 +23,27 @@ import { cn } from "@/lib/utils"
 import type { InventoryBlock, Question } from "@/types/api"
 
 import { BlockCard, hasData, isView, type BlockContext } from "./block-card"
+import { fullRows } from "./layout"
 import { STATUS_LOOK, STATUSES, type Status } from "./status-tag"
 
 const QUESTIONS = Object.keys(he.stockPage.questions) as Question["id"][]
 const LINK = "inline-flex min-h-11 items-center text-sm underline decoration-control underline-offset-4 hover:text-accent"
 const SUMMARY =
   "flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 text-sm text-ink-2 underline decoration-control underline-offset-4 hover:text-ink [&::-webkit-details-marker]:hidden"
+
+type Open = Record<Question["id"], boolean>
+
+const openState = (open: (id: Question["id"]) => boolean): Open =>
+  Object.fromEntries(QUESTIONS.map((id) => [id, open(id)])) as Open
+
+/**
+ * All questions open where the cards sit two to a row, only the first on a narrow screen.
+ * Read in the browser: the server draws the skeleton, never the questions, so nothing flashes.
+ */
+function defaultOpen(): Open {
+  const narrow = typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches
+  return openState((id) => !narrow || id === QUESTIONS[0])
+}
 
 /** Everything the system knows about a stock, block by block (docs/DESIGN.md 3.1, T-41). */
 export function ExtendedPage({ symbol }: { symbol: string }) {
@@ -37,6 +52,9 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
   const agents = useAgents()
   const lessons = useLessonsResult(symbol)
   const [filter, setFilter] = useState<Status | null>(null)
+  // Page state only, never the address. A filter has its own, so clearing it brings the reader's back
+  const [chosen, setChosen] = useState<Open>(defaultOpen)
+  const [filtered, setFiltered] = useState<Open | null>(null)
   const { data, error, isPending } = inventory
   const path = `/symbols/${encodeURIComponent(symbol)}`
   const never = error instanceof ApiError && error.status === 404
@@ -97,6 +115,25 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
 
   const context: BlockContext = { symbol, results: results.data, agents: agents.data, lessons: lessons.data }
   const shown = filter ? data.blocks.filter((b) => b.status === filter) : data.blocks
+  const open = filtered ?? chosen
+  const setOpen = (id: Question["id"], value: boolean) =>
+    filtered
+      ? setFiltered((now) => now && { ...now, [id]: value })
+      : setChosen((now) => ({ ...now, [id]: value }))
+  const choose = (status: Status | null) => {
+    setFilter(status)
+    setFiltered(
+      status && openState((id) => data.blocks.some((b) => b.question === id && b.status === status)),
+    )
+  }
+  // Opens and goes there without putting anything in the address
+  const jump = (id: Question["id"]) => (event: MouseEvent) => {
+    event.preventDefault()
+    setOpen(id, true)
+    const heading = document.getElementById(`question-${id}`)
+    heading?.scrollIntoView?.()
+    heading?.closest("summary")?.focus({ preventScroll: true })
+  }
 
   return frame(
     <>
@@ -118,7 +155,7 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
           </Button>
         </div>
       )}
-      <StatusFilter blocks={data.blocks} active={filter} onChange={setFilter} />
+      <StatusFilter blocks={data.blocks} active={filter} onChange={choose} />
       <p role="status" className="text-sm text-ink-2">
         {he.extended.showing(shown.length, data.blocks.length, filter ? he.extended.status[filter] : undefined)}
       </p>
@@ -126,7 +163,7 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
         <ul className="flex flex-wrap gap-x-5">
           {QUESTIONS.map((id) => (
             <li key={id}>
-              <a href={`#question-${id}`} className={LINK}>
+              <a href={`#question-${id}`} className={LINK} onClick={jump(id)}>
                 {he.stockPage.questions[id]}
               </a>
             </li>
@@ -140,6 +177,8 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
             blocks={shown.filter((b) => b.question === id)}
             filter={filter}
             context={context}
+            open={open[id]}
+            onToggle={(value) => setOpen(id, value)}
           />
         </AgentErrorBoundary>
       ))}
@@ -219,11 +258,15 @@ function QuestionBlocks({
   blocks,
   filter,
   context,
+  open,
+  onToggle,
 }: {
   id: Question["id"]
   blocks: InventoryBlock[]
   filter: Status | null
   context: BlockContext
+  open: boolean
+  onToggle: (open: boolean) => void
 }) {
   const data = blocks.filter((b) => hasData(b) && !isView(b))
   const views = blocks.filter((b) => hasData(b) && isView(b))
@@ -231,37 +274,53 @@ function QuestionBlocks({
   // A question with nothing to show for one reason says it without being opened
   const reasons = new Set(without.map((b) => b.reason_text))
   const why = data.length === 0 && views.length === 0 && reasons.size === 1 ? [...reasons][0] : null
-  const grid = (list: InventoryBlock[]) => (
-    <div className="grid items-start gap-3 lg:grid-cols-2">
-      {list.map((block) => (
-        <BlockCard key={block.id} block={block} context={context} />
-      ))}
-    </div>
-  )
+  const grid = (list: InventoryBlock[]) => {
+    const full = fullRows(list)
+    return (
+      // Cards of a row share its height, so no hole opens under the shorter one
+      <div className="grid gap-3 lg:grid-cols-2">
+        {list.map((block) => (
+          <BlockCard key={block.id} block={block} context={context} fullRow={full.has(block.id)} />
+        ))}
+      </div>
+    )
+  }
   return (
-    <section aria-labelledby={`question-${id}`} className="space-y-4 border-t border-rule pt-6">
-      <h2 id={`question-${id}`} className="scroll-mt-4 text-xl">
-        {he.stockPage.questions[id]}
-      </h2>
-      {blocks.length === 0 && <p className="text-sm text-muted">{he.extended.noneHere}</p>}
-      {data.length > 0 && grid(data)}
-      {views.length > 0 && (
-        <>
-          <p className="text-sm font-semibold text-ink-2">{he.extended.agentViews}</p>
-          {grid(views)}
-        </>
-      )}
-      {why && <p className="text-sm text-ink-2">{why}</p>}
-      {without.length > 0 && (
-        // Open when the reader asked for exactly these
-        <details key={filter ?? "all"} open={filter !== null} className="group">
-          <summary className={SUMMARY}>
-            {he.extended.without} <bdi dir="ltr" className="font-mono">({without.length})</bdi>
-            <Icon name="chevron" className="group-open:rotate-180" />
-          </summary>
-          <div className="pt-2">{grid(without)}</div>
-        </details>
-      )}
+    <section aria-labelledby={`question-${id}`} className="border-t border-rule pt-3">
+      <details
+        open={open}
+        onToggle={(event) => onToggle(event.currentTarget.open)}
+        className="group/question"
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 [&::-webkit-details-marker]:hidden">
+          <h2 id={`question-${id}`} className="scroll-mt-4 text-xl">
+            {he.stockPage.questions[id]}
+          </h2>
+          <span className="text-sm text-muted">{he.extended.items(blocks.length)}</span>
+          <Icon name="chevron" className="ms-auto group-open/question:rotate-180" />
+        </summary>
+        <div className="space-y-4 pt-3">
+          {blocks.length === 0 && <p className="text-sm text-muted">{he.extended.noneHere}</p>}
+          {data.length > 0 && grid(data)}
+          {views.length > 0 && (
+            <>
+              <p className="text-sm font-semibold text-ink-2">{he.extended.agentViews}</p>
+              {grid(views)}
+            </>
+          )}
+          {why && <p className="text-sm text-ink-2">{why}</p>}
+          {without.length > 0 && (
+            // Open when the reader asked for exactly these
+            <details key={filter ?? "all"} open={filter !== null} className="group">
+              <summary className={SUMMARY}>
+                {he.extended.without} <bdi dir="ltr" className="font-mono">({without.length})</bdi>
+                <Icon name="chevron" className="group-open:rotate-180" />
+              </summary>
+              <div className="pt-2">{grid(without)}</div>
+            </details>
+          )}
+        </div>
+      </details>
     </section>
   )
 }

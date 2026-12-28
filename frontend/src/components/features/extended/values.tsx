@@ -78,7 +78,7 @@ function orNone<T>(value: T | null, draw: (value: T) => ReactNode): ReactNode {
 /** Label and value, one row each. */
 export function Figures({ rows }: { rows: [label: ReactNode, value: ReactNode][] }) {
   return (
-    <dl className="space-y-1">
+    <dl className="max-w-xl space-y-1">
       {rows.map(([label, value], i) => (
         <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-4">
           <dt className="text-sm text-muted">{label}</dt>

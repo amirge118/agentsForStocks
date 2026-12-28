@@ -85,6 +85,11 @@ for (const viewport of WIDTHS) {
       await open(page, state)
 
       await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /\?$/ })).toHaveText(TITLES)
+      // All open on a desktop, only the first on a phone
+      const opened = await page.locator("main section[aria-labelledby^=question-] > details").evaluateAll((all) =>
+        all.map((d) => (d as HTMLDetailsElement).open),
+      )
+      expect(opened).toEqual(TITLES.map((_, i) => viewport.width >= 1024 || i === 0))
       expect(await violations(page)).toEqual([])
       expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0)
       await shot(page, state)
@@ -130,6 +135,21 @@ for (const viewport of WIDTHS) {
     await expect(page.getByRole("group", { name: "סינון לפי סטטוס" })).toBeVisible()
   })
 }
+
+test("on a phone, a question opens from the list and by keyboard", async ({ page }) => {
+  await page.setViewportSize(WIDTHS[1]!)
+  await open(page, "company")
+  const questions = page.locator("main section[aria-labelledby^=question-] > details")
+  await page.getByRole("link", { name: "מה יכול להשתבש?" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(questions.nth(4)).toHaveAttribute("open", "")
+  await expect(questions.nth(4).locator("summary").first()).toBeFocused()
+  await expect(questions.nth(4).locator("summary").first()).toBeInViewport()
+  await expect(page).toHaveURL(/\/extended$/)
+  await page.keyboard.press("Enter")
+  await expect(questions.nth(4)).not.toHaveAttribute("open", "")
+  await shot(page, "questions-closed")
+})
 
 test("reached from the regular page and back, by keyboard", async ({ page }) => {
   await mockApi(page)

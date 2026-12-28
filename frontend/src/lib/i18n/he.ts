@@ -315,10 +315,13 @@ export const he = {
       fetched_not_stored: "הסוכן קורא ולא שומר",
       missing: "אין לנו, ומוסבר למה",
     },
+    items: (count: number) => (count === 1 ? "פריט מידע אחד" : `${count} פריטי מידע`),
     showing: (shown: number, total: number, status?: string) =>
-      status ? `מוצגים ${shown} מתוך ${total} בלוקים, בסטטוס ״${status}״.` : `מוצגים כל ${total} הבלוקים.`,
+      status
+        ? `מוצגים ${shown} מתוך ${total} פריטי מידע, בסטטוס ״${status}״.`
+        : `מוצגים כל ${total} פריטי המידע.`,
     jump: "מעבר לשאלה",
-    noneHere: "אין בשאלה הזאת בלוקים בסטטוס הזה.",
+    noneHere: "אין בשאלה הזאת פריטי מידע בסטטוס הזה.",
     agentViews: "מה אמרו הסוכנים",
     without: "בלי נתון להצגה",
     dataDate: "תאריך הנתונים",

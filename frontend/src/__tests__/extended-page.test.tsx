@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 
 import { BLOCK_FIGURES } from "@/components/features/extended/block-figures"
 import { ExtendedPage } from "@/components/features/extended/extended-page"
+import { fullRows } from "@/components/features/extended/layout"
 import { ApiError } from "@/lib/api/client"
 import type { SymbolRepository } from "@/lib/api/repositories"
 import { BLOCK_MEANINGS } from "@/lib/i18n/blocks"
@@ -190,16 +191,23 @@ describe("the extended page", () => {
     expect(reasoning.closest("details")!.open).toBe(false)
     expect(reasoning.closest("[lang='en']")).toHaveAttribute("dir", "ltr")
     expect(card("technicals.view")).toHaveTextContent("לא משפיע על הציון")
-    expect(card("moat.gross_margin")).toHaveTextContent("חיובי")
   })
 
-  it("shows the call once, without the recommendation agent's own signal beside it", async () => {
+  it("shows the call once", async () => {
     show()
     await loaded()
     const call = card("recommendation.call")
     expect(await within(call).findByRole("img", { name: "קריאה: קנייה (BUY)" })).toBeInTheDocument()
     expect(call).toHaveTextContent("סוכנים שדיווחו8")
-    expect(call.lastElementChild).toHaveTextContent(/^הקריאה הסופיתתאריך הנתונים: 24\.12\.2026$/)
+  })
+
+  it("puts no signal or confidence beside a figure, only the agent and the date", async () => {
+    show()
+    await loaded()
+    for (const id of ["broad_analysis.name", "moat.intangibles", "recommendation.call"]) {
+      expect(card(id).lastElementChild).toHaveTextContent(/^[^%]+תאריך הנתונים: 24\.12\.2026$/)
+      expect(card(id).lastElementChild).not.toHaveTextContent(/חיובי|ניטרלי|שלילי|ביטחון/)
+    }
   })
 
   it("renders outside text as text", async () => {
@@ -238,8 +246,9 @@ describe("the extended page", () => {
     expect(within(block).getByText("לא רלוונטי לנייר הזה")).toBeInTheDocument()
     expect(card("technicals.trend")).toHaveTextContent("קיים ומוצג")
     // Said once above the closed list, not only inside it
-    const why = within(section("האם העסק טוב?")).getAllByText("לא רלוונטי לנייר הזה")
-    expect(why.filter((e) => !e.closest("details"))).toHaveLength(1)
+    const business = section("האם העסק טוב?")
+    const why = within(business).getAllByText("לא רלוונטי לנייר הזה")
+    expect(why.filter((e) => e.closest("details") === business.querySelector("details"))).toHaveLength(1)
   })
 })
 
@@ -256,18 +265,18 @@ describe("the status filter", () => {
     buttons.forEach((button, i) => expect(button).toHaveTextContent(String(counts(inventory, statuses[i]!))))
     const announced = () => screen.getByText(/^מוצגים/)
     expect(announced()).toHaveAttribute("role", "status")
-    expect(announced()).toHaveTextContent(`מוצגים כל ${inventory.blocks.length} הבלוקים.`)
+    expect(announced()).toHaveTextContent(`מוצגים כל ${inventory.blocks.length} פריטי המידע.`)
 
     buttons[2]!.focus()
     await user.keyboard("{Enter}")
     expect(buttons[2]).toHaveAttribute("aria-pressed", "true")
     expect(announced()).toHaveTextContent(
-      `מוצגים ${counts(inventory, "fetched_not_stored")} מתוך ${inventory.blocks.length} בלוקים, בסטטוס ״נמשך ולא נשמר״.`,
+      `מוצגים ${counts(inventory, "fetched_not_stored")} מתוך ${inventory.blocks.length} פריטי מידע, בסטטוס ״נמשך ולא נשמר״.`,
     )
     expect(document.querySelectorAll("[data-block]")).toHaveLength(counts(inventory, "fetched_not_stored"))
     // Asked for, so open
     expect(card("risk.risk_factors").closest("details")!.open).toBe(true)
-    expect(section("האם היא יקרה?")).toHaveTextContent("אין בשאלה הזאת בלוקים בסטטוס הזה.")
+    expect(section("האם היא יקרה?")).toHaveTextContent("אין בשאלה הזאת פריטי מידע בסטטוס הזה.")
 
     await user.keyboard(" ")
     expect(buttons[2]).toHaveAttribute("aria-pressed", "false")
@@ -283,6 +292,76 @@ describe("the status filter", () => {
       "moat.intangibles",
       "risk.beta",
     ])
+  })
+})
+
+describe("the questions as disclosures", () => {
+  const user = () => userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+  const disclosure = (title: string) => section(title).querySelector("details")!
+  const openTitles = () => TITLES.filter((title) => disclosure(title).open)
+
+  function narrow(matches: boolean) {
+    window.matchMedia = jest.fn().mockReturnValue({ matches }) as unknown as typeof window.matchMedia
+  }
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia
+  })
+
+  it("are all open on a wide screen, each summary holding its heading and count", async () => {
+    narrow(false)
+    const { inventory } = show()
+    await loaded()
+    expect(openTitles()).toEqual(TITLES)
+    const summary = disclosure("האם העסק טוב?").querySelector("summary")!
+    expect(within(summary).getByRole("heading", { level: 2 })).toHaveTextContent("האם העסק טוב?")
+    const count = inventory.blocks.filter((b) => b.question === "business").length
+    expect(summary).toHaveTextContent(`${count} פריטי מידע`)
+  })
+
+  it("start with only the first open on a narrow screen", async () => {
+    narrow(true)
+    show()
+    await loaded()
+    expect(openTitles()).toEqual([TITLES[0]])
+    expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 1023px)")
+  })
+
+  it("open when followed from the list, without touching the address", async () => {
+    narrow(true)
+    show()
+    await loaded()
+    await user().click(screen.getByRole("link", { name: "מה יכול להשתבש?" }))
+    expect(openTitles()).toEqual([TITLES[0], "מה יכול להשתבש?"])
+    expect(disclosure("מה יכול להשתבש?").querySelector("summary")).toHaveFocus()
+    expect(window.location.hash).toBe("")
+  })
+
+  it("open for a filter that matches inside, and go back when it is cleared", async () => {
+    narrow(true)
+    const { inventory } = show()
+    await loaded()
+    const button = screen.getByRole("button", { name: /נמשך ולא נשמר/ })
+    await user().click(button)
+    const matching = new Set(inventory.blocks.filter((b) => b.status === "fetched_not_stored").map((b) => b.question))
+    expect(matching.size).toBe(3)
+    expect(openTitles()).toEqual(["מה החברה עושה?", "האם היא צומחת?", "מה יכול להשתבש?"])
+    await user().click(button)
+    await waitFor(() => expect(openTitles()).toEqual([TITLES[0]]))
+  })
+
+  it("give a whole row to a wide card and to one that would sit alone", () => {
+    const { blocks } = inventoryFixture("company").inventory
+    const list = (...ids: string[]) => ids.map((id) => blocks.find((b) => b.id === id)!)
+    const [name, profile, description, facts] = [
+      "broad_analysis.name",
+      "broad_analysis.profile",
+      "broad_analysis.description",
+      "broad_analysis.company_facts",
+    ]
+    expect([...fullRows(list(name!, profile!, description!, facts!))]).toEqual([description, facts])
+    // The card before a wide one would be alone too
+    expect([...fullRows(list(name!, description!))]).toEqual([name, description])
+    expect([...fullRows(list(name!, profile!))]).toEqual([])
   })
 })
 
