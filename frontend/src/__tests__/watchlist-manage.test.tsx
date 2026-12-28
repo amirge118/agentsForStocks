@@ -89,8 +89,11 @@ describe("WatchlistTable controls", () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
     await userEvent.click(await screen.findByRole("button", { name: "הסרה של AAPL" }))
-    await userEvent.click(screen.getByRole("button", { name: "להשאיר" }))
+    const keep = screen.getByRole("button", { name: "להשאיר" })
+    await waitFor(() => expect(keep).toHaveFocus())
+    await userEvent.click(keep)
     expect(repo.remove).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "הסרה של AAPL" })).toHaveFocus()
 
     await userEvent.click(screen.getByRole("button", { name: "הסרה של AAPL" }))
     const row = screen.getByRole("row", { name: /AAPL/ })
