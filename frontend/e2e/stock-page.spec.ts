@@ -39,7 +39,7 @@ async function open(page: Page, state: StockState): Promise<string> {
   await page.route(`${at}/outcomes**`, (route) => json(route, symbolTrackRecord))
   await page.route(`${at}/filing-news`, (route) => json(route, { ...filingNews, symbol, status: "off", lines: [] }))
   await page.goto(`/symbols/${symbol}`)
-  await expect(page.getByRole("region", { name: "מה קורה עכשיו?" })).toContainText("מגמת עלייה")
+  await expect(page.getByRole("region", { name: "מה קורה עכשיו?" })).toContainText("נוטה כלפי מעלה")
   await expect(page.getByText("מי אמר את זה").first()).toBeVisible()
   await expect(page.getByTestId("price-chart").locator("canvas").first()).toBeVisible()
   return symbol
