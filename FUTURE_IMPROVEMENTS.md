@@ -190,7 +190,6 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Optional LLM second-pass compliance review for subtler issues (cherry-picking, unbalanced framing) [PRIORITY: LOW]
 
 ### API & frontend
-- [ ] The score-contribution chart's tooltip value is black on the dark tooltip (recharts takes the item colour from the series, and each bar is coloured per cell): set `itemStyle` to a token [MEDIUM]
 - [ ] `npm audit` still reports dev-only findings with no Dependabot alert (`parse5` through jsdom, `semver` 6, `ws` 8): check for a lockfile-only update [LOW]
 - [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
 - [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
@@ -224,6 +223,11 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
 - [ ] Inventory: record at run time why an input came back empty (HTTP 402 or no data); "not in the plan" is now inferred from the configured FMP limits and only for 13F ownership [PRIORITY: LOW]
 - [ ] Data inventory: give reasons for "nothing to review yet" (outcome_review) and "the model was unavailable" (market scan); both now read "reason unknown" [LOW]
+- [ ] Data inventory: the status of `recommendation.*` is judged by the analysts' latest rows, not by the ones the recommendation used [LOW]
+- [ ] Data inventory: a 0 in `moat.intangibles` from a Yahoo balance row without a goodwill figure counts as present [LOW]
+- [ ] Frontend: remove the npm `overrides` for `glob` and `test-exclude > minimatch` once jest and test-exclude move [LOW]
+- [ ] Frontend: validate the `symbol` route parameter on the three stock pages, with `notFound()` otherwise [LOW]
+- [ ] Sentiment: serve the insider / news weights (30% / 70%) with the result, so the extended page can show them as the old details page did; they are not in the frontend because it holds no business figures [LOW]
 
 ## Done
 - [x] Alembic migrations; Dockerfiles (API / worker / migrations / Next standalone), full Compose stack + CI smoke test

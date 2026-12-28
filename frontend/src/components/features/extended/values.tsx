@@ -5,6 +5,7 @@ import { English, Ltr } from "@/components/ui/bidi"
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
 import { WORDS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 
 export type Result = Record<string, unknown>
 
@@ -24,7 +25,7 @@ export function rowsAt(result: Result, path: string): Result[] {
 /** Outside words: no direction or other format characters; a provider's "Unknown" is nothing. */
 export function words(value: unknown): string | null {
   if (typeof value !== "string") return null
-  const text = value.replace(/\p{Cf}/gu, "").trim()
+  const text = clean(value).trim()
   return ["", "unknown", "n/a"].includes(text.toLowerCase()) ? null : text
 }
 
@@ -51,6 +52,8 @@ export const show = {
         n.toLocaleString("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 }),
       ),
     ),
+  /** A net change in a count: a gain says so */
+  signed: (v: unknown) => orNone(num(v), (n) => measured(`${n > 0 ? "+" : ""}${plain(n)}`)),
   price: (v: unknown) => orNone(num(v), (n) => measured(formatCurrency(n))),
   date: (v: unknown) => {
     const text = words(v)
@@ -63,7 +66,7 @@ export const show = {
   outside: (v: unknown) => orNone(words(v), (text) => <English className="wrap-anywhere">{text}</English>),
   /** A closed word of ours; one without a translation stays the backend's English */
   word: (v: unknown, translate: (key: string) => string | undefined) =>
-    orNone(words(v), (key) => translate(key) ?? <English>{key}</English>),
+    orNone(words(v), (key) => translate(key) ?? <English className="wrap-anywhere">{key}</English>),
   flag: (v: unknown) => (typeof v === "boolean" ? (v ? WORDS.yes : WORDS.no) : none()),
 }
 

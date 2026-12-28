@@ -11,6 +11,7 @@ import { isStale } from "@/lib/charts"
 import { formatConfidence, formatDate, formatScore, shownScore, toneClasses } from "@/lib/format"
 import { useRecommendation } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 import { cn } from "@/lib/utils"
 import type { Contribution } from "@/types/api"
 
@@ -140,7 +141,7 @@ export function RecommendationCard({ symbol, breakdown = true }: { symbol: strin
             </p>
             <ul lang="en" dir="ltr" className="mt-1 w-fit max-w-full list-disc ps-5">
               {rec.needs_review!.map((reason) => (
-                <li key={reason}>{reason}</li>
+                <li key={reason}>{clean(reason)}</li>
               ))}
             </ul>
           </div>

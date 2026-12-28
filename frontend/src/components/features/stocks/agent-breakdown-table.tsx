@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table"
 import { formatConfidence, formatScore, toneClasses } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 import { cn } from "@/lib/utils"
 import type { Contribution } from "@/types/api"
 
@@ -54,7 +55,7 @@ export function AgentBreakdownTable({ breakdown }: { breakdown: readonly Contrib
             </TableCell>
             <TableCell className="hidden max-w-sm text-muted lg:table-cell">
               <div lang="en" dir="ltr" className="truncate text-end">
-                {c.reasoning}
+                {clean(c.reasoning)}
               </div>
             </TableCell>
           </TableRow>

@@ -6,6 +6,7 @@ import type { ReactNode } from "react"
 
 import { GLOSSARY, type Term as TermKey } from "@/lib/i18n/glossary"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 import { cn } from "@/lib/utils"
 
 /** A symbol, price, percent, date or signed number: left to right, so a minus stays on its left. */
@@ -26,11 +27,17 @@ export function SignedFigures({ text }: { text: string }) {
   return text.split(SIGNED).map((part, i) => (i % 2 ? <Ltr key={i}>{part}</Ltr> : part))
 }
 
+/** Every string among the children, stripped of format characters: what arrives here is outside text. */
+function stripped(children: ReactNode): ReactNode {
+  if (typeof children === "string") return clean(children)
+  return Array.isArray(children) ? children.map(stripped) : children
+}
+
 /** English from the backend or a provider, set left to right inside a Hebrew line. */
 export function English({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <bdi lang="en" dir="ltr" className={className}>
-      {children}
+      {stripped(children)}
     </bdi>
   )
 }
@@ -59,7 +66,7 @@ export function Original({ children, by, className }: { children: ReactNode; by?
     <div className="space-y-1">
       <OriginalMark by={by} />
       <div lang="en" dir="ltr" className={cn("w-fit max-w-[70ch] wrap-anywhere text-sm text-ink-2", className)}>
-        {children}
+        {stripped(children)}
       </div>
     </div>
   )
