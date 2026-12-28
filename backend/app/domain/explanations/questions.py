@@ -62,7 +62,7 @@ class StoredResult:
 
 Results = Mapping[str, StoredResult]
 
-_AGENT_WORDS = {
+AGENT_WORDS = {
     "broad_analysis": "סקירת החברה",
     "financial_history": "ההיסטוריה הפיננסית",
     "moat": "היתרון התחרותי",
@@ -128,7 +128,7 @@ def _agent(
     """The agent's sentences, or one saying its analysis isn't there."""
     stored = results.get(name)
     if stored is None:
-        text = f"אין נתון: הניתוח של {_AGENT_WORDS[name]} עוד לא רץ."
+        text = f"אין נתון: הניתוח של {AGENT_WORDS[name]} עוד לא רץ."
         return [Sentence(f"{question}.{name}_not_run", name, None, "no_data", text, ())]
     return body(_Agent(question, name, stored))
 
@@ -634,7 +634,7 @@ _SECTIONS: dict[str, tuple[tuple[str, Callable[[_Agent], list[Sentence]]], ...]]
     "price": (("valuation", _price), ("fundamentals", _multiples)),
     "risk": (("risk", _current_ratio), ("risk", _beta)),  # the debt is added per page
     "now": (("technicals", _trend), ("sentiment", _insiders), ("sentiment", _news)),
-    # T-39: "what would change our mind" adds its sentences here
+    # "what would change our mind" is built in change_mind.py: added by page.py
     "change_mind": (),
 }
 
