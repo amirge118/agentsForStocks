@@ -21,7 +21,12 @@ from app.domain.inventory.status import stock_inventory
 from app.schemas.api import AgentResultOut, ExplanationsOut, InventoryOut
 from tests.unit.domain.explanation_cases import RUN, TODAY
 from tests.unit.domain.inventory_cases import full_results, stored
-from tests.unit.domain.test_inventory import fund_results, unfit_results
+from tests.unit.domain.test_inventory import (
+    fund_results,
+    missing_results,
+    stale_results,
+    unfit_results,
+)
 
 CONTRACT = Path(__file__).parents[4] / "frontend/src/test/inventory-contract.json"
 
@@ -64,12 +69,22 @@ def _state(symbol: str, results: dict[str, dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def unreadable_results() -> dict[str, dict[str, Any]]:
+    results = unfit_results()
+    results["valuation"]["growth_rate"] = None
+    return results
+
+
 @pytest.mark.unit
 def test_the_page_contract_is_up_to_date() -> None:
     states = {
         "company": _state("AAPL", full_results()),
         "fund": _state("FUND", fund_results()),
         "unfit": _state("AAPL", unfit_results()),
+        "missing": _state("AAPL", missing_results()),
+        "stale": _state("AAPL", stale_results()),
+        # the page can't read this valuation, so it draws none of its raw figures
+        "unreadable": _state("AAPL", unreadable_results()),
     }
     rendered = json.dumps(states, ensure_ascii=False, indent=1) + "\n"
     if os.environ.get("UPDATE_SNAPSHOTS") == "1":
