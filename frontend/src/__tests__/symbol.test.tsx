@@ -50,7 +50,7 @@ describe("RecommendationCard", () => {
       symbols: symbols(async () => recommendation),
     })
     expect(await screen.findByText("Wide moat and accelerating services growth")).toBeInTheDocument()
-    expect(screen.getByText("אנליסטים חסרים: גופים מוסדיים")).toBeInTheDocument()
+    expect(screen.getByText("סוכנים חסרים: גופים מוסדיים")).toBeInTheDocument()
     expect(screen.getByText("+12.0").parentElement).toHaveClass("text-ok")
     expect(screen.getByText("-6.0").parentElement).toHaveClass("text-bad")
     expect(screen.getByText("—")).toBeInTheDocument() // missing analyst has no confidence

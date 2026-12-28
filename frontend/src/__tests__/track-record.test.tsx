@@ -50,7 +50,7 @@ describe("TrackRecordTable", () => {
     renderWithProviders(<TrackRecordTable />, { outcomes: repo })
 
     const table = await screen.findByRole("table", { name: "ביצועי עבר לפי סוכן" })
-    const rec = within(table).getByText("המלצה").closest("tr") as HTMLElement
+    const rec = within(table).getByText("הקריאה הסופית").closest("tr") as HTMLElement
     expect(within(rec).getByText("67%").closest("td")).toHaveTextContent("67% מתוך 36 קריאות בלתי תלויות")
     expect(within(rec).getByText("410 שורות יומיות")).toBeInTheDocument()
     expect(within(rec).getByText("+1.23%").closest("td")).toHaveClass("text-ok")
@@ -133,7 +133,7 @@ describe("TrackRecordCard", () => {
 
     const summary = await screen.findByText(/עדיין ממתינות/)
     expect(summary).toHaveTextContent(
-      "צדקנו ב-20 מתוך 32 קריאות בלתי תלויות (63%; 400 שורות יומיות). מי שפעל לפיהן קיבל בממוצע אלפא (alpha) +0.45% לכל קריאה.",
+      "צדקנו ב-20 מתוך 32 קריאות בלתי תלויות (63%; 400 שורות יומיות). פעולה לפי הקריאות הייתה משיגה בממוצע אלפא (alpha) +0.45% לכל קריאה.",
     )
   })
 

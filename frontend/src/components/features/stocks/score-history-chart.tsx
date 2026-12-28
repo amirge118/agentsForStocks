@@ -56,6 +56,7 @@ export function ScoreHistoryChart({ symbol }: { symbol: string }) {
             />
             <YAxis orientation="right" domain={[SCORE_RANGE.min, SCORE_RANGE.max]} ticks={[-100, -15, 15, 100]} tick={{ fill: colors.muted, fontSize: 12 }} stroke={colors.rule} width={40} />
             <Tooltip
+              separator=": "
               contentStyle={{ background: colors["paper-3"], border: `1px solid ${colors["rule-2"]}`, borderRadius: 6, direction: "rtl" }}
               labelStyle={{ color: colors.ink }}
               labelFormatter={(d) => <Ltr>{formatDate(String(d))}</Ltr>}
@@ -72,8 +73,8 @@ export function ScoreHistoryChart({ symbol }: { symbol: string }) {
       </div>
       <p className="text-xs text-muted">
         {he.scoreChart.greenZone} (<English>BUY</English>) {he.scoreChart.above} <Ltr>+{SCORE_THRESHOLDS.buy}</Ltr>.{" "}
-        {he.scoreChart.redZone} (<English>SELL</English>) {he.scoreChart.below}
-        <Ltr>{SCORE_THRESHOLDS.sell}</Ltr>.
+        {he.scoreChart.redZone} (<English>SELL</English>) {he.scoreChart.below}{" "}
+        <Ltr>{Math.abs(SCORE_THRESHOLDS.sell)}</Ltr>.
       </p>
     </figure>
   )

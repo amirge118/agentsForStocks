@@ -157,7 +157,7 @@ describe("ScoreSparkline", () => {
   it("summarises the score trend for screen readers", async () => {
     const history = agentResults.filter((r) => r.agent_type === "recommendation")
     renderWithProviders(<ScoreSparkline symbol="AAPL" />, { symbols: symbols({ getResults: async () => history }) })
-    expect(await screen.findByRole("img")).toHaveAccessibleName("מגמת הציון ב-3 הרצות: מ--20.0 עד +42.5")
+    expect(await screen.findByRole("img")).toHaveAccessibleName("מגמת הציון ב-3 הרצות, מ: -20.0, עד: +42.5")
   })
 
   it("says so when there are fewer than two runs", async () => {

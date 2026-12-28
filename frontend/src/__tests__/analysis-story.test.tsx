@@ -53,15 +53,15 @@ describe("AnalysisStory", () => {
     renderWithProviders(<AnalysisStory symbol="AAPL" />, { symbols: symbols({}), agents })
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("קנייה, מכירה או החזקה של AAPL?")
-    const acts = screen.getAllByRole("region", { name: /אנליסט \d מתוך 5/ })
+    const acts = screen.getAllByRole("region", { name: /סוכן \d מתוך 5/ })
     expect(acts.map((a) => a.getAttribute("aria-label"))).toEqual([
-      "ניתוח טכני, אנליסט 1 מתוך 5",
-      "הערכת שווי, אנליסט 2 מתוך 5",
-      "יתרון תחרותי, אנליסט 3 מתוך 5",
-      "סיכונים, אנליסט 4 מתוך 5",
-      "דוחות מול תחזיות, אנליסט 5 מתוך 5",
+      "ניתוח טכני, סוכן 1 מתוך 5",
+      "הערכת שווי, סוכן 2 מתוך 5",
+      "יתרון תחרותי, סוכן 3 מתוך 5",
+      "סיכונים, סוכן 4 מתוך 5",
+      "דוחות מול תחזיות, סוכן 5 מתוך 5",
     ])
-    expect(screen.getByText("הניתוח נעשה בלי: דוחות לרשות ניירות ערך.")).toBeInTheDocument()
+    expect(screen.getByText("הניתוח נעשה בלי: תיאור העסק מהדוחות.")).toBeInTheDocument()
     expect(screen.getByText(/במבנה לא צפוי/)).toBeInTheDocument() // malformed earnings row
     expect(screen.getByRole("heading", { name: "לא כולם מסכימים." })).toBeInTheDocument()
 
@@ -77,12 +77,12 @@ describe("AnalysisStory", () => {
   it("says what each analyst did to the score, and keeps a running total beside the acts", async () => {
     renderWithProviders(<AnalysisStory symbol="AAPL" />, { symbols: symbols({}), agents })
 
-    const moat = await screen.findByRole("region", { name: "יתרון תחרותי, אנליסט 3 מתוך 5" })
+    const moat = await screen.findByRole("region", { name: "יתרון תחרותי, סוכן 3 מתוך 5" })
     expect(moat).toHaveTextContent("תרם +12.0, והציון עכשיו +12.0.")
-    expect(screen.getByRole("region", { name: "סיכונים, אנליסט 4 מתוך 5" })).toHaveTextContent(
+    expect(screen.getByRole("region", { name: "סיכונים, סוכן 4 מתוך 5" })).toHaveTextContent(
       "תרם -6.0, והציון עכשיו +6.0.",
     )
-    expect(screen.getByRole("region", { name: "ניתוח טכני, אנליסט 1 מתוך 5" })).toHaveTextContent(
+    expect(screen.getByRole("region", { name: "ניתוח טכני, סוכן 1 מתוך 5" })).toHaveTextContent(
       "לא נספר בציון.",
     )
 

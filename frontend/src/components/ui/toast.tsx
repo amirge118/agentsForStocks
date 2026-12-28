@@ -51,7 +51,7 @@ const ToastClose = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Close
     ref={ref}
-    className={cn("absolute end-1 top-1 rounded-control p-1 text-muted hover:text-ink", className)}
+    className={cn("absolute end-1 top-1 flex size-6 items-center justify-center rounded-control text-muted hover:text-ink", className)}
     toast-close=""
     aria-label={he.app.close}
     {...props}

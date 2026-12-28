@@ -219,7 +219,7 @@ export const agentResults: AgentResult[] = [
   }),
   resultRow("moat", {
     ...base("bullish", 80, "Brand"),
-    data_gaps: ["edgar"],
+    data_gaps: ["business_text"],
     needs_review: ["model unavailable for 1 judgement: a rule-based fallback was used"],
     contract_violations: ["bullish without a moat"],
   }),

@@ -186,7 +186,7 @@ function Notes({
       ),
     })
   }
-  if (gaps?.length) items.push({ label: he.panels.missingData, text: gaps.map(he.names.dataGap).join(", ") })
+  if (gaps?.length) items.push({ label: he.panels.missingData, text: he.names.dataGaps(gaps) })
   // The reasons themselves are the backend's English
   if (review?.length) items.push({ label: he.panels.check, text: <Reasons list={review} />, strong: true })
   if (violations?.length) items.push({ label: he.panels.ruleCheck, text: <Reasons list={violations} />, strong: true })

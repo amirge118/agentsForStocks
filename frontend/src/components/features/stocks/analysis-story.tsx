@@ -179,7 +179,7 @@ function AnalystAct({ row, index, total, step, showTotal }: AnalystActProps) {
           {base.data.reasoning && <Original by="model" className="text-base">{base.data.reasoning}</Original>}
           {(base.data.data_gaps?.length ?? 0) > 0 && (
             <p className="text-sm text-muted">
-              {he.story.without} {base.data.data_gaps!.map(he.names.dataGap).join(", ")}.
+              {he.story.without} {he.names.dataGaps(base.data.data_gaps!)}.
             </p>
           )}
         </>

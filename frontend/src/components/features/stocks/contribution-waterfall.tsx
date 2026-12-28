@@ -62,6 +62,7 @@ export function ContributionWaterfall({
             />
             <ReferenceLine x={0} stroke={colors["rule-2"]} />
             <Tooltip
+              separator=": "
               cursor={{ fill: colors["paper-3"] }}
               contentStyle={{ background: colors["paper-3"], border: `1px solid ${colors["rule-2"]}`, borderRadius: 6, direction: "rtl" }}
               labelStyle={{ color: colors.ink }}

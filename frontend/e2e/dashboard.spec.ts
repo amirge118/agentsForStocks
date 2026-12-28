@@ -28,7 +28,7 @@ test("the agents' details show the verdict, the charts and one panel per analyst
   await expect(page.getByRole("img", { name: "חיובי: 1, ניטרלי: 0, שלילי: 1" })).toBeVisible()
   await expect(page.getByRole("group", { name: /^תרומות: יתרון תחרותי \+12\.0, סיכונים -6\.0/ })).toBeVisible()
   await expect(page.getByRole("article", { name: "ניתוח: הערכת שווי" })).toContainText("+12.00%")
-  await expect(page.getByRole("group", { name: /^ציון מ--20\.0/ })).toBeVisible()
+  await expect(page.getByRole("group", { name: /^ציון מ: -20\.0/ })).toBeVisible()
 })
 
 test("the stock page's price chart keeps its range in the address", async ({ page }) => {
@@ -140,7 +140,7 @@ test("the analysis reads as a story that ends on the verdict", async ({ page }) 
 
   await expect(page).toHaveURL(/\/symbols\/AAPL\/story$/)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("קנייה, מכירה או החזקה של AAPL?")
-  await expect(page.getByRole("region", { name: /אנליסט \d מתוך 5/ })).toHaveCount(5)
+  await expect(page.getByRole("region", { name: /סוכן \d מתוך 5/ })).toHaveCount(5)
   const verdict = page.getByRole("region", { name: "ההחלטה" })
   await verdict.scrollIntoViewIfNeeded()
   await expect(verdict).toContainText("קנייה BUY")
@@ -158,7 +158,7 @@ test("track record page and a symbol's past calls", async ({ page }) => {
   await expect(page).toHaveURL(/\/track-record$/)
   await expect(tabs.getByRole("link", { name: "ביצועי עבר" })).toHaveAttribute("aria-current", "page")
   const table = page.getByRole("table", { name: "ביצועי עבר לפי סוכן" })
-  await expect(table).toContainText("המלצה")
+  await expect(table).toContainText("הקריאה הסופית")
   await expect(table).toContainText("+1.23%")
   await expect(page.getByRole("table", { name: "דיוק לפי רמת ביטחון" })).toBeVisible()
 
@@ -195,9 +195,9 @@ test("a row can be dragged into place with the keyboard", async ({ page }) => {
   await page.keyboard.press("Space")
   await expect(handle).toHaveAttribute("aria-pressed", "true")
   // The rows are measured once this is announced; an arrow before that is lost
-  await expect(announced).toContainText("מעל מקום 1 מתוך 2: AAPL.")
+  await expect(announced).toContainText("המניה AAPL נמצאת עכשיו במקום 1 מתוך 2.")
   await page.keyboard.press("ArrowDown")
-  await expect(announced).toContainText("מעל מקום 2 מתוך 2: AAPL.")
+  await expect(announced).toContainText("המניה AAPL נמצאת עכשיו במקום 2 מתוך 2.")
   await page.keyboard.press("Space")
   await expect(page.locator("tbody tr").first()).toContainText("MSFT")
   expect(calls).toEqual(["PUT /api/backend/watchlist/order"])

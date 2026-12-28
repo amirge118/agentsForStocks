@@ -41,7 +41,7 @@ describe("AgentsTable", () => {
     expect(rows[1]).toHaveTextContent("15")
     expect(rows[1]).toHaveTextContent("moat evidence")
     expect(rows[2]).toHaveTextContent("לפי כללים")
-    expect(rows[2]).toHaveTextContent("מידע")
+    expect(rows[2]).toHaveTextContent("להקשר בלבד")
     expect(rows[3]).toHaveTextContent("alt · flash-lite")
   })
 })

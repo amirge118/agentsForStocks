@@ -51,7 +51,7 @@ test("figures keep their minus on the left, and time runs left to right", async 
   await page.goto("/symbols/AAPL/details")
   const figure = page.getByRole("table", { name: "פירוט לפי סוכן" }).locator("bdi", { hasText: "-6.0" })
   await expect(figure).toHaveAttribute("dir", "ltr")
-  await expect(page.getByRole("group", { name: /^ציון מ-/ })).toHaveCSS("direction", "ltr")
+  await expect(page.getByRole("group", { name: /^ציון מ:/ })).toHaveCSS("direction", "ltr")
   await page.goto("/symbols/AAPL")
   await expect(page.getByTestId("price-chart")).toHaveCSS("direction", "ltr")
 })

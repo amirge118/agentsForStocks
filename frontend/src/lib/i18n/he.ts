@@ -24,7 +24,7 @@ const AGENTS: Record<string, string> = {
   sentiment: "חדשות ומנהלים",
   broad_analysis: "סקירת החברה",
   outcome_review: "בדיקת תוצאות",
-  recommendation: "המלצה",
+  recommendation: "הקריאה הסופית",
 }
 
 const AGENT_DESCRIPTIONS: Record<string, string> = {
@@ -44,14 +44,34 @@ const AGENT_DESCRIPTIONS: Record<string, string> = {
   recommendation: "שקלול כל הסוכנים לקריאה אחת",
 }
 
-/** Inputs an agent can run without (result.data_gaps) */
-const DATA_GAPS: Record<string, string> = {
-  edgar: "דוחות לרשות ניירות ערך",
+/**
+ * Inputs an agent can run without (result.data_gaps): the field names of the backend's
+ * `*Data` dataclasses, or "data" for an input that isn't one. A test holds the two together.
+ */
+export const DATA_GAPS: Record<string, string> = {
+  profile: "פרופיל החברה",
+  fmp_profile: "פרופיל החברה",
+  business_text: "תיאור העסק מהדוחות",
+  info: "נתוני החברה",
+  surprises: "הפתעות בדוחות קודמים",
+  earnings_dates: "תאריכי דוחות",
+  history: "היסטוריית מחירים",
+  income: "דוח רווח והפסד",
+  fmp_income: "דוח רווח והפסד",
+  balance: "מאזן",
+  cash_flow: "תזרים מזומנים",
+  fmp_cash_flow: "תזרים מזומנים",
+  ratios: "יחסים פיננסיים",
+  transcripts: "תמלולי שיחות משקיעים",
   estimates: "תחזיות אנליסטים",
+  holders: "מחזיקים מוסדיים",
   ownership_trend: "מגמת החזקות",
-  news: "חדשות",
   insider_trades: "עסקאות בעלי עניין",
-  transcript: "תמלול שיחת משקיעים",
+  headlines: "כותרות חדשות",
+  risk_text: "גורמי סיכון מהדוחות",
+  results: "תוצאות הסוכנים",
+  track_record: "ביצועי עבר",
+  data: "נתונים",
 }
 
 const FACTORS: Record<string, string> = {
@@ -110,6 +130,8 @@ export const he = {
     agent: (name: string) => lookup(AGENTS, name),
     agentDescription: (name: string): string | undefined => AGENT_DESCRIPTIONS[name],
     dataGap: (name: string) => lookup(DATA_GAPS, name),
+    /** Several inputs; two names for one thing (income, fmp_income) show once. */
+    dataGaps: (names: string[]) => [...new Set(names.map((n) => lookup(DATA_GAPS, n)))].join(", "),
     factor: (name: string) => lookup(FACTORS, name),
     strategy: (name: string) => lookup(STRATEGIES, name),
     signal: (signal: string) => lookup(SIGNALS, signal),
@@ -141,7 +163,7 @@ export const he = {
     signal: "סימן",
     symbol: "סימול",
     agent: "סוכן",
-    analyst: "אנליסט",
+    analyst: "סוכן",
     model: "מודל",
     cost: "עלות",
     weight: "משקל",
@@ -181,12 +203,12 @@ export const he = {
     actionsFor: (symbol: string) => `פעולות עבור ${symbol}`,
     position: (at: number, of: number) => `מקום ${at} מתוך ${of}`,
     pickedUp: (symbol: string, at: string) => `הרמת את ${symbol}, ${at}.`,
-    over: (symbol: string, at: string) => `מעל ${at}: ${symbol}.`,
+    over: (symbol: string, at: string) => `המניה ${symbol} נמצאת עכשיו ב${at}.`,
     moved: (symbol: string, at: string) => `העברת את ${symbol} אל ${at}.`,
     dropped: (symbol: string) => `השורה של ${symbol} נשארה במקומה.`,
     cancelled: (symbol: string) => `ההזזה של ${symbol} בוטלה.`,
     trendShort: "אין מספיק הרצות",
-    trendLabel: (runs: number, from: string, to: string) => `מגמת הציון ב-${runs} הרצות: מ-${from} עד ${to}`,
+    trendLabel: (runs: number, from: string, to: string) => `מגמת הציון ב-${runs} הרצות, מ: ${from}, עד: ${to}`,
   },
   addSymbol: {
     form: "הוספת סימול",
@@ -294,7 +316,7 @@ export const he = {
     stale: "ישן ביותר מיום מסחר אחד",
     riskOverride: "תקרת סיכון: סימן שלילי מסוכן הסיכונים, בביטחון גבוה, הגביל את הקריאה.",
     needsReview: "צריך לבדוק לפני שסומכים על זה:",
-    missingAnalysts: "אנליסטים חסרים:",
+    missingAnalysts: "סוכנים חסרים:",
     breakdown: "פירוט לפי סוכן",
     contribution: "תרומה לציון",
     reasoning: "נימוק",
@@ -309,7 +331,7 @@ export const he = {
     for: "עבור",
   },
   consensus: {
-    label: "התפלגות האנליסטים",
+    label: "התפלגות הסוכנים",
     reported: (reported: number) => `דיווחו: ${reported}`,
     missing: (missing: number) => `חסרים: ${missing}`,
     summary: (parts: { signal: string; count: number }[]) =>
@@ -318,7 +340,7 @@ export const he = {
   scale: {
     weighted: "ציון משוקלל",
     value: (score: string, min: number, max: number, buy: number, sell: number) =>
-      `${score} בסולם שבין ${min} ל-+${max}; קנייה מעל +${buy}, מכירה מתחת ל-${sell}`,
+      `${score} בסולם מ: ${min}, עד: +${max}; קנייה מעל +${buy}, מכירה מתחת למינוס ${Math.abs(sell)}`,
   },
   scoreChart: {
     what: "היסטוריית הציון",
@@ -327,11 +349,11 @@ export const he = {
     empty: "היסטוריית הציון תופיע אחרי ההרצה היומית השנייה.",
     runs: "הרצות:",
     aria: (first: string, firstDate: string, last: string, lastDate: string) =>
-      `ציון מ-${first} בתאריך ${firstDate} עד ${last} בתאריך ${lastDate}`,
+      `ציון מ: ${first} בתאריך ${firstDate}, עד: ${last} בתאריך ${lastDate}`,
     greenZone: "אזור ירוק: קנייה",
     above: "מעל",
     redZone: "אזור אדום: מכירה",
-    below: "מתחת ל-",
+    below: "מתחת למינוס",
   },
   price: {
     title: "מחיר",
@@ -372,9 +394,9 @@ export const he = {
     loading: "טוען את תוצאות הסוכנים",
     what: "תוצאות הסוכנים",
     empty: (symbol: string) => `אף סוכן עוד לא ניתח את ${symbol}.`,
-    title: "מה מצא כל אנליסט",
+    title: "מה מצא כל סוכן",
     intro:
-      "כל אנליסט בודק צד אחד של החברה, ונותן סימן ואת הביטחון שלו. הסימן, כפול הביטחון וכפול המשקל של האנליסט, הוא מה שמתווסף לציון.",
+      "כל סוכן בודק צד אחד של החברה, ונותן סימן ואת הביטחון שלו. הסימן, כפול הביטחון וכפול המשקל של הסוכן, הוא מה שמתווסף לציון.",
     voting: "נספרים בציון",
     context: "להקשר בלבד",
     contextNote: "מוצגים כדי להסביר את התמונה; הסימנים שלהם לא משנים את הציון.",
@@ -467,15 +489,15 @@ export const he = {
     label: (symbol: string) => `סיפור הניתוח של ${symbol}`,
     question: "קנייה, מכירה או החזקה של",
     intro: (count: number) =>
-      `את הנתונים, הדוחות והחדשות קראו אנליסטים: ${count}. הנה מה שמצא כל אחד, בזה אחר זה, לפני ההחלטה שמצטברת מהם.`,
+      `צוות של ${count} סוכנים קרא את הנתונים, הדוחות והחדשות. הנה מה שמצא כל אחד, בזה אחר זה, לפני ההחלטה שמצטברת מהם.`,
     scroll: "לגלול כדי להמשיך.",
     disagree: "לא כולם מסכימים.",
     disagreeNote:
-      "כל אחד נספר לפי המשקל והביטחון שלו, ולכן לא תמיד האנליסטים הרבים הם שמכריעים.",
+      "כל אחד נספר לפי המשקל והביטחון שלו, ולכן לא תמיד הסוכנים הרבים הם שמכריעים.",
     verdict: "ההחלטה",
     seeAll: "כל הנתונים על",
-    analystOf: (index: number, total: number) => `אנליסט ${index} מתוך ${total}`,
-    badShape: "התוצאה של האנליסט במבנה לא צפוי, ואי אפשר להציג אותה.",
+    analystOf: (index: number, total: number) => `סוכן ${index} מתוך ${total}`,
+    badShape: "התוצאה של הסוכן במבנה לא צפוי, ואי אפשר להציג אותה.",
     without: "הניתוח נעשה בלי:",
     notCounted: "לא נספר בציון.",
     counts: "תרם",
@@ -515,7 +537,7 @@ export const he = {
     analyses: "מה הוא בודק",
     runs: "תדירות",
     skills: "מיומנויות",
-    info: "מידע",
+    info: "להקשר בלבד",
     ruleBased: "לפי כללים",
     everyDay: "בכל יום מסחר",
     every: (days: number) => `כל ${days} ימים`,
@@ -610,7 +632,7 @@ export const he = {
     rightOn: "צדקנו ב-",
     outOf: "מתוך",
     rows: "שורות:",
-    followed: "מי שפעל לפיהן קיבל בממוצע",
+    followed: "פעולה לפי הקריאות הייתה משיגה בממוצע",
     perCall: "לכל קריאה.",
     stillPending: "עדיין ממתינות:",
     newest: (n: number) => `להציג את ${n} האחרונות`,
