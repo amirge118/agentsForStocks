@@ -17,8 +17,8 @@ export function Ltr({ children, className }: { children: ReactNode; className?: 
   )
 }
 
-/** A signed number. A hyphen after a letter is a Hebrew prefix ("ב-3"), not a minus. */
-const SIGNED = /((?<!\p{L})[+-]\d+(?:[.,]\d+)*%?)/u
+/** A signed number. A hyphen after a letter is a Hebrew prefix ("ב-3") and after a digit a range ("0-40%"), not a minus. */
+const SIGNED = /((?<![\p{L}\d])[+-]\d+(?:[.,]\d+)*%?)/u
 
 /** A Hebrew sentence that arrives already filled in: each signed number keeps its sign on its left. */
 export function SignedFigures({ text }: { text: string }) {

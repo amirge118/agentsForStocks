@@ -210,7 +210,7 @@ describe("the seven questions", () => {
     await showState("normal")
     const change = question("מה ישנה את דעתנו?")
     expect(change).toHaveTextContent("הציון רחוק 9.0 נקודות מהסף לקנייה, +15.")
-    expect(change).toHaveTextContent("אם רק סוכן ההיסטוריה הפיננסית היה ניטרלי")
+    expect(change).toHaveTextContent("הקריאה הייתה משתנה להחזקה: ההיסטוריה הפיננסית והיתרון התחרותי.")
     expect(figures("מה ישנה את דעתנו?")).toEqual([
       "מרחק מהסף distance to limit9.0 נקודות",
       "ימים עד הדוח days to report34 ימים",

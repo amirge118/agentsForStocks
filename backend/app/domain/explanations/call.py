@@ -130,7 +130,7 @@ def _rounded(score: float, step: str = "0.1") -> Decimal:
     return Decimal(score).quantize(Decimal(step), rounding=ROUND_HALF_UP)
 
 
-def _signed(score: float) -> str:
+def shown_score(score: float) -> str:
     """
     One decimal with a sign; zero has none. A score that would print as a limit it isn't
     on gets two decimals, kept on its own side of the limit (15.04 is a BUY, 15.0 isn't).
@@ -157,7 +157,7 @@ def _sentence(facts: _Facts, data_date: date | None) -> Sentence:
         data_date,
         "neutral",  # a call is never good or bad (docs/DESIGN.md decision 5)
         f"{opening} {body}",
-        (Figure("score", facts.score, _signed(facts.score)), *extra),
+        (Figure("score", facts.score, shown_score(facts.score)), *extra),
     )
 
 

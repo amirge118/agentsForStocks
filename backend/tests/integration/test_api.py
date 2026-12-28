@@ -174,6 +174,26 @@ async def test_recommendation_is_explained_when_read(
 
 
 @pytest.mark.integration
+async def test_an_absurd_stored_score_is_read_as_none(
+    api: httpx.AsyncClient, concurrent_session_factory
+) -> None:
+    async with concurrent_session_factory() as session:
+        await AgentResultRepository(session).upsert(
+            agent_type="recommendation",
+            symbol="AAPL",
+            run_date=date(2026, 10, 26),
+            run_id="x",
+            result={**_recommendation("BUY", "bullish", 0.0), "weighted_score": 10**400},
+        )
+        await session.commit()
+
+    for path in ("/api/v1/symbols/AAPL/recommendation", "/api/v1/symbols/AAPL/explanations"):
+        assert (await api.get(path)).status_code == 200, path
+    found = (await api.get("/api/v1/symbols/AAPL/recommendation")).json()
+    assert (found["weighted_score"], found["explanation"]) == (None, None)
+
+
+@pytest.mark.integration
 async def test_explanations_come_from_the_latest_results(api: httpx.AsyncClient) -> None:
     body = (await api.get("/api/v1/symbols/aapl/explanations")).json()
     assert (body["symbol"], body["run_date"]) == ("AAPL", "2026-10-23")
