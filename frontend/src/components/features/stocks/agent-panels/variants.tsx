@@ -44,12 +44,7 @@ function Valuation({ result }: { result: unknown }) {
     return (
       <div className="space-y-2">
         <p className="text-sm text-ink-2">{he.detail.unfit}</p>
-        <details>
-          <summary className="cursor-pointer rounded-chip text-xs text-muted hover:text-ink">{he.detail.showRaw}</summary>
-          <div className="mt-3 flex flex-col gap-3">
-            <ValuationFigures v={v} toned={false} />
-          </div>
-        </details>
+        <RawFigures v={v} />
       </div>
     )
   }
@@ -61,6 +56,25 @@ function Valuation({ result }: { result: unknown }) {
       <ValuationFigures v={v} toned={fit === "fits"} />
     </>
   )
+}
+
+/** The figures of a model that doesn't fit: closed until asked for, and never coloured. */
+function RawFigures({ v }: { v: z.infer<typeof ValuationResultSchema> }) {
+  return (
+    <details>
+      <summary className="min-h-6 cursor-pointer rounded-chip text-xs text-muted hover:text-ink">{he.detail.showRaw}</summary>
+      <div className="mt-3 flex flex-col gap-3">
+        <ValuationFigures v={v} toned={false} />
+      </div>
+    </details>
+  )
+}
+
+/** The stored valuation's raw figures, only when the panels would call its model unfit. */
+export function UnfitFigures({ result }: { result: unknown }) {
+  const parsed = ValuationResultSchema.safeParse(result)
+  if (!parsed.success || valuationFit(parsed.data) !== "unfit") return null
+  return <RawFigures v={parsed.data} />
 }
 
 /** The model's figures; `toned` colours them as gain / loss, only for a model that fits. */

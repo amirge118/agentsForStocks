@@ -21,7 +21,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import Link from "next/link"
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { ActionBadge } from "@/components/features/stocks/action-badge"
 import { CallMarker } from "@/components/features/stocks/call-explanation"
@@ -40,7 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatConfidence, formatDate, formatScore, toneClasses } from "@/lib/format"
+import { formatConfidence, formatDate, formatScore, shownScore, toneClasses } from "@/lib/format"
 import { useSymbols, useWatchlistMutations } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
@@ -142,7 +142,7 @@ export function WatchlistTable() {
                   {rec ? (
                     <>
                       <TableCell>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <ActionBadge action={rec.action} />
                           <ComplianceMarker status={rec.compliance.status} findings={rec.compliance.findings} />
                           <ReviewMarker reasons={rec.needs_review} />
@@ -159,7 +159,7 @@ export function WatchlistTable() {
                         </div>
                       </TableCell>
                       <TableCell className="text-end font-mono">
-                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(rec.weighted_score ?? 0))}>
+                        <span className={cn("rounded-chip px-1.5 py-0.5", toneClasses(shownScore(rec.weighted_score ?? 0)))}>
                           {rec.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(rec.weighted_score)}</Ltr>}
                         </span>
                       </TableCell>
@@ -235,7 +235,12 @@ function SortableRow({ symbol, children }: { symbol: string; children: ReactNode
     <TableRow
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition: still ? undefined : transition }}
-      className={cn("relative", isDragging && "z-10 bg-paper-3")}
+      className={cn(
+        "relative",
+        // On a phone the remove question covers the row: what is under it takes no focus either
+        "max-sm:has-[[data-asking]]:[&>td:not(:last-child)]:invisible",
+        isDragging && "z-10 bg-paper-3",
+      )}
     >
       <TableCell className="w-8 px-2">
         <button
@@ -261,18 +266,47 @@ function SortableRow({ symbol, children }: { symbol: string; children: ReactNode
 function RowControls({ symbol, index, symbols }: { symbol: string; index: number; symbols: string[] }) {
   const { remove, reorder } = useWatchlistMutations()
   const [confirming, setConfirming] = useState(false)
+  const keep = useRef<HTMLButtonElement>(null)
+  const removeButton = useRef<HTMLButtonElement>(null)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const cancelled = useRef(false)
+  // The button that was pressed leaves the page, so hand focus on: to the safe choice, and back after it
+  useEffect(() => {
+    if (confirming) {
+      // After the phone menu has closed and tried to focus its trigger, which is already gone
+      const timer = setTimeout(() => keep.current?.focus())
+      return () => clearTimeout(timer)
+    }
+    if (cancelled.current) {
+      cancelled.current = false
+      // One of the two is hidden at this width and ignores the call
+      menuTrigger.current?.focus()
+      removeButton.current?.focus()
+    }
+  }, [confirming])
   const move = (delta: -1 | 1) => reorder.mutate(arrayMove(symbols, index, index + delta))
   const busy = remove.isPending || reorder.isPending
   const first = index === 0
   const last = index === symbols.length - 1
 
+  const cancel = () => {
+    cancelled.current = true
+    setConfirming(false)
+  }
+
   if (confirming) {
+    // On a phone the question covers its row: in the column it would push "keep" off the screen
     return (
-      <div className="flex items-center justify-end gap-1">
+      <div
+        data-asking
+        onKeyDown={(event) => {
+          if (event.key === "Escape") cancel()
+        }}
+        className="flex items-center justify-end gap-1 max-sm:absolute max-sm:inset-0 max-sm:justify-center max-sm:bg-paper-2">
         <Button variant="destructive" size="sm" disabled={busy} onClick={() => remove.mutate(symbol)}>
           {he.watchlist.removeSymbol(symbol)}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+        <Button ref={keep} variant="ghost" size="sm" onClick={cancel}>
           {he.watchlist.keep}
         </Button>
       </div>
@@ -288,14 +322,21 @@ function RowControls({ symbol, index, symbols }: { symbol: string; index: number
         <Button variant="ghost" size="sm" aria-label={he.watchlist.moveDown(symbol)} disabled={busy || last} onClick={() => move(1)}>
           ↓
         </Button>
-        <Button variant="ghost" size="sm" aria-label={he.watchlist.removeSymbol(symbol)} disabled={busy} onClick={() => setConfirming(true)}>
+        <Button
+          ref={removeButton}
+          variant="ghost"
+          size="sm"
+          aria-label={he.watchlist.removeSymbol(symbol)}
+          disabled={busy}
+          onClick={() => setConfirming(true)}
+        >
           {he.watchlist.remove}
         </Button>
       </div>
       <div className="flex justify-end sm:hidden">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" aria-label={he.watchlist.actionsFor(symbol)} disabled={busy}>
+            <Button ref={menuTrigger} variant="ghost" size="sm" aria-label={he.watchlist.actionsFor(symbol)} disabled={busy}>
               <span aria-hidden>⋯</span>
             </Button>
           </DropdownMenuTrigger>

@@ -8,7 +8,7 @@ import { English, Ltr } from "@/components/ui/bidi"
 import { Empty, LoadError, Loading } from "@/components/features/common/query-states"
 import { ApiError } from "@/lib/api/client"
 import { actionMarkers, priceSeries, rangeChange, scorePoints, type PriceSeries, type ScorePoint } from "@/lib/charts"
-import { formatCurrency, formatPercent } from "@/lib/format"
+import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
 import { usePrices, useScoreHistory } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
 import { readThemeColors, type ThemeColors } from "@/lib/hooks/use-theme-colors"
@@ -52,7 +52,14 @@ export function PriceChart({ symbol }: { symbol: string }) {
             {he.price.title}
           </h2>
           {last && (
-            <Ltr className="font-mono text-lg">{formatCurrency(last.close)}</Ltr>
+            <span>
+              <Ltr className="font-mono text-lg">{formatCurrency(last.close)}</Ltr>{" "}
+              {/* The stock page's header has a stored price too: each one says its day */}
+              <span className="whitespace-nowrap text-sm text-muted">
+                {he.common.asOf}
+                <Ltr className="font-mono">{formatDate(last.date)}</Ltr>
+              </span>
+            </span>
           )}
           {change !== null && (
             <span className="text-sm text-muted">
@@ -66,6 +73,8 @@ export function PriceChart({ symbol }: { symbol: string }) {
             <button
               key={r}
               type="button"
+              // The group runs oldest-first from the left; each label is still Hebrew ("3 חודשים")
+              dir="rtl"
               aria-pressed={r === range}
               onClick={() => setRange(r)}
               className={cn(

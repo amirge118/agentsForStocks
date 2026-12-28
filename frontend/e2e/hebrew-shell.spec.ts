@@ -1,34 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
 import { overview, recommendation } from "../src/test/fixtures"
+import { sidewaysOverflow, violations } from "./checks"
 import { agents, API, json, mockApi, openRoute, ROUTES } from "./routes"
-
-/** axe-core is in the tree through eslint-plugin-jsx-a11y; no dependency of its own. */
-const AXE = require.resolve("axe-core/axe.min.js")
-
-interface Violation {
-  id: string
-  impact: string | null
-  nodes: { target: string[] }[]
-}
-
-/** The serious and critical axe violations, one readable line each. */
-async function violations(page: Page): Promise<string[]> {
-  await page.addScriptTag({ path: AXE })
-  const found = await page.evaluate(async () => {
-    const axe = (window as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe
-    return (await axe.run()).violations
-  })
-  return (found as Violation[])
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)
-}
-
-/** How far the page would scroll sideways. The app clips x on html and body, so lift that to measure. */
-async function sidewaysOverflow(page: Page): Promise<number> {
-  await page.addStyleTag({ content: "html, body { overflow-x: visible !important; }" })
-  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-}
 
 const WIDTHS = [
   { width: 1280, height: 800 },
@@ -65,7 +39,7 @@ for (const [action, signal] of [["SELL", "bearish"], ["HOLD", "neutral"]] as con
     )
     await page.route(`${API}/symbols/AAPL/recommendation`, (route) => json(route, rec))
 
-    for (const route of ["/", "/symbols/AAPL", "/symbols/AAPL/story"]) {
+    for (const route of ["/", "/symbols/AAPL", "/symbols/AAPL/details", "/symbols/AAPL/story"]) {
       await openRoute(page, route, () => page.getByText(action, { exact: true }).first())
       expect(await violations(page), route).toEqual([])
     }
@@ -93,11 +67,12 @@ test("loading, error and empty states are accessible too", async ({ page }) => {
 
 test("figures keep their minus on the left, and time runs left to right", async ({ page }) => {
   await mockApi(page)
-  await page.goto("/symbols/AAPL")
+  await page.goto("/symbols/AAPL/details")
   const figure = page.getByRole("table", { name: "פירוט לפי סוכן" }).locator("bdi", { hasText: "-6.0" })
   await expect(figure).toHaveAttribute("dir", "ltr")
-  await expect(page.getByTestId("price-chart")).toHaveCSS("direction", "ltr")
   await expect(page.getByRole("group", { name: /^ציון מ:/ })).toHaveCSS("direction", "ltr")
+  await page.goto("/symbols/AAPL")
+  await expect(page.getByTestId("price-chart")).toHaveCSS("direction", "ltr")
 })
 
 test("the first tab stop skips to the content", async ({ page }) => {

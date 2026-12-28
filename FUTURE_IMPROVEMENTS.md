@@ -195,6 +195,9 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Links and summaries under 24px high outside the stock page (axe target size) [PRIORITY: LOW]
 - [ ] Make the "story keeps a running score" E2E test independent of timing: it fails now and then on a loaded machine [PRIORITY: LOW]
 - [ ] A saved layout of the regular stock page per stock or per sector, not one for all (T-43) [PRIORITY: LOW]
+- [ ] Stock page: "who said it" reads the last 200 stored results, so an agent whose newest row is older drops out [PRIORITY: LOW]
+- [ ] Price chart: the library's logo link is a small touch target [PRIORITY: LOW]
+- [ ] Stock page: show filing news for a stock that was never analysed [PRIORITY: LOW]
 - [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
 - [ ] Try stratgen-skill in an isolated throwaway project, for timing rules on long-history symbols only: `docs/plans/verification-lab.md` [PRIORITY: LOW]
 - [ ] Real login (OIDC / NextAuth) instead of Basic auth once there is more than one user [PRIORITY: MED]
@@ -213,6 +216,9 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Move the watchlist and recommendation card onto the shared query states [PRIORITY: LOW]
 - [ ] Run Hallmark's rendered sloplint (`--render --url`) in CI (needs puppeteer-core + Chrome) [PRIORITY: LOW]
 - [ ] Redis task queue (Celery or ARQ) if APScheduler proves insufficient [PRIORITY: LOW]
+- [ ] Stock page: the employees figure of DESIGN 2.3, once `/explanations` returns it [PRIORITY: LOW]
+- [ ] Draw the call without gain/loss colour outside the stock page too: watchlist badge, agents' details, story (DESIGN decision 5) [PRIORITY: LOW]
+- [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
 
 ## Done
 - [x] Alembic migrations; Dockerfiles (API / worker / migrations / Next standalone), full Compose stack + CI smoke test

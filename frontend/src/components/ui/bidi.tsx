@@ -17,8 +17,8 @@ export function Ltr({ children, className }: { children: ReactNode; className?: 
   )
 }
 
-/** A signed number. A hyphen after a letter is a Hebrew prefix ("ב-3"), not a minus. */
-const SIGNED = /((?<!\p{L})[+-]\d+(?:[.,]\d+)*%?)/u
+/** A signed number. A hyphen after a letter is a Hebrew prefix ("ב-3") and after a digit a range ("0-40%"), not a minus. */
+const SIGNED = /((?<![\p{L}\d])[+-]\d+(?:[.,]\d+)*%?)/u
 
 /** A Hebrew sentence that arrives already filled in: each signed number keeps its sign on its left. */
 export function SignedFigures({ text }: { text: string }) {
@@ -50,12 +50,15 @@ export function OriginalMark({ by, className }: { by?: Author; className?: strin
   )
 }
 
-/** A block of original English from a model or a provider: marked, and set left to right. */
+/**
+ * A block of original English from a model or a provider: marked, and set left to right.
+ * wrap-anywhere, not break-words: only it lets a w-fit box shrink below a very long word.
+ */
 export function Original({ children, by, className }: { children: ReactNode; by?: Author; className?: string }) {
   return (
     <div className="space-y-1">
       <OriginalMark by={by} />
-      <div lang="en" dir="ltr" className={cn("w-fit max-w-[70ch] text-sm text-ink-2", className)}>
+      <div lang="en" dir="ltr" className={cn("w-fit max-w-[70ch] wrap-anywhere text-sm text-ink-2", className)}>
         {children}
       </div>
     </div>

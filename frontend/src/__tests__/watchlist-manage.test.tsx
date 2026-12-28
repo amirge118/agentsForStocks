@@ -13,6 +13,7 @@ function symbols(over: Partial<SymbolRepository> = {}): SymbolRepository {
   return {
     getAll: async () => overview,
     getRecommendation: jest.fn(),
+    getExplanations: jest.fn(),
     getResults: async () => [],
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),
@@ -88,13 +89,29 @@ describe("WatchlistTable controls", () => {
     renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
 
     await userEvent.click(await screen.findByRole("button", { name: "הסרה של AAPL" }))
-    await userEvent.click(screen.getByRole("button", { name: "להשאיר" }))
+    const keep = screen.getByRole("button", { name: "להשאיר" })
+    await waitFor(() => expect(keep).toHaveFocus())
+    await userEvent.click(keep)
     expect(repo.remove).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "הסרה של AAPL" })).toHaveFocus()
 
     await userEvent.click(screen.getByRole("button", { name: "הסרה של AAPL" }))
     const row = screen.getByRole("row", { name: /AAPL/ })
     await userEvent.click(within(row).getByRole("button", { name: "הסרה של AAPL" }))
     await waitFor(() => expect(repo.remove).toHaveBeenCalledWith("AAPL"))
+  })
+
+  it("closes the remove question on Escape and gives focus back", async () => {
+    const repo = watchlist()
+    renderWithProviders(<WatchlistTable />, { symbols: symbols(), watchlist: repo })
+
+    await userEvent.click(await screen.findByRole("button", { name: "הסרה של AAPL" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "להשאיר" })).toHaveFocus())
+    await userEvent.keyboard("{Escape}")
+
+    expect(screen.queryByRole("button", { name: "להשאיר" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "הסרה של AAPL" })).toHaveFocus()
+    expect(repo.remove).not.toHaveBeenCalled()
   })
 
   it("toasts when a reorder fails", async () => {
