@@ -31,6 +31,16 @@ test("the agents' details show the verdict, the charts and one panel per analyst
   await expect(page.getByRole("group", { name: /^ציון מ: -20\.0/ })).toBeVisible()
 })
 
+test("hovering a score contribution highlights its row without an outline", async ({ page }) => {
+  await mockApi(page)
+  await page.goto("/symbols/AAPL/details")
+  const chart = page.getByRole("group", { name: /^תרומות/ })
+  await chart.locator(".recharts-surface").hover()
+
+  // recharts' own default is a light grey stroke, which is not one of our tokens
+  await expect(chart.locator(".recharts-tooltip-cursor")).toHaveAttribute("stroke", "none")
+})
+
 test("the stock page's price chart keeps its range in the address", async ({ page }) => {
   await mockApi(page)
   await page.goto("/symbols/AAPL")

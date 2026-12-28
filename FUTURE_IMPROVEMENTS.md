@@ -190,6 +190,8 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Optional LLM second-pass compliance review for subtler issues (cherry-picking, unbalanced framing) [PRIORITY: LOW]
 
 ### API & frontend
+- [ ] The score-contribution chart's tooltip value is black on the dark tooltip (recharts takes the item colour from the series, and each bar is coloured per cell): set `itemStyle` to a token [MEDIUM]
+- [ ] `npm audit` still reports dev-only findings with no Dependabot alert (`parse5` through jsdom, `semver` 6, `ws` 8): check for a lockfile-only update [LOW]
 - [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
 - [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
 - [ ] Stock page: say why a price is missing; show the mock's caution line under the raw valuation figures; 44px for their summary (T-41) [PRIORITY: LOW]

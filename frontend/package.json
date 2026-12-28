@@ -55,6 +55,10 @@
     "postcss": "$postcss",
     "openapi-typescript": {
       "typescript": "$typescript"
+    },
+    "glob": "14.0.9",
+    "test-exclude": {
+      "minimatch": "11.0.23"
     }
   }
 }
