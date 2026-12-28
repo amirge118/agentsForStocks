@@ -732,6 +732,132 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "InventoryBlockOut": {
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "data_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the run that produced the data (for a reused result, the original); None when missing",
+            "title": "Data Date"
+          },
+          "figures": {
+            "description": "Its fields in the agent's stored result (dot paths)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "id": {
+            "description": "Stable block id, <agent>.<name>",
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "description": "The page question it belongs to, as in /explanations",
+            "title": "Question",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "provider_returned_nothing",
+                  "not_in_plan",
+                  "not_relevant",
+                  "not_run",
+                  "not_run_since_added",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when missing",
+            "title": "Reason"
+          },
+          "reason_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reason in Hebrew",
+            "title": "Reason Text"
+          },
+          "status": {
+            "enum": [
+              "shown",
+              "stored_not_shown",
+              "fetched_not_stored",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "question",
+          "agent",
+          "figures",
+          "status",
+          "reason",
+          "reason_text",
+          "data_date"
+        ],
+        "title": "InventoryBlockOut",
+        "type": "object"
+      },
+      "InventoryOut": {
+        "description": "Every block of information about one stock and where it is, computed when read.",
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryBlockOut"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "run_date": {
+            "format": "date",
+            "title": "Run Date",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "run_date",
+          "blocks"
+        ],
+        "title": "InventoryOut",
+        "type": "object"
+      },
       "LLMCallOut": {
         "description": "One request to the model, with the exact text sent and received (when captured).",
         "properties": {
@@ -3879,6 +4005,55 @@
           }
         ],
         "summary": "Get Filing News",
+        "tags": [
+          "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/{symbol}/inventory": {
+      "get": {
+        "operationId": "get_inventory_api_v1_symbols__symbol__inventory_get",
+        "parameters": [
+          {
+            "description": "Ticker, e.g. AAPL or BRK.B",
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "description": "Ticker, e.g. AAPL or BRK.B",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Inventory",
         "tags": [
           "symbols"
         ]

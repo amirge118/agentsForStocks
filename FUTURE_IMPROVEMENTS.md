@@ -220,6 +220,8 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Stock page: the employees figure of DESIGN 2.3, once `/explanations` returns it [PRIORITY: LOW]
 - [ ] Draw the call without gain/loss colour outside the stock page too: watchlist badge, agents' details, story (DESIGN decision 5) [PRIORITY: LOW]
 - [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
+- [ ] Inventory: record at run time why an input came back empty (HTTP 402 or no data); "not in the plan" is now inferred from the configured FMP limits and only for 13F ownership [PRIORITY: LOW]
+- [ ] Data inventory: give reasons for "nothing to review yet" (outcome_review) and "the model was unavailable" (market scan); both now read "reason unknown" [LOW]
 
 ## Done
 - [x] Alembic migrations; Dockerfiles (API / worker / migrations / Next standalone), full Compose stack + CI smoke test

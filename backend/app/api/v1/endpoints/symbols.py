@@ -3,6 +3,7 @@ Symbol endpoints:
   GET /symbols                          — watchlist with each symbol's latest recommendation
   GET /symbols/{symbol}/recommendation  — latest recommendation for one symbol
   GET /symbols/{symbol}/explanations    — Hebrew sentences over the latest stored results
+  GET /symbols/{symbol}/inventory       — every block of information and where it is
   GET /symbols/{symbol}/results         — stored agent results (filter by agent / date)
   GET /symbols/{symbol}/prices          — daily OHLCV + SMA20/50 + RSI14 for the price chart
   GET /symbols/{symbol}/outcomes        — how past recommendations turned out (track record)
@@ -21,15 +22,18 @@ from app.container import Container
 from app.core.clock import market_today
 from app.domain.explanations.page import explain_symbol
 from app.domain.explanations.questions import StoredResult
+from app.domain.inventory.status import stock_inventory
 from app.domain.outcomes import evidence, independent_calls
 from app.domain.price_chart import fetch_period, price_bars
 from app.providers.errors import ProviderError
+from app.providers.fmp import FREE_PLAN_MAX_LIMIT
 from app.repositories.agent_results import AgentResultRepository
 from app.repositories.decision_outcomes import DecisionOutcomeRepository
 from app.repositories.watchlist import WatchlistRepository
 from app.schemas.api import (
     AgentResultOut,
     ExplanationsOut,
+    InventoryOut,
     OutcomeCallOut,
     PriceBarOut,
     PriceHistory,
@@ -43,6 +47,9 @@ from app.schemas.api import (
 router = APIRouter(prefix="/symbols", tags=["symbols"])
 
 _RECOMMENDATION = "recommendation"
+_OUTCOME_REVIEW = "outcome_review"
+# The rows the stock page loads (frontend useAgentResults: GET /results?limit=200)
+_PAGE_ROWS = 200
 
 
 @router.get("", response_model=list[SymbolOverview])
@@ -84,6 +91,40 @@ async def get_explanations(
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No analysis for {symbol} yet")
     stored = {name: StoredResult(row.run_date, row.result_json) for name, row in rows.items()}
     return ExplanationsOut.model_validate(explain_symbol(symbol, stored, market_today()))
+
+
+@router.get("/{symbol}/inventory", response_model=InventoryOut)
+async def get_inventory(
+    symbol: str = Depends(symbol_param),
+    container: Container = Depends(get_container),
+    session: AsyncSession = Depends(get_session),
+) -> InventoryOut:
+    repo = AgentResultRepository(session)
+    rows = await repo.latest_per_agent(symbol)
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"No analysis for {symbol} yet")
+    stored = {name: StoredResult(row.run_date, row.result_json) for name, row in rows.items()}
+    # What the page sees: its own window of rows, newest first
+    page: dict[str, StoredResult] = {}
+    lesson: StoredResult | None = None
+    for row in await repo.list_for_symbol(symbol, limit=_PAGE_ROWS):
+        seen = StoredResult(row.run_date, row.result_json)
+        page.setdefault(row.agent_type, seen)
+        lessons = isinstance(row.result_json, dict) and row.result_json.get("lessons")
+        if row.agent_type == _OUTCOME_REVIEW and lesson is None and lessons:
+            lesson = seen
+    if lesson:
+        page[_OUTCOME_REVIEW] = lesson
+    inventory = stock_inventory(
+        symbol,
+        stored,
+        page,
+        market_today(),
+        company_only=container.registry.company_only(),
+        # FMP's free plan stops `earnings` at 5 rows; a paid plan raises the limit
+        free_plan=container.settings.fmp_earnings_limit <= FREE_PLAN_MAX_LIMIT,
+    )
+    return InventoryOut.model_validate(inventory)
 
 
 @router.get("/{symbol}/results", response_model=list[AgentResultOut])

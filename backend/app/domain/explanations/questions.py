@@ -53,6 +53,11 @@ class StoredResult:
     run_date: date
     result: Mapping[str, Any]
 
+    def __post_init__(self) -> None:
+        # A row that isn't an object at all reads as an empty result
+        if not isinstance(self.result, Mapping):
+            object.__setattr__(self, "result", {})
+
     @property
     def data_date(self) -> date:
         """The day it was really produced: a reused result is a copy of an older one."""

@@ -396,7 +396,7 @@ erDiagram
 
 | טבלה | קריאה ב-API | כתיבה ב-API |
 |---|---|---|
-| `agent_results` | `GET /symbols`, `/symbols/{s}/recommendation`, `/symbols/{s}/results` | אין (רק ה-pipeline) |
+| `agent_results` | `GET /symbols`, `/symbols/{s}/recommendation`, `/symbols/{s}/results`, `/symbols/{s}/inventory` | אין (רק ה-pipeline) |
 | `agent_runs` | `GET /runs` | עקיף: `POST /pipeline/runs` |
 | `llm_calls` | `GET /llm/usage`, `/llm/calls`, `/runs/{id}/llm-calls`, `/llm/providers` | אין |
 | `decision_outcomes` | `GET /outcomes/track-record`, `/symbols/{s}/outcomes` | אין |
@@ -431,6 +431,7 @@ erDiagram
 | `GET /symbols` | | `SymbolOverview[]` | | `endpoints/symbols.py:41` |
 | `GET /symbols/{symbol}/recommendation` | symbol מאומת | `Recommendation` | 404, 422 | `endpoints/symbols.py:58` |
 | `GET /symbols/{symbol}/results` | | `AgentResultOut[]` | 422 | `endpoints/symbols.py:70` |
+| `GET /symbols/{symbol}/inventory` | | `InventoryOut`: כל בלוק מידע עם סטטוס, סיבה ותאריך (T-40) | 404, 422 | `endpoints/symbols.py`, `domain/inventory/` |
 | `GET /symbols/{symbol}/prices` | `range=1M\|3M\|6M\|1Y` | `PriceHistory` | 502 ספק לא זמין | `endpoints/symbols.py:87-107` |
 | `GET /symbols/{symbol}/outcomes` | | `SymbolTrackRecord` | | `endpoints/symbols.py:110` |
 | `GET /runs` | `symbol, run_date, status, pipeline_run_id, hide_skipped, limit≤1000` | `AgentRunOut[]` | 422 | `endpoints/runs.py:24-49` |
