@@ -118,7 +118,7 @@ flowchart TB
 | `backend/app/observability/` | OpenTelemetry ומטריקות | `CLAUDE.md:145-146` |
 | `backend/app/ops/`, `backend/scripts/` | preflight, verify, agent card, דוחות, הרצה ידנית | `CLAUDE.md:39-81` |
 | `backend/evals/` | harness ל-evals של פרומפטים, מודלים ו-skills | `CLAUDE.md:154-155` |
-| `backend/alembic/versions/` | 11 migrations (`0001`-`0011`) | `backend/alembic/versions/` |
+| `backend/alembic/versions/` | 13 migrations (`0001`-`0013`) | `backend/alembic/versions/` |
 | `frontend/src/app/` | דפים (App Router) ו-proxy `/api/backend` | `frontend/src/app/` |
 | `frontend/src/lib/` | `api/client.ts` (המקום היחיד עם `fetch`), repositories, hooks, `server/env.ts` | `frontend/src/lib/api/client.ts:1-8` |
 | `frontend/src/types/` | `openapi.d.ts` (נוצר) ו-`api.ts` (Zod) | `CLAUDE.md:131-132` |
@@ -342,6 +342,10 @@ erDiagram
         string sector PK
         numeric target_pct
     }
+    page_layouts {
+        string page PK
+        json blocks
+    }
     claims {
         string id PK
         string symbol
@@ -377,6 +381,7 @@ erDiagram
 | `daily_closes` | מחיר סגירה של יום שנגמר, נשמר פעם אחת | (`symbol`, `day`) | שכבת הנתונים של הפורטפוליו | לצמיתות | `0010` |
 | `sector_targets` | יעד אחוז לכל סקטור | `sector` | API portfolio | לצמיתות | `0011` |
 | `claims` | הנחה אחת שאפשר לבדוק מאחורי תוצאה. נכתבת פעם אחת ומוכרעת פעם אחת | `uq_claim_symbol_agent_type_date` | `AgentRunner` אחרי שמירת התוצאה (`ClaimRepository.add`), והכרעה ב-`resolve` (T-46) | לצמיתות | `0012` |
+| `page_layouts` | סדר הבלוקים של הדף הרגיל (T-43). אין שורה: ברירת המחדל מהקוד (`domain/inventory/layout.py`) | `page` | API layouts (upsert, הכתיבה האחרונה קובעת) | עד `DELETE` | `0013` |
 
 ב-Postgres, triggers מהמיגרציה `0012` חוסמים כל מחיקה, `TRUNCATE` וכל עדכון ב-`claims`, חוץ ממעבר אחד מ-`open` לסטטוס סופי שנוגע רק בעמודות ההכרעה. טבלאות שנבנות ב-`create_all` (בדיקות) הן בלי ה-triggers. כללי הכתיבה נמצאים ב-[ADR-0001](adr/0001-information-site-data.md) סעיף 1.
 
@@ -405,6 +410,7 @@ erDiagram
 | `sector_targets` | `GET /portfolio/exposure` | `PUT /portfolio/sector-targets` |
 | `daily_closes`, `provider_calls`, `job_runs`, `llm_replies` | עקיף בלבד (`/health`, חישובי פורטפוליו) | אין |
 | `claims` | אין עדיין (T-46) | אין |
+| `page_layouts` | `GET /layouts/stock`, `/symbols/{s}/inventory` | `PUT`, `DELETE /layouts/stock` |
 
 ### 7.4 טבלאות מתוכננות (עוד לא קיימות)
 
@@ -412,7 +418,6 @@ erDiagram
 
 | טבלה | מטרה | מפתח / ייחודיות | נכתבת על ידי | קריאה ב-API | כתיבה ב-API | משימה |
 |---|---|---|---|---|---|---|
-| `page_layouts` | סדר הבלוקים של הדף הרגיל. אין שורה: ברירת המחדל מהקוד | `page` | API | `GET /layouts/stock` | `PUT`, `DELETE /layouts/stock` | T-43 |
 | `symbol_classifications` | תיקוני סקטור ונישה של המשתמש, לתצוגה בלבד | `symbol` | API | `GET /classifications` | `PUT`, `DELETE /symbols/{s}/classification` | T-45 |
 | `experiments` | רישום ניסוי מראש ותוצאת התקופה השמורה, שנפתחת פעם אחת (trigger ב-Postgres) | `id` | פקודת CLI | מספר הקריאות בלבד עד הפתיחה | אין | T-47 |
 
@@ -432,6 +437,9 @@ erDiagram
 | `GET /symbols/{symbol}/recommendation` | symbol מאומת | `Recommendation` | 404, 422 | `endpoints/symbols.py:58` |
 | `GET /symbols/{symbol}/results` | | `AgentResultOut[]` | 422 | `endpoints/symbols.py:70` |
 | `GET /symbols/{symbol}/inventory` | | `InventoryOut`: כל בלוק מידע עם סטטוס, סיבה ותאריך (T-40) | 404, 422 | `endpoints/symbols.py`, `domain/inventory/` |
+| `GET /layouts/stock` | | `LayoutOut {blocks, is_default}` | | `endpoints/layouts.py`, `domain/inventory/layout.py` |
+| `PUT /layouts/stock` | `{blocks}`: עד 100 מזהים, כל אחד פעם אחת, גוף עד 16KB | `LayoutOut` | 413, 422 | `endpoints/layouts.py` |
+| `DELETE /layouts/stock` | | 204 | | `endpoints/layouts.py` |
 | `GET /symbols/{symbol}/prices` | `range=1M\|3M\|6M\|1Y` | `PriceHistory` | 502 ספק לא זמין | `endpoints/symbols.py:87-107` |
 | `GET /symbols/{symbol}/outcomes` | | `SymbolTrackRecord` | | `endpoints/symbols.py:110` |
 | `GET /runs` | `symbol, run_date, status, pipeline_run_id, hide_skipped, limit≤1000` | `AgentRunOut[]` | 422 | `endpoints/runs.py:24-49` |

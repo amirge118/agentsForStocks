@@ -198,6 +198,9 @@ def _view(agent: str, question: str, title: str) -> Block:
     )
 
 
+# Old id → new id. A saved layout (domain/inventory/layout.py) keeps working after a rename
+RENAMED: Mapping[str, str] = {}
+
 BLOCKS: tuple[Block, ...] = (
     # 1. What does the company do?
     Block(

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.repositories.agent_results import AgentResultRepository
 from app.repositories.llm_calls import LLMCallRepository
+from app.repositories.page_layouts import PageLayoutRepository
 from app.repositories.provider_calls import ProviderCallRepository
 from app.repositories.watchlist import WatchlistRepository
 from tests.ci_guard import POSTGRES_SKIP_REASON
@@ -75,11 +76,12 @@ async def test_migrations_create_the_expected_schema(pg_session_factory) -> None
             "daily_closes",
             "sector_targets",
             "claims",
+            "page_layouts",
             "alembic_version",
         }
         assert expected <= set(tables)
         version = (await session.execute(text("select version_num from alembic_version"))).scalar()
-        assert version == "0012"
+        assert version == "0013"
         columns = await conn.run_sync(lambda c: inspect(c).get_columns("llm_calls"))
         assert "provider" in {col["name"] for col in columns}
 
@@ -95,6 +97,15 @@ async def test_watchlist_is_seeded_once_and_editable_on_postgres(pg_session_fact
         await session.commit()
     async with pg_session_factory() as session:
         assert await WatchlistRepository(session).symbols() == ["NVDA", "AAPL"]
+
+
+async def test_the_last_layout_write_wins_on_postgres(pg_session_factory) -> None:
+    for blocks in (["risk.beta"], ["risk.debt", "risk.beta"]):
+        async with pg_session_factory() as session:
+            await PageLayoutRepository(session).save("stock", blocks)
+            await session.commit()
+    async with pg_session_factory() as session:
+        assert await PageLayoutRepository(session).blocks("stock") == ["risk.debt", "risk.beta"]
 
 
 async def test_upsert_on_postgres_is_idempotent(pg_session_factory) -> None:

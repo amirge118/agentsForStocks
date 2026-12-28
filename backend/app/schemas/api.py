@@ -4,13 +4,20 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from app.agents.recommendation import ComplianceView, ContributionView, RecommendationResult
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
 from app.domain.explanations.call import CallExplanation, explain_call
 from app.domain.explanations.sentence import Sentence, number
+from app.domain.inventory.layout import MAX_BLOCKS, MAX_ID_LENGTH, Drawing
 from app.domain.inventory.status import Reason, Status
 from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
 from app.domain.portfolio import Kind
@@ -154,6 +161,11 @@ class InventoryBlockOut(BaseModel):
         description="Of the run that produced the data (for a reused result, the original); "
         "None when missing"
     )
+    drawing: Drawing = Field(
+        description="How the regular page draws it. fixed: always there; native: its own "
+        "form, part of the default layout; card: once added; none: never stored, can't be added"
+    )
+    sentences: list[str] = Field(description="The /explanations sentence ids that are this block")
 
 
 class InventoryOut(BaseModel):
@@ -164,6 +176,25 @@ class InventoryOut(BaseModel):
     symbol: str
     run_date: date
     blocks: list[InventoryBlockOut]
+
+
+class LayoutOut(BaseModel):
+    """The blocks on the regular stock page, in order. Fixed blocks aren't listed."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    blocks: list[str]
+    is_default: bool
+
+
+class LayoutUpdate(BaseModel):
+    """The whole new list; each id at most once."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    blocks: list[Annotated[str, StringConstraints(max_length=MAX_ID_LENGTH)]] = Field(
+        max_length=MAX_BLOCKS, examples=[["moat.gross_margin", "earnings.reaction"]]
+    )
 
 
 class PriceBarOut(BaseModel):

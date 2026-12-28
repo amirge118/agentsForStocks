@@ -9,6 +9,7 @@ from app.models.decision_outcome import DecisionOutcome
 from app.models.job_run import JobRun
 from app.models.llm_call import LLMCall
 from app.models.llm_reply import LLMReply
+from app.models.page_layout import PageLayout
 from app.models.portfolio_transaction import PortfolioTransaction
 from app.models.provider_call import ProviderCall
 from app.models.sector_target import SectorTarget
@@ -24,6 +25,7 @@ __all__ = [
     "JobRun",
     "LLMCall",
     "LLMReply",
+    "PageLayout",
     "PortfolioTransaction",
     "ProviderCall",
     "SectorTarget",
