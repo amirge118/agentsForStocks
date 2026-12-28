@@ -3,7 +3,7 @@
 #   Knowledge layer:      pip install -r requirements-knowledge.txt  (only with OPENVIKING_ENABLED=true)
 
 # Web framework — starlette pinned explicitly: versions < 1.3.1 have known vulnerabilities
-fastapi==0.168.4
+fastapi==0.168.5
 starlette==1.11.2
 uvicorn[standard]==0.58.0
 httpx==0.29.0
