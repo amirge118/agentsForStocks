@@ -1,20 +1,24 @@
 import { AgentErrorBoundary } from "@/components/features/agents/agent-error-boundary"
 import { AgentsTable } from "@/components/features/agents/agents-table"
+import { English } from "@/components/ui/bidi"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { he } from "@/lib/i18n/he"
 
 export default function AgentsPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Agents</CardTitle>
+        <CardTitle>{he.agents.title}</CardTitle>
         <CardDescription>
-          Execution order, recommendation weight, and the model and skills each agent uses
-          (change them with AGENT_PROFILES). Between runs an agent&apos;s stored result is used, with no
-          data fetched and no model call (change how often with AGENT_REFRESH).
+          {he.agents.descriptionStart}
+          <English>AGENT_PROFILES</English>
+          {he.agents.descriptionMiddle}
+          <English>AGENT_REFRESH</English>
+          {he.agents.descriptionEnd}
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
-        <AgentErrorBoundary label="Agents">
+        <AgentErrorBoundary label={he.agents.what}>
           <AgentsTable />
         </AgentErrorBoundary>
       </CardContent>

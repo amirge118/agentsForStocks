@@ -3,11 +3,15 @@
 import Link from "next/link"
 import { useEffect, useRef, useState, type RefObject } from "react"
 
+import { ActionWord } from "@/components/features/stocks/action-word"
+import { Disclaimer } from "@/components/features/stocks/disclaimer"
+import { Ltr, Original, Term } from "@/components/ui/bidi"
 import { Empty, LoadError, Loading } from "@/components/features/common/query-states"
 import { ApiError } from "@/lib/api/client"
 import { consensus, runningScore, type RunningStep } from "@/lib/charts"
 import { formatConfidence, formatDate, formatScore, toneClasses } from "@/lib/format"
 import { useAgentResults, useAgents, useRecommendation } from "@/lib/hooks/queries"
+import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 import { BaseAgentResultSchema, type AgentResult } from "@/types/api"
 
@@ -31,20 +35,20 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
   const actCount = results.data ? results.data.size : 0
   const active = useActiveAct(articleRef, actCount)
 
-  if (rec.isPending || results.isPending) return <Loading label="Loading the analysis" className="h-[60vh]" />
+  if (rec.isPending || results.isPending) return <Loading label={he.story.loading} className="h-[60vh]" />
   if (rec.isError) {
     return rec.error instanceof ApiError && rec.error.status === 404 ? (
       <Empty>
-        No recommendation for {symbol} yet, so there is no story to tell.{" "}
-        <Link href={`/symbols/${symbol}`} className="text-ink underline decoration-rule-2 hover:text-accent">
-          Back to {symbol}
+        {he.story.noStory(symbol)}{" "}
+        <Link href={`/symbols/${symbol}`} className="text-ink underline decoration-control hover:text-accent">
+          {he.story.back} <Ltr>{symbol}</Ltr>
         </Link>
       </Empty>
     ) : (
-      <LoadError what="the recommendation" error={rec.error} />
+      <LoadError what={he.recommendation.what} error={rec.error} />
     )
   }
-  if (results.isError) return <LoadError what="the agent results" error={results.error} />
+  if (results.isError) return <LoadError what={he.panels.what} error={results.error} />
 
   const order = agents.data?.map((a) => a.name) ?? []
   const rank = (agent: string) => (order.indexOf(agent) === -1 ? order.length : order.indexOf(agent))
@@ -59,20 +63,22 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
   )
 
   return (
-    <article ref={articleRef} aria-label={`${symbol} analysis story`} className="story">
+    <article ref={articleRef} aria-label={he.story.label(symbol)} className="story">
       <div className="story-progress" aria-hidden />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-12">
         <div>
           <section data-act={-1} className="story-act flex min-h-[70vh] flex-col justify-center gap-6">
-            <p className="text-sm text-muted">As of {formatDate(v.run_date)}</p>
+            <p className="text-sm text-muted">
+              {he.common.asOf}
+              <Ltr>{formatDate(v.run_date)}</Ltr>
+            </p>
             <h1 className="max-w-[18ch] text-4xl leading-tight sm:text-6xl">
-              BUY, SELL or HOLD for <span className="font-mono">{symbol}</span>?
+              {he.story.question} <Ltr className="font-mono">{symbol}</Ltr>?
             </h1>
             <p className="max-w-prose text-lg text-ink-2">
-              {rows.length} analysts read the numbers, the filings and the news. Here is what each one found, one at a
-              time, before the verdict they add up to.
+              {he.story.intro(rows.length)}
             </p>
-            <p className="text-sm text-muted">Scroll to read on.</p>
+            <p className="text-sm text-muted">{he.story.scroll}</p>
           </section>
 
           {rows.map((row, i) => (
@@ -88,39 +94,42 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
 
           {counts.bullish > 0 && counts.bearish > 0 && (
             <section className="story-act flex min-h-[60vh] flex-col justify-center gap-4">
-              <h2 className="text-3xl">They don’t all agree.</h2>
+              <h2 className="text-3xl">{he.story.disagree}</h2>
               <p className="max-w-prose text-lg text-ink-2">
-                <span className="font-mono text-ok">{counts.bullish}</span> bullish,{" "}
-                <span className="font-mono text-bad">{counts.bearish}</span> bearish,{" "}
-                <span className="font-mono">{counts.neutral}</span> neutral. Each one counts by its weight and its
-                confidence, so the louder analysts are not always the ones that decide.
+                {he.names.signal("bullish")}: <span className="font-mono text-ok">{counts.bullish}</span>,{" "}
+                {he.names.signal("bearish")}: <span className="font-mono text-bad">{counts.bearish}</span>,{" "}
+                {he.names.signal("neutral")}: <span className="font-mono">{counts.neutral}</span>. {he.story.disagreeNote}
               </p>
             </section>
           )}
 
-          <section data-act={rows.length} aria-label="The verdict" className="story-act story-peak flex min-h-[90vh] flex-col justify-center gap-8">
-            <p className="text-sm text-muted">The verdict</p>
-            <p className={cn("font-mono text-7xl leading-none tracking-tight sm:text-9xl", ACTION_TONE[v.action ?? "HOLD"])}>
-              {v.action ?? "N/A"}
+          <section data-act={rows.length} aria-label={he.story.verdict} className="story-act story-peak flex min-h-[90vh] flex-col justify-center gap-8">
+            <p className="text-sm text-muted">{he.story.verdict}</p>
+            <p className={cn("text-7xl leading-none font-medium sm:text-9xl", ACTION_TONE[v.action ?? "HOLD"])}>
+              {v.action ? <ActionWord action={v.action} englishClassName="font-mono text-2xl sm:text-4xl" /> : he.common.notAvailable}
             </p>
             <div className="grid max-w-xl gap-6 sm:grid-cols-[auto_1fr] sm:items-end">
               <dl className="flex gap-8">
                 <div>
-                  <dt className="text-xs text-muted">Score</dt>
+                  <dt className="text-xs text-muted">{he.common.score}</dt>
                   <dd className="font-mono text-2xl">
-                    {v.weighted_score === null ? "N/A" : formatScore(v.weighted_score)}
+                    {v.weighted_score === null ? he.common.notAvailable : <Ltr>{formatScore(v.weighted_score)}</Ltr>}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted">Confidence</dt>
-                  <dd className="font-mono text-2xl">{formatConfidence(v.confidence)}</dd>
+                  <dt className="text-xs text-muted">
+                    <Term name="confidence" />
+                  </dt>
+                  <dd className="font-mono text-2xl">
+                    <Ltr>{formatConfidence(v.confidence)}</Ltr>
+                  </dd>
                 </div>
               </dl>
               {v.weighted_score !== null && <ScoreScale score={v.weighted_score} />}
             </div>
-            <CallWithReasoning explanation={v.explanation} reasoning={v.reasoning} className="text-lg" />
+            <CallWithReasoning explanation={v.explanation} reasoning={v.reasoning} className="text-base" />
             {v.risk_override_applied && v.explanation?.code !== "risk_cap" && (
-              <p className="max-w-prose text-sm text-bad">A high-confidence bearish risk signal capped this call.</p>
+              <p className="max-w-prose text-sm text-bad">{he.recommendation.riskOverride}</p>
             )}
           </section>
         </div>
@@ -130,12 +139,14 @@ export function AnalysisStory({ symbol }: { symbol: string }) {
       </div>
 
       <footer className="space-y-4 border-t border-rule py-10">
-        <p className="max-w-prose text-xs text-muted">{v.disclaimer}</p>
+        <div className="max-w-prose text-xs text-muted">
+          <Disclaimer text={v.disclaimer} />
+        </div>
         <Link
           href={`/symbols/${symbol}`}
-          className="inline-flex rounded-control border border-rule-2 bg-paper-2 px-4 py-2 text-sm hover:bg-paper-3"
+          className="inline-flex gap-1 rounded-control border border-control bg-paper-2 px-4 py-2 text-sm hover:bg-paper-3"
         >
-          See every figure for {symbol}
+          {he.story.seeAll} <Ltr>{symbol}</Ltr>
         </Link>
       </footer>
     </article>
@@ -146,32 +157,34 @@ type AnalystActProps = { row: AgentResult; index: number; total: number; step: R
 
 function AnalystAct({ row, index, total, step, showTotal }: AnalystActProps) {
   const base = BaseAgentResultSchema.safeParse(row.result)
-  const name = row.agent_type.replace(/_/g, " ")
+  const name = he.names.agent(row.agent_type)
   return (
-    <section data-act={index - 1} aria-label={`${name}, analyst ${index} of ${total}`} className="story-act flex min-h-[80vh] flex-col justify-center gap-6">
+    <section data-act={index - 1} aria-label={`${name}, ${he.story.analystOf(index, total)}`} className="story-act flex min-h-[80vh] flex-col justify-center gap-6">
       <p className="text-sm text-muted">
-        Analyst <span className="font-mono">{index}</span> of <span className="font-mono">{total}</span>
+        {he.story.analystOf(index, total)}
       </p>
-      <h2 className="text-3xl capitalize sm:text-4xl">{name}</h2>
+      <h2 className="text-3xl sm:text-4xl">{name}</h2>
       {base.success ? (
         <>
           <p className={cn("text-2xl", TONE[base.data.signal] ?? "text-muted")}>
-            <span className="capitalize">{base.data.signal}</span>{" "}
+            <span>{he.names.signal(base.data.signal)}</span>{" "}
             <span className="text-base text-muted">
-              <span className="font-mono">{formatConfidence(base.data.confidence)}</span> sure
+              {he.panels.sure} <Ltr className="font-mono">{formatConfidence(base.data.confidence)}</Ltr>
             </span>
           </p>
           <ScoreLine step={step} showTotal={showTotal} />
           <div className="flex max-w-xl flex-col gap-4 rounded-card border border-rule bg-paper-2 p-5 empty:hidden">
             <AgentDetail agent={row.agent_type} result={row.result} />
           </div>
-          <p className="max-w-prose text-lg text-ink-2">{base.data.reasoning}</p>
+          {base.data.reasoning && <Original by="model" className="text-base">{base.data.reasoning}</Original>}
           {(base.data.data_gaps?.length ?? 0) > 0 && (
-            <p className="text-sm text-muted">It worked without: {base.data.data_gaps!.join(", ")}.</p>
+            <p className="text-sm text-muted">
+              {he.story.without} {he.names.dataGaps(base.data.data_gaps!)}.
+            </p>
           )}
         </>
       ) : (
-        <p className="text-muted">This analyst’s result has an unexpected shape and can’t be shown.</p>
+        <p className="text-muted">{he.story.badShape}</p>
       )}
     </section>
   )
@@ -179,16 +192,16 @@ function AnalystAct({ row, index, total, step, showTotal }: AnalystActProps) {
 
 /** What this analyst did to the score, and where it stands after them. */
 function ScoreLine({ step, showTotal }: { step: RunningStep; showTotal: boolean }) {
-  if (step.contribution === null) return <p className="text-sm text-muted">Not counted in the score.</p>
+  if (step.contribution === null) return <p className="text-sm text-muted">{he.story.notCounted}</p>
   return (
     <p className="text-sm text-ink-2">
-      Counts{" "}
-      <span className={cn("rounded-chip px-1 font-mono", toneClasses(step.contribution))}>
+      {he.story.counts}{" "}
+      <Ltr className={cn("rounded-chip px-1 font-mono", toneClasses(step.contribution))}>
         {formatScore(step.contribution)}
-      </span>
+      </Ltr>
       {showTotal && (
         <>
-          ; the score is now <span className="font-mono text-ink">{formatScore(step.total)}</span>
+          , {he.story.scoreNow} <Ltr className="font-mono text-ink">{formatScore(step.total)}</Ltr>
         </>
       )}
       .
@@ -205,23 +218,23 @@ function RunningScoreAside({ steps, active }: { steps: RunningStep[]; active: nu
   const shown = Math.min(active, steps.length - 1)
   const total = shown < 0 ? 0 : steps[shown]!.total
   return (
-    <aside aria-label="Running score" className="hidden lg:block">
+    <aside aria-label={he.story.running} className="hidden lg:block">
       <div className="sticky top-20 mt-[15vh] space-y-4 rounded-card border border-rule bg-paper-2 p-4">
-        <p className="text-sm text-muted">Running score</p>
+        <p className="text-sm text-muted">{he.story.running}</p>
         <p aria-live="polite" className="font-mono text-3xl">
-          {formatScore(total)}
+          <Ltr>{formatScore(total)}</Ltr>
         </p>
-        <ScoreScale score={total} label="Running score" />
+        <ScoreScale score={total} label={he.story.running} />
         <ol className="space-y-1 text-sm">
           {steps.map((s, i) => (
             <li key={s.agent} className={cn("flex justify-between gap-2", i > shown ? "text-muted" : "text-ink-2")}>
-              <span className="capitalize">{s.agent.replace(/_/g, " ")}</span>
+              <span>{he.names.agent(s.agent)}</span>
               {i <= shown && (
                 s.contribution === null ? (
-                  <span className="text-muted">not counted</span>
+                  <span className="text-muted">{he.story.notCountedShort}</span>
                 ) : (
                   <span className={cn("rounded-chip px-1 font-mono", toneClasses(s.contribution))}>
-                    {formatScore(s.contribution)}
+                    <Ltr>{formatScore(s.contribution)}</Ltr>
                   </span>
                 )
               )}

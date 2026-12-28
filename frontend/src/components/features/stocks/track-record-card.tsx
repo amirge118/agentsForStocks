@@ -6,6 +6,7 @@ import { Empty, LoadError, Loading } from "@/components/features/common/query-st
 import { HorizonPicker } from "@/components/features/outcomes/horizon-picker"
 import { AlphaCell } from "@/components/features/outcomes/track-record-table"
 import { SignalText } from "@/components/features/stocks/signal-text"
+import { Ltr, Term } from "@/components/ui/bidi"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -26,6 +27,7 @@ import {
   formatTooFew,
 } from "@/lib/format"
 import { useSymbolOutcomes } from "@/lib/hooks/queries"
+import { he } from "@/lib/i18n/he"
 import type { Horizon } from "@/types/api"
 
 const SHOWN = 10
@@ -40,23 +42,22 @@ export function TrackRecordCard({ symbol }: { symbol: string }) {
     <Card>
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
         <div className="space-y-1.5">
-          <CardTitle>Track record</CardTitle>
+          <CardTitle>{he.outcomes.title}</CardTitle>
           <CardDescription>
-            Past recommendations for {symbol}, judged {horizon} trading days later against the
-            benchmark. Only calls whose windows don&apos;t overlap are counted.
+            {he.outcomes.cardStart(symbol, horizon)} <Term name="benchmark" />
+            {he.outcomes.cardEnd}
           </CardDescription>
         </div>
         <HorizonPicker value={horizon} onChange={setHorizon} />
       </CardHeader>
       <CardContent className="px-0">
         {isPending ? (
-          <Loading label="Loading track record" className="h-32" />
+          <Loading label={he.outcomes.loading} className="h-32" />
         ) : isError ? (
-          <LoadError what="the track record" error={error} />
+          <LoadError what={he.outcomes.what} error={error} />
         ) : data.calls.length === 0 ? (
           <Empty>
-            No settled calls yet ({data.pending} pending). Each one is judged once its window has
-            fully traded.
+            {he.outcomes.cardEmpty(data.pending)}
           </Empty>
         ) : (
           <div className="space-y-4">
@@ -65,53 +66,61 @@ export function TrackRecordCard({ symbol }: { symbol: string }) {
                 formatTooFew(data.overall)
               ) : (
                 <>
-                  Right on <strong className="font-medium">{data.overall.hits}</strong> of{" "}
-                  {formatCalls(data.overall.calls)} ({formatHitRate(data.overall.hit_rate)};{" "}
-                  {formatDailyRows(data.overall.daily_rows)}); following them captured{" "}
+                  {he.outcomes.rightOn}<strong className="font-medium">{data.overall.hits}</strong> {he.outcomes.outOf}{" "}
+                  {formatCalls(data.overall.calls)} (<Ltr>{formatHitRate(data.overall.hit_rate)}</Ltr>;{" "}
+                  {formatDailyRows(data.overall.daily_rows)}). {he.outcomes.followed} <Term name="alpha" />{" "}
                   <strong className="font-mono font-medium">
-                    {formatReturn(data.overall.mean_alpha_captured)}
+                    <Ltr>{formatReturn(data.overall.mean_alpha_captured)}</Ltr>
                   </strong>{" "}
-                  alpha per call.
+                  {he.outcomes.perCall}
                 </>
               )}{" "}
-              {data.pending} still pending.
+              {he.outcomes.stillPending} {data.pending}.
             </p>
-            <Table aria-label="Past recommendations">
+            <Table aria-label={he.outcomes.pastTable}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Decided</TableHead>
-                  <TableHead>Call</TableHead>
-                  <TableHead className="hidden text-right sm:table-cell">Confidence</TableHead>
-                  <TableHead className="hidden text-right sm:table-cell">Return</TableHead>
-                  <TableHead className="hidden text-right sm:table-cell">Benchmark</TableHead>
-                  <TableHead className="text-right">Alpha</TableHead>
-                  <TableHead className="text-right">Result</TableHead>
+                  <TableHead>{he.outcomes.decided}</TableHead>
+                  <TableHead>{he.outcomes.call}</TableHead>
+                  <TableHead className="hidden text-end sm:table-cell">
+                    <Term name="confidence" />
+                  </TableHead>
+                  <TableHead className="hidden text-end sm:table-cell">{he.outcomes.return}</TableHead>
+                  <TableHead className="hidden text-end sm:table-cell">
+                    <Term name="benchmark" />
+                  </TableHead>
+                  <TableHead className="text-end">
+                    <Term name="alpha" />
+                  </TableHead>
+                  <TableHead className="text-end">{he.outcomes.result}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="tabular-nums">
                 {data.calls.slice(0, showAll ? data.calls.length : SHOWN).map((c) => (
                   <TableRow key={c.decision_date}>
                     <TableCell className="whitespace-nowrap">
-                      {formatDate(c.decision_date)}
+                      <Ltr>{formatDate(c.decision_date)}</Ltr>
                       <span className={c.counted ? "block text-xs" : "block text-xs text-muted"}>
-                        {c.counted ? "Counted" : "Not counted"}
+                        {c.counted ? he.outcomes.counted : he.outcomes.notCounted}
                       </span>
                     </TableCell>
                     <TableCell>
                       <SignalText signal={c.signal} />
                     </TableCell>
-                    <TableCell className="hidden text-right sm:table-cell">
-                      {formatConfidence(c.confidence)}
+                    <TableCell className="hidden text-end sm:table-cell">
+                      <Ltr>{formatConfidence(c.confidence)}</Ltr>
                     </TableCell>
-                    <TableCell className="hidden text-right font-mono sm:table-cell">
-                      {formatReturn(c.raw_return)}
+                    <TableCell className="hidden text-end font-mono sm:table-cell">
+                      <Ltr>{formatReturn(c.raw_return)}</Ltr>
                     </TableCell>
-                    <TableCell className="hidden text-right font-mono sm:table-cell">
-                      {c.benchmark} {formatReturn(c.benchmark_return)}
+                    <TableCell className="hidden text-end font-mono sm:table-cell">
+                      <Ltr>
+                        {c.benchmark} {formatReturn(c.benchmark_return)}
+                      </Ltr>
                     </TableCell>
                     <AlphaCell value={c.alpha} />
-                    <TableCell className={c.hit ? "text-right text-ok" : "text-right text-bad"}>
-                      {c.hit ? "Right" : "Wrong"}
+                    <TableCell className={c.hit ? "text-end text-ok" : "text-end text-bad"}>
+                      {c.hit ? he.outcomes.hit : he.outcomes.miss}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -120,7 +129,7 @@ export function TrackRecordCard({ symbol }: { symbol: string }) {
             {data.calls.length > SHOWN && (
               <div className="px-6">
                 <Button size="sm" variant="outline" onClick={() => setShowAll(!showAll)}>
-                  {showAll ? `Show the newest ${SHOWN}` : `Show all ${data.calls.length} rows`}
+                  {showAll ? he.outcomes.newest(SHOWN) : he.outcomes.all(data.calls.length)}
                 </Button>
               </div>
             )}

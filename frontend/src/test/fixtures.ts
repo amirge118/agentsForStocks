@@ -25,7 +25,7 @@ export const recommendation: Recommendation = {
     score_action: "BUY",
     against_score: false,
     analysts_reported: 7,
-    text: "The score alone says BUY (+42.5). The call follows it.",
+    text: "לפי הציון לבדו, שהוא +42.5, הקריאה היא קנייה. זו גם הקריאה בפועל.",
   },
   reasoning: "Wide moat and accelerating services growth",
   summary: "RECOMMENDATION: BUY",
@@ -34,7 +34,8 @@ export const recommendation: Recommendation = {
   needs_review: [],
   risk_override_applied: false,
   compliance: { status: "pass", findings: [], original_reasoning: null },
-  disclaimer: "This is an automated analysis for informational purposes only and is not investment advice.",
+  disclaimer:
+    "This is an automated analysis for informational purposes only and is not investment advice. All investing involves risk, including possible loss of principal. Past performance is not a guarantee of future results.",
   agent_breakdown: [
     { agent: "moat", signal: "bullish", confidence: 80, weight: 15, contribution: 12, reasoning: "brand", needs_review: false },
     { agent: "risk", signal: "bearish", confidence: 40, weight: 15, contribution: -6, reasoning: "litigation", needs_review: false },
@@ -218,7 +219,7 @@ export const agentResults: AgentResult[] = [
   }),
   resultRow("moat", {
     ...base("bullish", 80, "Brand"),
-    data_gaps: ["edgar"],
+    data_gaps: ["business_text"],
     needs_review: ["model unavailable for 1 judgement: a rule-based fallback was used"],
     contract_violations: ["bullish without a moat"],
   }),

@@ -27,7 +27,7 @@ function repo(getAll: AgentRepository["getAll"]): AgentRepository {
 describe("AgentsTable", () => {
   it("shows a skeleton, then the error", async () => {
     const { unmount } = renderWithProviders(<AgentsTable />, { agents: repo(() => pending()) })
-    expect(screen.getByLabelText("Loading agents")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען סוכנים")).toBeInTheDocument()
     unmount()
     renderWithProviders(<AgentsTable />, { agents: repo(() => Promise.reject(new Error("down"))) })
     expect(await screen.findByRole("alert")).toHaveTextContent("down")
@@ -35,13 +35,13 @@ describe("AgentsTable", () => {
 
   it("lists each agent's weight, model and skills", async () => {
     renderWithProviders(<AgentsTable />, { agents: repo(async () => agents) })
-    const table = await screen.findByRole("table", { name: "Agents" })
+    const table = await screen.findByRole("table", { name: "סוכנים" })
     const rows = within(table).getAllByRole("row")
-    expect(rows[1]).toHaveTextContent("moat")
+    expect(rows[1]).toHaveTextContent("יתרון תחרותיmoat")
     expect(rows[1]).toHaveTextContent("15")
     expect(rows[1]).toHaveTextContent("moat evidence")
-    expect(rows[2]).toHaveTextContent("rule-based")
-    expect(rows[2]).toHaveTextContent("info")
+    expect(rows[2]).toHaveTextContent("לפי כללים")
+    expect(rows[2]).toHaveTextContent("להקשר בלבד")
     expect(rows[3]).toHaveTextContent("alt · flash-lite")
   })
 })

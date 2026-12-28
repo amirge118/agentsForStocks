@@ -3,6 +3,7 @@
 import { Empty, LoadError, Loading } from "@/components/features/common/query-states"
 import { useState } from "react"
 
+import { English, Ltr } from "@/components/ui/bidi"
 import { Button } from "@/components/ui/button"
 import {
   Table,
@@ -12,17 +13,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatCost, formatTokens } from "@/lib/format"
+import { formatCost, formatDate, formatTokens } from "@/lib/format"
 import { useLLMUsage } from "@/lib/hooks/queries"
+import { he } from "@/lib/i18n/he"
 import type { UsageGroup } from "@/types/api"
 
-const GROUPS: { value: UsageGroup; label: string }[] = [
-  { value: "agent", label: "Agent" },
-  { value: "model", label: "Model" },
-  { value: "provider", label: "Provider" },
-  { value: "day", label: "Day" },
-  { value: "prompt_version", label: "Prompt version" },
-]
+const GROUPS: UsageGroup[] = ["agent", "model", "provider", "day", "prompt_version"]
 const PERIODS = [1, 7, 30] as const
 
 /** Token and cost totals from the LLM ledger, grouped by agent / model / provider / day / prompt. */
@@ -33,16 +29,16 @@ export function UsageTable() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2 px-6" role="toolbar" aria-label="Usage filters">
+      <div className="flex flex-wrap items-center gap-2 px-6" role="toolbar" aria-label={he.usage.filters}>
         {GROUPS.map((g) => (
           <Button
-            key={g.value}
+            key={g}
             size="sm"
-            variant={g.value === groupBy ? "default" : "outline"}
-            aria-pressed={g.value === groupBy}
-            onClick={() => setGroupBy(g.value)}
+            variant={g === groupBy ? "default" : "outline"}
+            aria-pressed={g === groupBy}
+            onClick={() => setGroupBy(g)}
           >
-            {g.label}
+            {he.usage.groups[g]}
           </Button>
         ))}
         <span className="mx-2 h-5 w-px bg-rule" aria-hidden />
@@ -54,53 +50,55 @@ export function UsageTable() {
             aria-pressed={d === days}
             onClick={() => setDays(d)}
           >
-            {d === 1 ? "24h" : `${d}d`}
+            {he.usage.periods[d]}
           </Button>
         ))}
       </div>
       {isPending ? (
-        <Loading label="Loading usage" />
+        <Loading label={he.usage.loading} />
       ) : isError ? (
-        <LoadError what="usage" error={error} />
+        <LoadError what={he.usage.what} error={error} />
       ) : data.rows.length === 0 ? (
-        <Empty>No LLM calls in this period.</Empty>
+        <Empty>{he.usage.empty}</Empty>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-4 px-6 md:grid-cols-4" aria-label="Totals">
-            <Stat label="Calls" value={formatTokens(data.total_calls)} />
-            <Stat label="Input tokens" value={formatTokens(data.total_input_tokens)} />
-            <Stat label="Output tokens" value={formatTokens(data.total_output_tokens)} />
-            <Stat label="Cost" value={formatCost(data.total_cost_usd)} />
+          <dl className="grid grid-cols-2 gap-4 px-6 md:grid-cols-4" aria-label={he.usage.totals}>
+            <Stat label={he.usage.calls} value={formatTokens(data.total_calls)} />
+            <Stat label={he.usage.inputTokens} value={formatTokens(data.total_input_tokens)} />
+            <Stat label={he.usage.outputTokens} value={formatTokens(data.total_output_tokens)} />
+            <Stat label={he.common.cost} value={formatCost(data.total_cost_usd)} />
           </dl>
-          <Table aria-label="LLM usage">
+          <Table aria-label={he.usage.table}>
             <TableHeader>
               <TableRow>
-                <TableHead>{GROUPS.find((g) => g.value === groupBy)?.label}</TableHead>
-                <TableHead className="text-right">Calls</TableHead>
-                <TableHead className="text-right">Errors</TableHead>
-                <TableHead className="text-right">Input</TableHead>
-                <TableHead className="text-right">Output</TableHead>
-                <TableHead className="hidden text-right md:table-cell">Cache read</TableHead>
-                <TableHead className="text-right">Cost</TableHead>
-                <TableHead className="hidden text-right md:table-cell">Avg latency</TableHead>
+                <TableHead>{he.usage.groups[groupBy]}</TableHead>
+                <TableHead className="text-end">{he.usage.calls}</TableHead>
+                <TableHead className="text-end">{he.usage.errors}</TableHead>
+                <TableHead className="text-end">{he.llm.input}</TableHead>
+                <TableHead className="text-end">{he.llm.output}</TableHead>
+                <TableHead className="hidden text-end md:table-cell">{he.llm.cacheRead}</TableHead>
+                <TableHead className="text-end">{he.common.cost}</TableHead>
+                <TableHead className="hidden text-end md:table-cell">{he.usage.avgLatency}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="tabular-nums">
               {data.rows.map((row) => (
                 <TableRow key={row.key}>
-                  <TableCell className="font-mono">{row.key.replaceAll("_", " ")}</TableCell>
-                  <TableCell className="text-right">{row.calls}</TableCell>
-                  <TableCell className={row.errors ? "text-right text-bad" : "text-right"}>
+                  <TableCell className="font-mono">
+                    <RowKey value={row.key} group={groupBy} />
+                  </TableCell>
+                  <TableCell className="text-end">{row.calls}</TableCell>
+                  <TableCell className={row.errors ? "text-end text-bad" : "text-end"}>
                     {row.errors}
                   </TableCell>
-                  <TableCell className="text-right font-mono">{formatTokens(row.input_tokens)}</TableCell>
-                  <TableCell className="text-right font-mono">{formatTokens(row.output_tokens)}</TableCell>
-                  <TableCell className="hidden text-right font-mono md:table-cell">
-                    {formatTokens(row.cache_read_tokens)}
+                  <TableCell className="text-end font-mono"><Ltr>{formatTokens(row.input_tokens)}</Ltr></TableCell>
+                  <TableCell className="text-end font-mono"><Ltr>{formatTokens(row.output_tokens)}</Ltr></TableCell>
+                  <TableCell className="hidden text-end font-mono md:table-cell">
+                    <Ltr>{formatTokens(row.cache_read_tokens)}</Ltr>
                   </TableCell>
-                  <TableCell className="text-right font-mono">{formatCost(row.cost_usd)}</TableCell>
-                  <TableCell className="hidden text-right md:table-cell">
-                    {Math.round(row.avg_latency_ms)} ms
+                  <TableCell className="text-end font-mono"><Ltr>{formatCost(row.cost_usd)}</Ltr></TableCell>
+                  <TableCell className="hidden text-end md:table-cell">
+                    <Ltr>{Math.round(row.avg_latency_ms)} ms</Ltr>
                   </TableCell>
                 </TableRow>
               ))}
@@ -112,11 +110,20 @@ export function UsageTable() {
   )
 }
 
+/** What a row is grouped by: an agent in Hebrew, a day as a date, any other id as it is. */
+function RowKey({ value, group }: { value: string; group: UsageGroup }) {
+  if (group === "agent") return <span className="font-sans">{he.names.agent(value)}</span>
+  if (group === "day" && /^\d{4}-\d{2}-\d{2}/.test(value)) return <Ltr>{formatDate(value)}</Ltr>
+  return <English>{value.replaceAll("_", " ")}</English>
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-card border border-rule bg-paper-2 p-4">
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="font-mono text-lg tabular-nums">{value}</dd>
+      <dd className="font-mono text-lg tabular-nums">
+        <Ltr>{value}</Ltr>
+      </dd>
     </div>
   )
 }

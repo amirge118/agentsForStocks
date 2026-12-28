@@ -14,7 +14,7 @@ const RISK_CAP: Recommendation = {
     score_action: "BUY",
     against_score: false,
     analysts_reported: 7,
-    text: "The score alone says BUY (+69.0). The call is HOLD because the risk analyst is bearish with high confidence.",
+    text: "לפי הציון לבדו, שהוא +69.0, הקריאה היא קנייה. הקריאה בפועל היא החזקה, כי הסוכן שבודק סיכונים נתן סימן שלילי בביטחון גבוה.",
   },
 }
 
@@ -30,7 +30,7 @@ const MODEL: Recommendation = {
     score_action: "HOLD",
     against_score: true,
     analysts_reported: 7,
-    text: "The score alone says HOLD (+9.8). The call goes against the direction of the score. The model chose SELL; the reason it gave:",
+    text: "לפי הציון לבדו, שהוא +9.8, הקריאה היא החזקה. הקריאה בפועל הולכת נגד כיוון הציון. המודל בחר בקריאת מכירה. זה הנימוק שלו:",
   },
 }
 
@@ -53,10 +53,35 @@ for (const rec of [RISK_CAP, MODEL]) {
       await expect(page.getByText(rec.explanation!.text)).toBeVisible()
       await expect(page.getByText(rec.reasoning).first()).toBeVisible()
       // One explanation of the cap, not two
-      await expect(page.getByText(/bearish risk signal capped/)).toHaveCount(0)
+      await expect(page.getByText(/תקרת סיכון: סימן שלילי/)).toHaveCount(0)
     }
   })
 }
+
+test("a negative score inside the Hebrew sentence keeps its minus on the left", async ({ page }) => {
+  const text = "לפי הציון לבדו, שהוא -12.4, הקריאה היא החזקה. זו גם הקריאה בפועל."
+  const rec = { ...RISK_CAP, action: "HOLD", weighted_score: -12.4, explanation: { ...RISK_CAP.explanation, code: "rule", text } }
+  await mockApi(page)
+  await page.route("**/api/backend/symbols/AAPL/recommendation", (route) => route.fulfill({ json: rec }))
+  await page.goto("/symbols/AAPL")
+
+  const [minus, digit] = await page.getByText(text).evaluate((paragraph) => {
+    const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text
+      const at = node.data.indexOf("-12.4")
+      if (at < 0) continue
+      return [at, at + 1].map((start) => {
+        const range = document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, start + 1)
+        return range.getBoundingClientRect().left
+      })
+    }
+    return []
+  })
+  expect(minus).toBeLessThan(digit!)
+})
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -65,10 +90,10 @@ test.describe("on a phone", () => {
     await mockApi(page)
     await page.goto("/")
 
-    await page.getByText("Why? Risk cap").tap()
+    await page.getByText("למה? תקרת סיכון").tap()
     await expect(page.getByText(RISK_CAP.explanation!.text)).toBeVisible()
 
-    const model = page.getByRole("group").filter({ hasText: "Why? Model’s call" })
+    const model = page.getByRole("group").filter({ hasText: "למה? החלטת המודל" })
     await model.locator("summary").focus()
     await page.keyboard.press("Enter")
     await expect(model).toContainText(MODEL.explanation!.text)

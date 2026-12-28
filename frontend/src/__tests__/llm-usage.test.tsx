@@ -29,7 +29,7 @@ function llm(overrides: Partial<LLMRepository> = {}): LLMRepository {
 describe("UsageTable", () => {
   it("shows a skeleton while loading", () => {
     renderWithProviders(<UsageTable />, { llm: llm({ getUsage: () => pending() }) })
-    expect(screen.getByLabelText("Loading usage")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען נתוני שימוש")).toBeInTheDocument()
   })
 
   it("shows the error", async () => {
@@ -43,33 +43,33 @@ describe("UsageTable", () => {
   it("shows an empty state", async () => {
     const getUsage = jest.fn(async () => ({ ...llmUsage, rows: [] }))
     renderWithProviders(<UsageTable />, { llm: llm({ getUsage }) })
-    expect(await screen.findByText("No LLM calls in this period.")).toBeInTheDocument()
+    expect(await screen.findByText("לא היו פניות למודל בתקופה הזו.")).toBeInTheDocument()
   })
 
   it("renders totals and rows, and refetches when the grouping or period changes", async () => {
     const repo = llm()
     renderWithProviders(<UsageTable />, { llm: repo })
 
-    const table = await screen.findByRole("table", { name: "LLM usage" })
-    expect(within(table).getByText("risk")).toBeInTheDocument()
+    const table = await screen.findByRole("table", { name: "שימוש במודלים" })
+    expect(within(table).getByText("סיכונים")).toBeInTheDocument()
     expect(within(table).getByText("19,800")).toBeInTheDocument()
     expect(within(table).getByText("$0.0241")).toBeInTheDocument()
-    expect(within(screen.getByLabelText("Totals")).getByText("$0.0288")).toBeInTheDocument()
+    expect(within(screen.getByLabelText("סיכומים")).getByText("$0.0288")).toBeInTheDocument()
     expect(repo.getUsage).toHaveBeenLastCalledWith(7, "agent")
 
-    await userEvent.click(screen.getByRole("button", { name: "Model" }))
-    await userEvent.click(screen.getByRole("button", { name: "30d" }))
+    await userEvent.click(screen.getByRole("button", { name: "מודל" }))
+    await userEvent.click(screen.getByRole("button", { name: "30 ימים" }))
     expect(repo.getUsage).toHaveBeenLastCalledWith(30, "model")
-    await userEvent.click(screen.getByRole("button", { name: "Provider" }))
+    await userEvent.click(screen.getByRole("button", { name: "ספק" }))
     expect(repo.getUsage).toHaveBeenLastCalledWith(30, "provider")
-    expect(screen.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "30 ימים" })).toHaveAttribute("aria-pressed", "true")
   })
 })
 
 describe("ProviderQuotas", () => {
   it("shows a skeleton while loading", () => {
     renderWithProviders(<ProviderQuotas />, { llm: llm({ getProviders: () => pending() }) })
-    expect(screen.getByLabelText("Loading providers")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען ספקים")).toBeInTheDocument()
   })
 
   it("shows the error", async () => {
@@ -82,23 +82,23 @@ describe("ProviderQuotas", () => {
 
   it("shows an empty state", async () => {
     renderWithProviders(<ProviderQuotas />, { llm: llm({ getProviders: jest.fn(async () => []) }) })
-    expect(await screen.findByText("No model provider configured.")).toBeInTheDocument()
+    expect(await screen.findByText("לא הוגדר אף ספק מודלים.")).toBeInTheDocument()
   })
 
   it("lists chain steps first with today's use of each daily limit", async () => {
     renderWithProviders(<ProviderQuotas />, { llm: llm() })
-    const list = await screen.findByRole("list", { name: "Model providers" })
+    const list = await screen.findByRole("list", { name: "ספקי המודלים" })
     const cards = within(list).getAllByRole("listitem")
     expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["gemini", "anthropic"])
 
     const gemini = within(list).getByRole("listitem", { name: "gemini" })
-    expect(gemini).toHaveTextContent("chain #1")
+    expect(gemini).toHaveTextContent("מקום 1 בשרשרת")
     expect(gemini).toHaveTextContent("950 / 1,000")
-    const meter = within(gemini).getByRole("meter", { name: "Requests today of the daily limit" })
+    const meter = within(gemini).getByRole("meter", { name: "בקשות היום מתוך המכסה היומית" })
     expect(meter).toHaveAttribute("aria-valuenow", "95")
     // Claude has no free-tier limit: a count, no meter
     const claude = within(list).getByRole("listitem", { name: "anthropic" })
-    expect(claude).toHaveTextContent("not in chain")
+    expect(claude).toHaveTextContent("לא בשרשרת")
     expect(within(claude).queryByRole("meter")).not.toBeInTheDocument()
   })
 })
@@ -108,9 +108,9 @@ describe("LLMCallsList", () => {
     const repo = llm()
     renderWithProviders(<LLMCallsList runId="r1" />, { llm: repo })
 
-    const list = await screen.findByRole("list", { name: "LLM calls" })
+    const list = await screen.findByRole("list", { name: "פניות למודל" })
     expect(within(list).getByText("claude-haiku-4-5")).toBeInTheDocument()
-    expect(within(list).getByText("via anthropic")).toBeInTheDocument()
+    expect(within(list).getByText("anthropic").parentElement).toHaveTextContent("דרך anthropic")
     expect(within(list).getByText("financial_history@3f9a1c2b7d10")).toBeInTheDocument()
     expect(within(list).getByText(/five years of financial statements/)).toBeInTheDocument()
     expect(within(list).getByText(/"signal":"bullish"/)).toBeInTheDocument()
@@ -122,12 +122,12 @@ describe("LLMCallsList", () => {
     renderWithProviders(<LLMCallsList runId="r1" />, {
       llm: llm({ getRunCalls: jest.fn(async () => [hidden]) }),
     })
-    expect(await screen.findAllByText(/Not captured/)).toHaveLength(3)
+    expect(await screen.findAllByText(/התוכן לא נשמר/)).toHaveLength(3)
 
     renderWithProviders(<LLMCallsList runId="r2" />, {
       llm: llm({ getRunCalls: jest.fn(async () => []) }),
     })
-    expect(await screen.findByText("This run made no LLM calls.")).toBeInTheDocument()
+    expect(await screen.findByText("בהרצה הזו לא הייתה פנייה למודל.")).toBeInTheDocument()
   })
 })
 
@@ -140,7 +140,7 @@ describe("AgentRunsTable LLM columns", () => {
     const link = await screen.findByRole("link", { name: "1,850 / 96" })
     expect(link).toHaveAttribute("href", "/runs/r1")
     expect(screen.getByText("$0.0023")).toBeInTheDocument()
-    expect(screen.getByText("fallback")).toBeInTheDocument()
+    expect(screen.getByText("גיבוי")).toBeInTheDocument()
   })
 
   it("says when a run reused a stored reply instead of calling the model", async () => {
@@ -148,8 +148,8 @@ describe("AgentRunsTable LLM columns", () => {
     const repo: RunRepository = { getAll: jest.fn(async () => [reused]), create: jest.fn() }
     renderWithProviders(<AgentRunsTable />, { runs: repo })
 
-    expect(await screen.findByText("Reused")).toBeInTheDocument()
-    expect(screen.getByText("reused")).toBeInTheDocument()
+    expect(await screen.findByText("שמורה")).toBeInTheDocument()
+    expect(screen.getByText("שימוש חוזר")).toBeInTheDocument()
   })
 })
 

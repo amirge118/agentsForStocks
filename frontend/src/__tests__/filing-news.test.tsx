@@ -26,46 +26,51 @@ const without = { since: null, unconfirmed: 0, lines: [] }
 describe("FilingNewsCard", () => {
   it("shows a skeleton while loading", () => {
     show(() => pending())
-    expect(screen.getByLabelText("Loading filing news")).toBeInTheDocument()
+    expect(screen.getByLabelText("טוען חדשות מהדוחות")).toBeInTheDocument()
   })
 
   it("shows five lines, then all, each with its source and quote", async () => {
     show(having({}))
-    const list = await screen.findByRole("list", { name: "New facts" })
+    const list = await screen.findByRole("list", { name: "עובדות חדשות" })
     expect(within(list).getAllByRole("listitem")).toHaveLength(5)
-    const link = within(list).getByRole("link", { name: /^8-K, Sep 1, 2026/ })
+    // The model's sentence and the filing's words stay original English, left to right
+    for (const english of ["New fact number 1.", "words of the filing 1"]) {
+      expect(within(list).getByText(english)).toHaveAttribute("lang", "en")
+      expect(within(list).getByText(english)).toHaveAttribute("dir", "ltr")
+    }
+    const link = within(list).getByRole("link", { name: /^8-K, 01.09.2026/ })
     expect(link).toHaveAttribute("href", "https://www.sec.gov/Archives/1.htm")
     expect(link).toHaveAttribute("rel", "noopener noreferrer")
     expect(within(list).getByText("words of the filing 1").closest("details")).not.toHaveAttribute("open")
 
-    await userEvent.click(screen.getByRole("button", { name: "Show all 6" }))
+    await userEvent.click(screen.getByRole("button", { name: "להציג את כולן (6)" }))
     expect(within(list).getAllByRole("listitem")).toHaveLength(6)
-    expect(screen.getByRole("button", { name: "Show fewer" })).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("button", { name: "להציג פחות" })).toHaveAttribute("aria-expanded", "true")
   })
 
   it("says what the list is, how old it is and what it left out", async () => {
     show(having({}))
-    expect(await screen.findByText(/Annual report filed Feb 23, 2026/)).toHaveTextContent(
-      "Last checked for new filings Oct 23, 2026",
+    expect(await screen.findByText(/הדוח השנתי הוגש בתאריך/)).toHaveTextContent(
+      "הדוח השנתי הוגש בתאריך 23.02.2026. בדיקה אחרונה של דוחות חדשים: 23.10.2026.",
     )
-    expect(screen.getByText(/1 more statement was found but could not be confirmed/)).toHaveTextContent(
-      /Written by a model.*Not complete.*leans to bad news.*does not affect the recommendation/,
+    expect(screen.getByText(/נמצאה עוד טענה אחת שלא הצלחנו לאמת/)).toHaveTextContent(
+      /נכתב על ידי מודל.*הרשימה לא מלאה.*נוטה לחדשות רעות.*לא משפיעה על הקריאה/,
     )
-    expect(screen.queryByText("Out of date")).not.toBeInTheDocument()
+    expect(screen.queryByText("לא מעודכן")).not.toBeInTheDocument()
   })
 
   it("keeps an old list and marks it", async () => {
     show(having({ status: "out_of_date" }))
-    expect(await screen.findByText("Out of date")).toBeInTheDocument()
-    expect(screen.getByText(/AAPL has filed again since this list was made/)).toBeInTheDocument()
+    expect(await screen.findByText("לא מעודכן")).toBeInTheDocument()
+    expect(screen.getByText(/החברה AAPL הגישה דוח נוסף/)).toBeInTheDocument()
     expect(screen.getByText("New fact number 1.")).toBeInTheDocument()
   })
 
   it("tells nothing found, not prepared and not covered apart", async () => {
     const cases: [Partial<SymbolFilingNews>, RegExp][] = [
-      [{ lines: [], unconfirmed: 2 }, /No confirmed news/],
-      [{ ...without, status: "not_prepared" }, /Not prepared yet/],
-      [{ ...without, status: "not_covered" }, /Not covered/],
+      [{ lines: [], unconfirmed: 2 }, /לא נמצאו חדשות מאומתות/],
+      [{ ...without, status: "not_prepared" }, /עוד לא מוכן/],
+      [{ ...without, status: "not_covered" }, /אין כיסוי/],
     ]
     for (const [changes, message] of cases) {
       const { unmount } = show(having(changes))
@@ -80,7 +85,7 @@ describe("FilingNewsCard", () => {
   it("shows a failure as a failure, never as no news", async () => {
     show(() => Promise.reject(new ApiError("The filing news service is not available now", 502)))
     expect(await screen.findByRole("alert")).toHaveTextContent("not available now")
-    expect(screen.queryByText(/No confirmed news/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/לא נמצאו חדשות מאומתות/)).not.toBeInTheDocument()
   })
 
   it("renders filing text as text and a missing link as plain text", async () => {
@@ -94,6 +99,6 @@ describe("FilingNewsCard", () => {
 
   it("is not there when the service is switched off", async () => {
     show(having({ ...without, status: "off" }))
-    await waitFor(() => expect(screen.queryByText("New since the annual report")).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText("מה חדש מאז הדוח השנתי")).not.toBeInTheDocument())
   })
 })

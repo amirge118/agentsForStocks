@@ -1,98 +1,44 @@
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
-import {
-  agentResults,
-  filingNews,
-  llmCalls,
-  llmProviders,
-  llmUsage,
-  overview,
-  priceHistory,
-  recommendation,
-  runs,
-  symbolTrackRecord,
-  trackRecord,
-} from "../src/test/fixtures"
-
-const API = "**/api/backend"
-
-async function json(route: Route, body: unknown, status = 200): Promise<void> {
-  await route.fulfill({
-    status,
-    contentType: "application/json",
-    body: JSON.stringify(body),
-  })
-}
-
-async function mockApi(page: Page): Promise<string[]> {
-  const posted: string[] = []
-  await page.route(`${API}/symbols`, (route) => json(route, overview))
-  await page.route(`${API}/symbols/AAPL/recommendation`, (route) => json(route, recommendation))
-  await page.route(`${API}/symbols/MSFT/recommendation`, (route) =>
-    json(route, { detail: "No recommendation for MSFT yet" }, 404),
-  )
-  await page.route(`${API}/runs**`, (route) => json(route, runs))
-  await page.route(`${API}/symbols/*/prices**`, (route) => json(route, priceHistory))
-  await page.route(`${API}/symbols/AAPL/results**`, (route) => {
-    const agent = new URL(route.request().url()).searchParams.get("agent")
-    return json(route, agent ? agentResults.filter((r) => r.agent_type === agent) : agentResults)
-  })
-  await page.route(`${API}/symbols/MSFT/results**`, (route) => json(route, []))
-  await page.route(`${API}/agents`, (route) => json(route, []))
-  // Registered after /runs** so it takes precedence for a run's LLM calls
-  await page.route(`${API}/runs/*/llm-calls`, (route) => json(route, llmCalls))
-  await page.route(`${API}/llm/usage**`, (route) => json(route, llmUsage))
-  await page.route(`${API}/llm/providers`, (route) => json(route, llmProviders))
-  await page.route(`${API}/outcomes/track-record**`, (route) => json(route, trackRecord))
-  await page.route(`${API}/symbols/*/outcomes**`, (route) => json(route, symbolTrackRecord))
-  await page.route(`${API}/symbols/*/filing-news`, (route) => json(route, filingNews))
-  await page.route(`${API}/pipeline/runs`, async (route) => {
-    posted.push(route.request().postData() ?? "")
-    return json(
-      route,
-      { pipeline_run_id: "p1", run_date: "2026-10-23", symbols: ["AAPL", "MSFT"], agents: ["a"], force: false },
-      202,
-    )
-  })
-  return posted
-}
+import { overview } from "../src/test/fixtures"
+import { API, json, mockApi, openRoute, ROUTES } from "./routes"
 
 test("watchlist links through to the recommendation detail", async ({ page }) => {
   await mockApi(page)
   await page.goto("/")
 
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
-  await expect(page.getByText("Not analysed yet")).toBeVisible()
+  await expect(page.getByText("עוד לא נותח")).toBeVisible()
 
   await page.getByRole("link", { name: "AAPL" }).click()
   await expect(page).toHaveURL(/\/symbols\/AAPL$/)
   await expect(page.getByText("Wide moat and accelerating services growth")).toBeVisible()
-  await expect(page.getByRole("table", { name: "Agent breakdown" })).toBeVisible()
-  await expect(page.getByRole("table", { name: "Agent runs" })).toContainText("provider down")
+  await expect(page.getByRole("table", { name: "פירוט לפי סוכן" })).toBeVisible()
+  await expect(page.getByRole("table", { name: "הרצות הסוכנים" })).toContainText("provider down")
 })
 
 test("symbol page shows the verdict, the charts and one panel per analyst", async ({ page }) => {
   await mockApi(page)
   await page.goto("/symbols/AAPL")
 
-  await expect(page.getByLabel("Recommendation: BUY")).toBeVisible()
-  await expect(page.getByRole("meter", { name: "Weighted score" })).toHaveAttribute("aria-valuenow", "42.5")
-  await expect(page.getByRole("img", { name: "1 bullish, 0 neutral, 1 bearish" })).toBeVisible()
-  await expect(page.getByRole("img", { name: /^Contributions: moat \+12\.0, risk -6\.0/ })).toBeVisible()
+  await expect(page.getByRole("img", { name: "קריאה: קנייה (BUY)" })).toBeVisible()
+  await expect(page.getByRole("meter", { name: "ציון משוקלל" })).toHaveAttribute("aria-valuenow", "42.5")
+  await expect(page.getByRole("img", { name: "חיובי: 1, ניטרלי: 0, שלילי: 1" })).toBeVisible()
+  await expect(page.getByRole("group", { name: /^תרומות: יתרון תחרותי \+12\.0, סיכונים -6\.0/ })).toBeVisible()
   await expect(page.getByTestId("price-chart").locator("canvas").first()).toBeVisible()
   await expect(page.getByText("$235.00")).toBeVisible()
-  await expect(page.getByRole("article", { name: "valuation analysis" })).toContainText("+12.00%")
-  await expect(page.getByRole("img", { name: /^Score from -20\.0/ })).toBeVisible()
+  await expect(page.getByRole("article", { name: "ניתוח: הערכת שווי" })).toContainText("+12.00%")
+  await expect(page.getByRole("group", { name: /^ציון מ: -20\.0/ })).toBeVisible()
 
-  await page.getByRole("button", { name: "1Y" }).click()
+  await page.getByRole("button", { name: "שנה", exact: true }).click()
   await expect(page).toHaveURL(/\/symbols\/AAPL\?range=1Y$/)
-  await expect(page.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("button", { name: "שנה", exact: true })).toHaveAttribute("aria-pressed", "true")
 })
 
 test("symbol without a recommendation explains what to do", async ({ page }) => {
   await mockApi(page)
   await page.goto("/symbols/msft")
-  await expect(page.getByRole("status")).toContainText("No recommendation for MSFT yet")
+  await expect(page.getByRole("status").filter({ hasText: "עדיין אין קריאה למניה MSFT" })).toBeVisible()
 })
 
 test("starting an analysis confirms with a toast", async ({ page }) => {
@@ -100,11 +46,11 @@ test("starting an analysis confirms with a toast", async ({ page }) => {
   await page.goto("/")
   // The button is server-rendered: wait for client data (proves React hydrated) before clicking
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
-  await page.getByRole("button", { name: "Run analysis" }).click()
+  await page.getByRole("button", { name: "הרצת ניתוח" }).click()
 
   // Radix also copies toast text into an aria-live announcer, so scope to the visible toast list
-  const notifications = page.getByRole("region", { name: /notifications/i })
-  await expect(notifications.getByText("Pipeline started")).toBeVisible()
+  const notifications = page.getByRole("region", { name: /התראות/ })
+  await expect(notifications.getByText("הניתוח התחיל")).toBeVisible()
   expect(JSON.parse(posted[0] ?? "{}")).toEqual({ symbols: null, agents: null, force: false })
 })
 
@@ -123,16 +69,16 @@ test("token usage page and a run's prompts", async ({ page }) => {
   await page.goto("/runs")
   await page.getByRole("link", { name: "1,850 / 96" }).click()
   await expect(page).toHaveURL(/\/runs\/r1$/)
-  const calls = page.getByRole("list", { name: "LLM calls" })
+  const calls = page.getByRole("list", { name: "פניות למודל" })
   await expect(calls).toContainText("claude-haiku-4-5")
-  await calls.getByText("System prompt").click()
+  await calls.getByText("הוראות המערכת").click()
   await expect(calls.getByText(/five years of financial statements/)).toBeVisible()
 
-  await page.getByRole("link", { name: "Tokens & cost" }).click()
-  await expect(page.getByRole("table", { name: "LLM usage" })).toContainText("19,800")
-  await expect(page.getByLabel("Totals")).toContainText("$0.0288")
-  const providers = page.getByRole("list", { name: "Model providers" })
-  await expect(providers.getByRole("listitem", { name: "gemini" })).toContainText("chain #1")
+  await page.getByRole("link", { name: "טוקנים ועלות" }).click()
+  await expect(page.getByRole("table", { name: "שימוש במודלים" })).toContainText("19,800")
+  await expect(page.getByLabel("סיכומים")).toContainText("$0.0288")
+  const providers = page.getByRole("list", { name: "ספקי המודלים" })
+  await expect(providers.getByRole("listitem", { name: "gemini" })).toContainText("מקום 1 בשרשרת")
 })
 
 /** A watchlist that remembers adds, moves and removes; returns the calls it saw. */
@@ -165,16 +111,16 @@ test("adding, reordering and removing watchlist symbols", async ({ page }) => {
   const calls = await mockWatchlist(page)
   await page.goto("/")
 
-  await page.getByLabel("Ticker symbol").fill("nvda")
-  await page.getByRole("button", { name: "Add", exact: true }).click()
-  await expect(page.getByText("NVDA added", { exact: true })).toBeVisible()
+  await page.getByLabel("סימול המניה").fill("nvda")
+  await page.getByRole("button", { name: "הוספה", exact: true }).click()
+  await expect(page.getByText("המניה NVDA נוספה", { exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: "NVDA" })).toBeVisible()
 
-  await page.getByRole("button", { name: "Move NVDA up" }).click()
+  await page.getByRole("button", { name: "העברת NVDA למעלה" }).click()
   await expect(page.locator("tbody tr").nth(1)).toContainText("NVDA")
 
-  await page.getByRole("button", { name: "Remove AAPL" }).click()
-  await page.getByRole("row", { name: /AAPL/ }).getByRole("button", { name: "Remove AAPL" }).click()
+  await page.getByRole("button", { name: "הסרה של AAPL" }).click()
+  await page.getByRole("row", { name: /AAPL/ }).getByRole("button", { name: "הסרה של AAPL" }).click()
   await expect(page.getByRole("link", { name: "AAPL" })).toHaveCount(0)
   expect(calls).toEqual(["POST /api/backend/watchlist", "PUT /api/backend/watchlist/order", "DELETE /api/backend/watchlist/AAPL"])
 })
@@ -182,14 +128,14 @@ test("adding, reordering and removing watchlist symbols", async ({ page }) => {
 test("the analysis reads as a story that ends on the verdict", async ({ page }) => {
   await mockApi(page)
   await page.goto("/symbols/AAPL")
-  await page.getByRole("link", { name: "Read it as a story" }).click()
+  await page.getByRole("link", { name: "קריאה כסיפור" }).click()
 
   await expect(page).toHaveURL(/\/symbols\/AAPL\/story$/)
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("BUY, SELL or HOLD for AAPL?")
-  await expect(page.getByRole("region", { name: /analyst \d of 5/ })).toHaveCount(5)
-  const verdict = page.getByRole("region", { name: "The verdict" })
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("קנייה, מכירה או החזקה של AAPL?")
+  await expect(page.getByRole("region", { name: /סוכן \d מתוך 5/ })).toHaveCount(5)
+  const verdict = page.getByRole("region", { name: "ההחלטה" })
   await verdict.scrollIntoViewIfNeeded()
-  await expect(verdict).toContainText("BUY")
+  await expect(verdict).toContainText("קנייה BUY")
   await expect(verdict).toContainText("+42.5")
 })
 
@@ -197,23 +143,23 @@ test("track record page and a symbol's past calls", async ({ page }) => {
   await mockApi(page)
   await page.goto("/")
   // Track record is a tab of the Agents section
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Agents", exact: true }).click()
+  await page.getByRole("navigation", { name: "ראשי" }).getByRole("link", { name: "סוכנים", exact: true }).click()
   await expect(page).toHaveURL(/\/agents$/)
-  const tabs = page.getByRole("navigation", { name: "Agents" })
-  await tabs.getByRole("link", { name: "Track record" }).click()
+  const tabs = page.getByRole("navigation", { name: "סוכנים" })
+  await tabs.getByRole("link", { name: "ביצועי עבר" }).click()
   await expect(page).toHaveURL(/\/track-record$/)
-  await expect(tabs.getByRole("link", { name: "Track record" })).toHaveAttribute("aria-current", "page")
-  const table = page.getByRole("table", { name: "Track record" })
-  await expect(table).toContainText("recommendation")
+  await expect(tabs.getByRole("link", { name: "ביצועי עבר" })).toHaveAttribute("aria-current", "page")
+  const table = page.getByRole("table", { name: "ביצועי עבר לפי סוכן" })
+  await expect(table).toContainText("הקריאה הסופית")
   await expect(table).toContainText("+1.23%")
-  await expect(page.getByRole("table", { name: "Calibration" })).toBeVisible()
+  await expect(page.getByRole("table", { name: "דיוק לפי רמת ביטחון" })).toBeVisible()
 
   await page.goto("/symbols/AAPL")
-  const calls = page.getByRole("table", { name: "Past recommendations" })
-  await expect(calls).toContainText("Sep 30, 2026")
-  await expect(calls).toContainText("Not counted")
-  await expect(calls).toContainText("Wrong")
-  await expect(page.getByText(/1 right of 2 independent calls \(3 daily rows\)/)).toBeVisible()
+  const calls = page.getByRole("table", { name: "קריאות קודמות" })
+  await expect(calls).toContainText("30.09.2026")
+  await expect(calls).toContainText("לא נספרה")
+  await expect(calls).toContainText("טעינו")
+  await expect(page.getByText(/צדקנו ב-1 מתוך 2 קריאות בלתי תלויות \(3 שורות יומיות\)/)).toBeVisible()
 })
 
 test("on a phone, each row's actions are in one menu", async ({ page }) => {
@@ -222,9 +168,9 @@ test("on a phone, each row's actions are in one menu", async ({ page }) => {
   const calls = await mockWatchlist(page)
   await page.goto("/")
 
-  await expect(page.getByRole("button", { name: "Move MSFT up" })).toBeHidden()
-  await page.getByRole("button", { name: "Actions for MSFT" }).click()
-  await page.getByRole("menuitem", { name: "Move up" }).click()
+  await expect(page.getByRole("button", { name: "העברת MSFT למעלה" })).toBeHidden()
+  await page.getByRole("button", { name: "פעולות עבור MSFT" }).click()
+  await page.getByRole("menuitem", { name: "למעלה" }).click()
   await expect(page.locator("tbody tr").first()).toContainText("MSFT")
   expect(calls).toEqual(["PUT /api/backend/watchlist/order"])
 })
@@ -234,14 +180,16 @@ test("a row can be dragged into place with the keyboard", async ({ page }) => {
   const calls = await mockWatchlist(page)
   await page.goto("/")
 
-  const handle = page.getByRole("button", { name: "Reorder AAPL" })
+  const handle = page.getByRole("button", { name: "שינוי המיקום של AAPL" })
   const announced = page.locator('[id^="DndLiveRegion"]')
   await handle.focus()
   // Each key waits for the drag to take it (the handle is pressed, then the screen reader hears the move)
   await page.keyboard.press("Space")
   await expect(handle).toHaveAttribute("aria-pressed", "true")
+  // The rows are measured once this is announced; an arrow before that is lost
+  await expect(announced).toContainText("המניה AAPL נמצאת עכשיו במקום 1 מתוך 2.")
   await page.keyboard.press("ArrowDown")
-  await expect(announced).toContainText("AAPL is over position 2 of 2.")
+  await expect(announced).toContainText("המניה AAPL נמצאת עכשיו במקום 2 מתוך 2.")
   await page.keyboard.press("Space")
   await expect(page.locator("tbody tr").first()).toContainText("MSFT")
   expect(calls).toEqual(["PUT /api/backend/watchlist/order"])
@@ -250,27 +198,14 @@ test("a row can be dragged into place with the keyboard", async ({ page }) => {
 test("the story keeps a running score beside the act being read", async ({ page }) => {
   await mockApi(page)
   await page.goto("/symbols/AAPL/story")
-  const total = page.getByRole("complementary", { name: "Running score" }).locator("[aria-live]")
+  const total = page.getByRole("complementary", { name: "ציון מצטבר" }).locator("[aria-live]")
 
-  await page.getByRole("region", { name: /^risk,/ }).evaluate((el) => el.scrollIntoView({ block: "center" }))
+  await page.getByRole("region", { name: /^סיכונים,/ }).evaluate((el) => el.scrollIntoView({ block: "center" }))
   await expect(total).toHaveText("-6.0")
 
-  await page.getByRole("region", { name: "The verdict" }).evaluate((el) => el.scrollIntoView({ block: "center" }))
+  await page.getByRole("region", { name: "ההחלטה" }).evaluate((el) => el.scrollIntoView({ block: "center" }))
   await expect(total).toHaveText("+6.0")
 })
-
-/** Every route of the app, each with what shows once its data has loaded. */
-const ROUTES: [string, (page: Page) => Locator][] = [
-  ["/", (page) => page.getByRole("link", { name: "AAPL" })],
-  ["/watchlist", (page) => page.getByRole("link", { name: "AAPL" })],
-  ["/symbols/AAPL", (page) => page.getByRole("table", { name: "Past recommendations" })],
-  ["/symbols/AAPL/story", (page) => page.getByRole("region", { name: "The verdict" }).getByText("BUY").first()],
-  ["/agents", (page) => page.getByRole("table", { name: "Agents" })],
-  ["/runs", (page) => page.getByRole("link", { name: "1,850 / 96" })],
-  ["/runs/r1", (page) => page.getByRole("list", { name: "LLM calls" })],
-  ["/track-record", (page) => page.getByRole("table", { name: "Track record" })],
-  ["/usage", (page) => page.getByRole("table", { name: "LLM usage" })],
-]
 
 test("no route asks for the portfolio", async ({ page }) => {
   const requested: string[] = []
@@ -278,9 +213,7 @@ test("no route asks for the portfolio", async ({ page }) => {
   await mockApi(page)
 
   for (const [route, loaded] of ROUTES) {
-    await page.goto(route)
-    await expect(loaded(page), route).toBeVisible()
-    await page.waitForLoadState("networkidle")
+    await openRoute(page, route, loaded)
     expect(requested.filter((path) => path.includes("portfolio")), route).toEqual([])
   }
   expect(requested).toContain("/api/backend/symbols") // the recorder sees the API calls
@@ -289,9 +222,9 @@ test("no route asks for the portfolio", async ({ page }) => {
 test("the watchlist is the home page", async ({ page }) => {
   await mockApi(page)
   await page.goto("/")
-  await expect(page.getByRole("link", { name: "My stocks" })).toHaveAttribute("aria-current", "page")
+  await expect(page.getByRole("link", { name: "המניות שלי" })).toHaveAttribute("aria-current", "page")
   await expect(page.getByRole("link", { name: "AAPL" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Run analysis" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "הרצת ניתוח" })).toBeVisible()
 })
 
 test("an old watchlist link lands on the home page", async ({ page }) => {
@@ -306,11 +239,11 @@ test("the stock page lists what was filed since the annual report, on a phone to
   await mockApi(page)
   await page.goto("/symbols/AAPL")
 
-  const facts = page.getByRole("list", { name: "New facts" })
+  const facts = page.getByRole("list", { name: "עובדות חדשות" })
   await expect(facts.getByRole("listitem")).toHaveCount(5)
-  await facts.getByText("Quote from the filing").first().click()
+  await facts.getByText("ציטוט מהדוח").first().click()
   await expect(facts.getByText("words of the filing 1")).toBeVisible()
-  await page.getByRole("button", { name: "Show all 6" }).click()
+  await page.getByRole("button", { name: "להציג את כולן (6)" }).click()
   await expect(facts.getByRole("listitem")).toHaveCount(6)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
@@ -321,10 +254,10 @@ test("the home page says when the watchlist can't load, and when it is empty", a
   // Registered after mockApi, so these win for /symbols
   await page.route(`${API}/symbols`, (route) => json(route, { detail: "Backend unavailable" }, 502))
   await page.goto("/")
-  await expect(page.getByText("Could not load the watchlist: Backend unavailable")).toBeVisible()
+  await expect(page.getByText("לא הצלחנו לטעון את רשימת המעקב: Backend unavailable")).toBeVisible()
 
   await page.route(`${API}/symbols`, (route) => json(route, []))
   await page.reload()
-  await expect(page.getByText("The watchlist is empty.")).toBeVisible()
-  await expect(page.getByLabel("Ticker symbol")).toBeVisible()
+  await expect(page.getByText("רשימת המעקב ריקה.")).toBeVisible()
+  await expect(page.getByLabel("סימול המניה")).toBeVisible()
 })

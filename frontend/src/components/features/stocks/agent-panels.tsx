@@ -3,9 +3,13 @@
 import type { ReactNode } from "react"
 import { z } from "zod"
 
+import { AgentDescription } from "@/components/features/agents/agent-description"
+import { English, Ltr, Original, OriginalMark } from "@/components/ui/bidi"
 import { Empty, LoadError, Loading } from "@/components/features/common/query-states"
 import { formatConfidence, formatDate, formatScore } from "@/lib/format"
 import { useAgentResults, useAgents } from "@/lib/hooks/queries"
+import { GLOSSARY, termText } from "@/lib/i18n/glossary"
+import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
 import { BaseAgentResultSchema, ContributionSchema, type AgentResult, type Contribution } from "@/types/api"
 
@@ -24,8 +28,8 @@ export function AgentPanels({ symbol }: { symbol: string }) {
   const results = useAgentResults(symbol)
   const agents = useAgents()
 
-  if (results.isPending) return <Loading label="Loading agent results" className="h-72" />
-  if (results.isError) return <LoadError what="the agent results" error={results.error} />
+  if (results.isPending) return <Loading label={he.panels.loading} className="h-72" />
+  if (results.isError) return <LoadError what={he.panels.what} error={results.error} />
 
   const order = agents.data?.map((a) => a.name) ?? []
   const descriptions = new Map(agents.data?.map((a) => [a.name, a.description]) ?? [])
@@ -36,7 +40,7 @@ export function AgentPanels({ symbol }: { symbol: string }) {
     .filter((r) => r.agent_type !== "recommendation")
     .sort((a, b) => rank(order, a.agent_type) - rank(order, b.agent_type))
 
-  if (rows.length === 0) return <Empty>No agent has analysed {symbol} yet.</Empty>
+  if (rows.length === 0) return <Empty>{he.panels.empty(symbol)}</Empty>
 
   // Until the agent list loads every analyst counts as voting: one group, no wrong split
   const voting = rows.filter((r) => (weights.get(r.agent_type) ?? 1) > 0)
@@ -54,18 +58,17 @@ export function AgentPanels({ symbol }: { symbol: string }) {
     <section aria-labelledby="agent-panels-title" className="space-y-3">
       <div className="space-y-1">
         <h2 id="agent-panels-title" className="text-base">
-          What each analyst found
+          {he.panels.title}
         </h2>
         <p className="text-sm text-muted">
-          Each analyst reads one side of the company and gives a signal with how sure it is. A signal times its
-          confidence times the analyst&apos;s weight is what it adds to the score.
+          {he.panels.intro}
         </p>
       </div>
-      <PanelGroup title="Count toward the score" rows={voting} panel={panel} />
+      <PanelGroup title={he.panels.voting} rows={voting} panel={panel} />
       {context.length > 0 && (
         <PanelGroup
-          title="Context only"
-          note="Shown to explain the picture; their signals don't change the score."
+          title={he.panels.context}
+          note={he.panels.contextNote}
           rows={context}
           panel={panel}
         />
@@ -107,20 +110,20 @@ function rank(order: string[], agent: string): number {
 
 function AgentPanel({ row, description, part }: { row: AgentResult; description?: string; part?: Contribution }) {
   const base = BaseAgentResultSchema.safeParse(row.result)
-  const name = row.agent_type.replace(/_/g, " ")
+  const name = he.names.agent(row.agent_type)
   return (
-    <article aria-label={`${name} analysis`} className="flex flex-col gap-3 bg-paper-2 p-4 outline outline-1 outline-rule">
+    <article aria-label={he.panels.analysis(name)} className="flex flex-col gap-3 bg-paper-2 p-4 outline outline-1 outline-rule">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h4 className="text-sm capitalize">{name}</h4>
-          {description && <p className="text-xs text-muted">{description}</p>}
+          <h4 className="text-sm">{name}</h4>
+          <AgentDescription agent={row.agent_type} english={description} className="text-xs text-muted" />
         </div>
         {base.success && (
-          <span className={cn("shrink-0 text-sm capitalize", TONE[base.data.signal] ?? "text-muted")}>
-            <span aria-hidden className="mr-1 text-xs">
+          <span className={cn("shrink-0 text-sm", TONE[base.data.signal] ?? "text-muted")}>
+            <span aria-hidden className="me-1 text-xs">
               {ARROW[base.data.signal] ?? "·"}
             </span>
-            {base.data.signal}
+            {he.names.signal(base.data.signal)}
           </span>
         )}
       </header>
@@ -128,7 +131,7 @@ function AgentPanel({ row, description, part }: { row: AgentResult; description?
         <>
           <ConfidenceMeter value={base.data.confidence} />
           {part && part.weight > 0 && <ScorePart part={part} />}
-          {base.data.reasoning && <p className="text-sm text-ink">{base.data.reasoning}</p>}
+          {base.data.reasoning && <Original by="model">{base.data.reasoning}</Original>}
           <AgentDetail agent={row.agent_type} result={row.result} />
           <Notes
             reusedFrom={base.data.reused_from}
@@ -138,9 +141,12 @@ function AgentPanel({ row, description, part }: { row: AgentResult; description?
           />
         </>
       ) : (
-        <p className="text-sm text-muted">This result has an unexpected shape and can&apos;t be shown.</p>
+        <p className="text-sm text-muted">{he.panels.badShape}</p>
       )}
-      <p className="mt-auto text-xs text-muted">As of {formatDate(row.run_date)}</p>
+      <p className="mt-auto text-xs text-muted">
+        {he.common.asOf}
+        <Ltr>{formatDate(row.run_date)}</Ltr>
+      </p>
     </article>
   )
 }
@@ -150,10 +156,10 @@ function ScorePart({ part }: { part: Contribution }) {
   const moved = part.contribution
   return (
     <p className="text-xs text-muted">
-      Weighs <span className="font-mono text-ink-2">{part.weight}</span> of 100 in the score · added{" "}
-      <span className={cn("font-mono", moved > 0 ? "text-ok" : moved < 0 ? "text-bad" : "text-ink-2")}>
+      {he.panels.weighs} <span className="font-mono text-ink-2">{part.weight}</span> {he.panels.of100} · {he.panels.added}{" "}
+      <Ltr className={cn("font-mono", moved > 0 ? "text-ok" : moved < 0 ? "text-bad" : "text-ink-2")}>
         {formatScore(moved)}
-      </span>
+      </Ltr>
     </p>
   )
 }
@@ -169,16 +175,21 @@ function Notes({
   review?: string[]
   violations?: string[]
 }) {
-  const items: { label: string; text: string; strong?: boolean }[] = []
+  const items: { label: string; text: ReactNode; strong?: boolean }[] = []
   if (reusedFrom) {
     items.push({
-      label: "Carried over",
-      text: `from ${formatDate(reusedFrom)}. It runs again after a new report, or once the result is too old`,
+      label: he.panels.carried,
+      text: (
+        <>
+          {he.panels.carriedFrom} <Ltr>{formatDate(reusedFrom)}</Ltr>. {he.panels.carriedWhen}
+        </>
+      ),
     })
   }
-  if (gaps?.length) items.push({ label: "Missing data", text: gaps.map((g) => g.replace(/_/g, " ")).join(", ") })
-  if (review?.length) items.push({ label: "Check before trusting", text: review.join("; "), strong: true })
-  if (violations?.length) items.push({ label: "Rule check", text: violations.join("; "), strong: true })
+  if (gaps?.length) items.push({ label: he.panels.missingData, text: he.names.dataGaps(gaps) })
+  // The reasons themselves are the backend's English
+  if (review?.length) items.push({ label: he.panels.check, text: <Reasons list={review} />, strong: true })
+  if (violations?.length) items.push({ label: he.panels.ruleCheck, text: <Reasons list={violations} />, strong: true })
   if (items.length === 0) return null
   return (
     <dl className="space-y-1 border-t border-rule pt-2 text-xs">
@@ -192,12 +203,20 @@ function Notes({
   )
 }
 
+function Reasons({ list }: { list: string[] }) {
+  return (
+    <>
+      <OriginalMark /> <English>{list.join("; ")}</English>
+    </>
+  )
+}
+
 function ConfidenceMeter({ value }: { value: number }) {
   return (
     <div className="flex items-center gap-2">
       <div
         role="meter"
-        aria-label="Confidence"
+        aria-label={termText(GLOSSARY.confidence)}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(value)}
@@ -206,7 +225,7 @@ function ConfidenceMeter({ value }: { value: number }) {
         <div className="h-full rounded-full bg-ink-2" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </div>
       <span className="text-xs text-muted">
-        <span className="font-mono text-ink-2">{formatConfidence(value)}</span> sure
+        {he.panels.sure} <Ltr className="font-mono text-ink-2">{formatConfidence(value)}</Ltr>
       </span>
     </div>
   )

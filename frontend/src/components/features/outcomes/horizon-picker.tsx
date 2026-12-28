@@ -2,8 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { HORIZONS, type Horizon } from "@/types/api"
-
-const LABELS: Record<Horizon, string> = { 5: "1 week", 20: "1 month", 60: "3 months" }
+import { he } from "@/lib/i18n/he"
 
 /** Which window a call is judged on: 5, 20 or 60 trading sessions after it. */
 export function HorizonPicker({
@@ -14,7 +13,7 @@ export function HorizonPicker({
   onChange: (horizon: Horizon) => void
 }) {
   return (
-    <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Horizon">
+    <div className="flex flex-wrap gap-2" role="toolbar" aria-label={he.outcomes.horizon}>
       {HORIZONS.map((h) => (
         <Button
           key={h}
@@ -23,7 +22,7 @@ export function HorizonPicker({
           aria-pressed={h === value}
           onClick={() => onChange(h)}
         >
-          {LABELS[h]}
+          {he.outcomes.horizons[h]}
         </Button>
       ))}
     </div>

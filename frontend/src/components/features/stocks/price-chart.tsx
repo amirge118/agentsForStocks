@@ -3,11 +3,14 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useRef } from "react"
 
+import { ActionWord } from "@/components/features/stocks/action-word"
+import { English, Ltr } from "@/components/ui/bidi"
 import { Empty, LoadError, Loading } from "@/components/features/common/query-states"
 import { ApiError } from "@/lib/api/client"
 import { actionMarkers, priceSeries, rangeChange, scorePoints, type PriceSeries, type ScorePoint } from "@/lib/charts"
 import { formatCurrency, formatPercent } from "@/lib/format"
 import { usePrices, useScoreHistory } from "@/lib/hooks/queries"
+import { he } from "@/lib/i18n/he"
 import { readThemeColors, type ThemeColors } from "@/lib/hooks/use-theme-colors"
 import { cn } from "@/lib/utils"
 import { PriceRangeSchema, type PriceRange } from "@/types/api"
@@ -44,19 +47,21 @@ export function PriceChart({ symbol }: { symbol: string }) {
   return (
     <section aria-labelledby="price-chart-title" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-baseline gap-3">
-          <h2 id="price-chart-title" className="text-base">
-            Price
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 id="price-chart-title" className="whitespace-nowrap text-base">
+            {he.price.title}
           </h2>
-          {last && <span className="font-mono text-lg">{formatCurrency(last.close)}</span>}
+          {last && (
+            <Ltr className="font-mono text-lg">{formatCurrency(last.close)}</Ltr>
+          )}
           {change !== null && (
             <span className="text-sm text-muted">
-              <span className={cn("font-mono", change >= 0 ? "text-ok" : "text-bad")}>{formatPercent(change)}</span> over{" "}
-              <span className="font-mono">{range}</span>
+              <Ltr className={cn("font-mono", change >= 0 ? "text-ok" : "text-bad")}>{formatPercent(change)}</Ltr>{" "}
+              {he.price.during} {he.price.ranges[range]}
             </span>
           )}
         </div>
-        <div role="group" aria-label="Price range" className="flex rounded-control border border-rule bg-paper-3 p-0.5">
+        <div role="group" aria-label={he.price.range} dir="ltr" className="flex rounded-control border border-rule bg-paper-3 p-0.5">
           {RANGES.map((r) => (
             <button
               key={r}
@@ -64,32 +69,42 @@ export function PriceChart({ symbol }: { symbol: string }) {
               aria-pressed={r === range}
               onClick={() => setRange(r)}
               className={cn(
-                "rounded-chip px-2.5 py-1 font-mono text-xs transition-colors duration-[var(--dur-micro)]",
+                "rounded-chip px-2.5 py-1 text-xs transition-colors duration-[var(--dur-micro)]",
                 r === range ? "bg-paper-2 text-ink" : "text-muted hover:text-ink",
               )}
             >
-              {r}
+              {he.price.ranges[r]}
             </button>
           ))}
         </div>
       </div>
       {prices.isPending ? (
-        <Loading label="Loading prices" className="h-80" />
+        <Loading label={he.price.loading} className="h-80" />
       ) : prices.isError ? (
         prices.error instanceof ApiError && prices.error.status === 502 ? (
-          <Empty>Price data is unavailable right now. Try again in a few minutes.</Empty>
+          <Empty>{he.price.unavailable}</Empty>
         ) : (
-          <LoadError what="prices" error={prices.error} />
+          <LoadError what={he.price.what} error={prices.error} />
         )
       ) : bars.length === 0 ? (
-        <Empty>No price data for {symbol}.</Empty>
+        <Empty>{he.price.empty(symbol)}</Empty>
       ) : (
-        <PriceCanvas series={series} markers={markers} label={`${symbol} price, ${range}`} />
+        <PriceCanvas series={series} markers={markers} label={he.price.aria(symbol, he.price.ranges[range])} />
       )}
       <p className="text-xs text-muted">
-        <span className="text-ink-2">Close</span>, <span className="text-cool">SMA 20</span>,{" "}
-        <span className="text-accent">SMA 50</span>; RSI 14 below, with the 30 / 70 lines. ▲ BUY and ▼ SELL mark the
-        days the pipeline recommended them.
+        <span className="text-ink-2">{he.price.close}</span>, <span className="text-cool">{he.price.average(20)}</span>,{" "}
+        <span className="text-accent">{he.price.average(50)}</span>. {he.price.rsi} (<English>RSI 14</English>),{" "}
+        {he.price.rsiLines} <Ltr>30 / 70</Ltr>. {he.price.markers}{" "}
+        <span className="whitespace-nowrap">
+          <span aria-hidden>▲ </span>
+          <ActionWord action="BUY" />
+        </span>
+        ,{" "}
+        <span className="whitespace-nowrap">
+          <span aria-hidden>▼ </span>
+          <ActionWord action="SELL" />
+        </span>
+        .
       </p>
     </section>
   )
@@ -130,7 +145,7 @@ function PriceCanvas({ series, markers, label }: { series: PriceSeries; markers:
           position: m.action === "BUY" ? ("belowBar" as const) : ("aboveBar" as const),
           shape: m.action === "BUY" ? ("arrowUp" as const) : ("arrowDown" as const),
           color: m.action === "BUY" ? c.ok : c.bad,
-          text: m.action,
+          text: he.names.action(m.action === "BUY" ? "BUY" : "SELL"),
         })),
       )
       chart
@@ -154,5 +169,6 @@ function PriceCanvas({ series, markers, label }: { series: PriceSeries; markers:
     }
   }, [series, markers])
 
-  return <div ref={container} role="img" aria-label={label} className="h-96 w-full" data-testid="price-chart" />
+  // "group": the library adds its own attribution link inside. Left to right: time, and its own table layout.
+  return <div ref={container} role="group" dir="ltr" aria-label={label} className="h-96 w-full" data-testid="price-chart" />
 }

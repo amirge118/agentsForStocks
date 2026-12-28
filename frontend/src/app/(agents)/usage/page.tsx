@@ -2,33 +2,29 @@ import { AgentErrorBoundary } from "@/components/features/agents/agent-error-bou
 import { ProviderQuotas } from "@/components/features/llm/provider-quotas"
 import { UsageTable } from "@/components/features/llm/usage-table"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { he } from "@/lib/i18n/he"
 
 export default function UsagePage() {
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Model providers</CardTitle>
-          <CardDescription>
-            Calls go to the free tiers first, in chain order, and to Claude last. Use today is
-            counted from midnight in each provider&apos;s time zone.
-          </CardDescription>
+          <CardTitle>{he.providers.title}</CardTitle>
+          <CardDescription>{he.providers.description}</CardDescription>
         </CardHeader>
         <CardContent>
-          <AgentErrorBoundary label="Model providers">
+          <AgentErrorBoundary label={he.providers.what}>
             <ProviderQuotas />
           </AgentErrorBoundary>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Tokens &amp; cost</CardTitle>
-          <CardDescription>
-            Every request to the model, from the LLM ledger. Cache reads count as input.
-          </CardDescription>
+          <CardTitle>{he.usage.title}</CardTitle>
+          <CardDescription>{he.usage.description}</CardDescription>
         </CardHeader>
         <CardContent className="px-0">
-          <AgentErrorBoundary label="LLM usage">
+          <AgentErrorBoundary label={he.usage.what}>
             <UsageTable />
           </AgentErrorBoundary>
         </CardContent>
