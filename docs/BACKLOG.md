@@ -636,7 +636,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - out of scope: longer or model-written text → T-48; changing any signal, threshold or prompt; these limits are for wording only
 - verify by: table tests on every limit from both sides and on every missing field; a test that all sentences start with a Hebrew letter and contain no direction marks; the user reads the output for AAPL and JPM
 - log:
-  - 2026-12-28 team-lead: merged as #149 after a security review
+  - 2026-12-28 team-lead: merged as #149 after a security review; open: the user reads the output for AAPL and JPM
 
 ### T-38 · The regular stock page, organised by seven questions
 - type: story
@@ -714,7 +714,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-40 · Data inventory with a visible status
 - type: story
-- status: in-progress
+- status: in-review
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -732,11 +732,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - out of scope: finding new sources → `docs/plans/agent-data-quality.md`
 - verify by: unit tests per status and reason; the coverage test above
 - log:
-  - 2026-12-28 team-lead: branch feat/T-40-data-inventory, stacked on T-38
+  - 2026-12-28 team-lead: PR #153
 
 ### T-41 · The extended stock page
 - type: story
-- status: todo
+- status: in-progress
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -753,6 +753,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: the inventory fails to load → an error with a retry, and a link back to the regular page
 - out of scope: tables of the new evidence → T-42; moving blocks → T-43
 - verify by: component tests per status; E2E with mocks at 1280px and 390px; axe
+- log:
+  - 2026-12-28 team-lead: branch feat/T-41-extended-page
 
 ### T-42 · Show the stored evidence on the extended page
 - type: story

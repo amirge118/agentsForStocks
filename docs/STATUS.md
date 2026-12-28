@@ -4,11 +4,11 @@
 
 | Field | Value |
 |-------|-------|
-| Current stage | אתר מידע, אבן דרך M3. הושלמו: M1, F1 ו-M2. בעבודה: T-40. התוכנית ב-`docs/ROADMAP.md` |
+| Current stage | אתר מידע, אבן דרך M3. הקוד של M1, F1 ו-M2 מוזג, ועוד לא נפרס. עדיין פתוחים: פריסה (תנאי הסיום של F1), Gate 2 ובדיקת המשתמש (תנאי הסיום של M2). בבדיקה: T-40. בעבודה: T-41. התוכנית ב-`docs/ROADMAP.md` |
 | Mode | lite |
 | Tracker | local · docs/BACKLOG.md |
 | Repo | https://github.com/amirge118/agentsForStocks |
-| Design | `docs/DESIGN.md` והמסך לדוגמה `docs/design/stock-page.html`; מערכת Hallmark ב-`.claude/skills/hallmark` |
+| Design | המסמך `docs/DESIGN.md` והמסך לדוגמה `docs/design/stock-page.html`; מערכת Hallmark ב-`.claude/skills/hallmark` |
 | Staging | אין |
 | Production | Docker Compose על המק (db, api, worker, frontend, backup); ה-DB על `127.0.0.1:5433` |
 
@@ -41,6 +41,7 @@
 - האם הספים של ההנחות הנבדקות ב-`docs/plans/verification-lab.md` סבירים? T-34 נבנה עם ברירת המחדל, כפי שנכתבו; שינוי יחול על הנחות חדשות בלבד. (addressed to: user)
 - האם להשקיע יום בניסוי מבודד של stratgen? ברירת המחדל: לא לפני ש-M7 עומד. (addressed to: user)
 - האם לגבות, לפרוס ל-production ולהריץ ריצה יזומה אחת לכל מניה? T-34 ו-T-50 מוזגו, אבל בלי פריסה לא נרשמות הנחות לפני דוחות ינואר. (addressed to: user)
+- האם לעבור על העיצוב (Gate 2), לקרוא את ההסברים של AAPL ו-JPM ולנסות שלוש מניות בדף החדש? אלה תנאי הסיום של M2. (addressed to: user)
 - האם לעדכן ב-`CLAUDE.md` את שם הגופן ל-IBM Plex Sans Hebrew? (addressed to: user)
 - האם להסיר גם את עלות הרצת המודל בדולרים מדפי השימוש? ברירת המחדל: היא נשארת, כי היא לא כסף של התיק. (addressed to: user)
 - לעדכן את Node המקומי ל-22.12 ומעלה (או 26, כמו ב-Dockerfile), כדי ש-`next build` יעבוד מקומית? (addressed to: user)
@@ -51,8 +52,8 @@
 | הגיבויים לא מוצפנים ונמצאים רק על המק | אובדן המק מאבד גם את הגיבויים | devops | T-21: הצפנה ועותק מחוץ למק |
 | דיסק ה-Docker מתמלא | ה-DB של production מפסיק לכתוב | devops | T-25: התראה ב-85% |
 | מדגם קטן וחוזר על עצמו | אחוזי הצלחה נראים מבוססים יותר ממה שהם | product | T-32: ספירת קריאות בלתי תלויות, בלי אחוז מתחת ל-30 קריאות ו-8 תקופות |
-| הנחות לא נרשמות לפני עונת הדוחות של ינואר | אי אפשר לבדוק אותן אחר כך | backend | T-34 מוזג; חסרות פריסה וריצה יזומה, באישור המשתמש |
-| שדות חדשים לא מתמלאים בסוכנים שרצים רק אחרי דוח | הדף המורחב נראה ריק עד 90 יום | team-lead | T-50 מוזג; ריצה יזומה אחת אחרי הפריסה |
+| הנחות לא נרשמות לפני עונת הדוחות של ינואר | אי אפשר לבדוק אותן אחר כך | backend | המשימה T-34 מוזגה; חסרות פריסה וריצה יזומה, באישור המשתמש |
+| שדות חדשים לא מתמלאים בסוכנים שרצים רק אחרי דוח | הדף המורחב נראה ריק עד 90 יום | team-lead | המשימה T-50 מוזגה; ריצה יזומה אחת אחרי הפריסה |
 | main הוא גם production והמיזוגים מאושרים מראש | שינוי שגוי מגיע ישר ל-main | team-lead | מיזוג רק עם CI ירוק ואישור QA; בלי force push |
 
 ## Baseline (2026-12-08)
@@ -80,12 +81,13 @@
 ## Handoff log
 <!-- newest first -->
 
-### 2026-12-28 · team-lead · M2
-**Summary:** The site is in Hebrew, right to left (#148). Every finding has a Hebrew sentence built by code (#149), including what would change the call (#150). Testable assumptions are recorded with each new result (#141). Calls that differ from the score are explained (#145). Lock, daily closes and meaningless ratios fixed (#146, #147). The regular stock page answers seven questions; the former page is at `/details` (#151).
-**Tracker:** T-26, T-27, T-30, T-34, T-35, T-36, T-37, T-38, T-39, T-53, T-54 → done; T-40 → in-progress.
+### 2026-12-28 · team-lead · M2 code merged
+**Summary:** The site is in Hebrew, right to left (#148). Every finding has a Hebrew sentence built by code (#149), including what would change the call (#150). The code records testable assumptions with each new result once it is deployed (#141). Calls that differ from the score are explained (#145). Lock, daily closes and meaningless ratios fixed (#146, #147). The regular stock page answers seven questions; the former page is at `/details` (#151).
+**Tracker:** T-26, T-27, T-30, T-34, T-35, T-36, T-37, T-38, T-39, T-53, T-54 → done; T-40 → in-review; T-41 → in-progress.
 **Checks run:** CI green and QA approved on every merged PR; security approved #149 and #151.
 **Blockers / questions:** user: approve the backup, the deployment and one forced run per symbol before mid-January; none of this is running in production yet.
-**Next:** T-40, then T-41 and T-42 (the extended page).
+**Still open in M2:** Gate 2, the user reading the explanations and trying three stocks.
+**Next:** T-41 and T-42 (the extended page).
 
 ### 2026-12-27 · team-lead · M1 and F1
 **Summary:** Money is off the site and `/` is the watchlist (#134). Margin of safety hidden when the model doesn't fit (#138). Hit rates count independent calls and stay hidden on a small sample (#140). The evidence the agents fetch is stored (#135). Data decisions recorded (#137). npm advisories fixed (#136).
