@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api/client"
 import type { SymbolRepository } from "@/lib/api/repositories"
 import { BLOCK_MEANINGS } from "@/lib/i18n/blocks"
 import { recommendation, symbolTrackRecord } from "@/test/fixtures"
-import { inventoryFixture, REASONS, withMissing, type ExtendedState } from "@/test/inventory-fixtures"
+import { inventoryFixture, REASONS, STATES, withMissing, type ExtendedState } from "@/test/inventory-fixtures"
 import { fakeSymbolRepository, pending, renderWithProviders } from "@/test/render"
 import { stockAgents } from "@/test/stock-fixtures"
 import { RecommendationSchema, type AgentResult, type Inventory } from "@/types/api"
@@ -138,7 +138,7 @@ describe("the extended page", () => {
   })
 
   it("has a renderer for every block that holds data", () => {
-    for (const state of ["company", "fund", "unfit"] as const) {
+    for (const state of STATES) {
       for (const block of inventoryFixture(state).inventory.blocks) {
         const notStored = ["broad_analysis.business_section", "growth.report_text", "risk.risk_factors"]
         if (notStored.includes(block.id) || block.id === `${block.agent}.view`) continue
@@ -210,6 +210,27 @@ describe("the extended page", () => {
     }
   })
 
+  it("shows a view the inventory calls missing as missing, never the stored row's words", async () => {
+    const { inventory } = show("missing", {
+      results: (rows) => {
+        for (const row of rows) {
+          if (["moat", "sentiment"].includes(row.agent_type)) row.result.reasoning = "Placeholder words of a run with no data"
+        }
+      },
+    })
+    await loaded()
+    // Another view is drawn from its row, so the rows have arrived
+    expect(await within(card("risk.view")).findByText("הנימוק של הסוכן")).toBeInTheDocument()
+    const views = inventory.blocks.filter((b) => b.id === `${b.agent}.view` && b.status === "missing")
+    expect(views.map((b) => b.id)).toEqual(["moat.view", "sentiment.view"])
+    for (const view of views) {
+      expect(card(view.id)).toHaveTextContent(view.reason_text!)
+      expect(card(view.id)).not.toHaveTextContent("Placeholder words")
+      expect(card(view.id)).not.toHaveTextContent("ביטחון")
+      expect(within(card(view.id)).queryByText("הנימוק של הסוכן")).not.toBeInTheDocument()
+    }
+  })
+
   it("renders outside text as text", async () => {
     const hostile = '<img src=x onerror="alert(1)">'
     const { container } = show("company", {
@@ -243,11 +264,11 @@ describe("the extended page", () => {
     show("fund", { symbols: { getRecommendation: () => Promise.reject(new ApiError("not found", 404)) } })
     await loaded()
     const block = card("moat.gross_margin")
-    expect(within(block).getByText("לא רלוונטי לנייר הזה")).toBeInTheDocument()
+    expect(within(block).getByText("לא רלוונטי לסוג ההשקעה הזה")).toBeInTheDocument()
     expect(card("technicals.trend")).toHaveTextContent("קיים ומוצג")
     // Said once above the closed list, not only inside it
     const business = section("האם העסק טוב?")
-    const why = within(business).getAllByText("לא רלוונטי לנייר הזה")
+    const why = within(business).getAllByText("לא רלוונטי לסוג ההשקעה הזה")
     expect(why.filter((e) => e.closest("details") === business.querySelector("details"))).toHaveLength(1)
   })
 })

@@ -6,7 +6,8 @@ import { AgentResultSchema, InventorySchema, type AgentResult, type Inventory, t
 
 import contract from "./inventory-contract.json"
 
-export type ExtendedState = "company" | "fund" | "unfit"
+export type ExtendedState = keyof typeof contract
+export const STATES = Object.keys(contract) as ExtendedState[]
 
 export function inventoryFixture(state: ExtendedState): { inventory: Inventory; results: AgentResult[] } {
   return {
@@ -18,9 +19,9 @@ export function inventoryFixture(state: ExtendedState): { inventory: Inventory; 
 export const REASONS: [reason: NonNullable<InventoryBlock["reason"]>, text: string][] = [
   ["provider_returned_nothing", "ספק הנתונים לא החזיר אותו"],
   ["not_in_plan", "תוכנית הנתונים הנוכחית לא כוללת אותו"],
-  ["not_relevant", "לא רלוונטי לנייר הזה"],
+  ["not_relevant", "לא רלוונטי לסוג ההשקעה הזה"],
   ["not_run", "הסוכן עוד לא שמר תוצאה למניה הזאת"],
-  ["not_run_since_added", "הסוכן עוד לא רץ מאז שהשדה נוסף"],
+  ["not_run_since_added", "הסוכן עוד לא רץ מאז שהתחלנו לשמור את הנתון"],
   ["unknown", "חסר, הסיבה לא ידועה"],
 ]
 
