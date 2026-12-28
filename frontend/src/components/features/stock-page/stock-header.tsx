@@ -1,5 +1,5 @@
 import { Ltr } from "@/components/ui/bidi"
-import { formatCurrency, formatPercent } from "@/lib/format"
+import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
 import type { AgentResult } from "@/types/api"
 
@@ -13,7 +13,10 @@ const figure = (value: unknown) => (typeof value === "number" && Number.isFinite
 export function StockHeader({ symbol, results }: { symbol: string; results?: Map<string, AgentResult> }) {
   const stored = text(results?.get("broad_analysis")?.result.company_name)
   const name = stored.toUpperCase() === symbol.toUpperCase() ? "" : stored
-  const metrics = results?.get("market_scanner")?.result.metrics
+  const scan = results?.get("market_scanner")
+  // A result carried over from an earlier day keeps that day's price
+  const priceDate = scan && (text(scan.result.reused_from) || scan.run_date)
+  const metrics = scan?.result.metrics
   const values = (metrics && typeof metrics === "object" ? metrics : {}) as Record<string, unknown>
   const price = figure(values.price)
   const change = figure(values.change_pct)
@@ -28,7 +31,7 @@ export function StockHeader({ symbol, results }: { symbol: string; results?: Map
           <Ltr>{symbol}</Ltr>
         )}
       </h1>
-      {price !== null && (
+      {price !== null && priceDate && (
         <p>
           <Ltr className="font-mono text-3xl">{formatCurrency(price)}</Ltr>{" "}
           {change !== null && (
@@ -36,6 +39,10 @@ export function StockHeader({ symbol, results }: { symbol: string; results?: Map
               <Ltr className="font-mono">{formatPercent(change)}</Ltr> {he.stockPage.lastDay}
             </span>
           )}
+          <span className="block text-sm text-muted">
+            {he.common.asOf}
+            <Ltr className="font-mono">{formatDate(priceDate)}</Ltr>
+          </span>
         </p>
       )}
     </div>

@@ -69,7 +69,7 @@ describe("the call", () => {
     await showState("normal")
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Apple Inc. AAPL")
-    expect(screen.getByText("$212.40")).toBeInTheDocument()
+    expect(screen.getByText("$212.40").parentElement).toHaveTextContent("נכון ל-24.12.2026")
     const call = screen.getByRole("region", { name: "הקריאה" })
     const word = await within(call).findByText("קנייה")
     expect(word.parentElement).toHaveTextContent("קנייה BUY")
@@ -88,6 +88,13 @@ describe("the call", () => {
       "צדקנו ב-1 מתוך 2 קריאות בלתי תלויות (3 שורות יומיות). מעט מדי לאחוז.",
     )
     expect(screen.queryByRole("note")).not.toBeInTheDocument()
+  })
+
+  it("dates a carried-over price by the day it was measured", async () => {
+    await showState("normal", {}, (f) => {
+      f.results.find((r) => r.agent_type === "market_scanner")!.result.reused_from = "2026-12-22"
+    })
+    expect(screen.getByText("$212.40").parentElement).toHaveTextContent("נכון ל-22.12.2026")
   })
 
   it("adds the model's reasoning, marked as original English, when the call differs", async () => {

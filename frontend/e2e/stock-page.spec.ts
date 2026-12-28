@@ -118,3 +118,21 @@ test("a stock never analysed offers the run, and a failed load says so", async (
   await expect(page.getByRole("alert").filter({ hasText: "הטעינה נכשלה" })).toContainText("Backend unavailable")
   expect(await violations(page)).toEqual([])
 })
+
+test("the range buttons read number first, in Hebrew order", async ({ page }) => {
+  await open(page, "normal")
+  for (const name of ["3 חודשים", "6 חודשים"]) {
+    // Where the glyphs land, not the string: a left-to-right parent shows "חודשים 3"
+    const [digit, word] = await page.getByRole("button", { name }).evaluate((button) => {
+      const node = button.firstChild!
+      const left = (from: number, to: number) => {
+        const range = document.createRange()
+        range.setStart(node, from)
+        range.setEnd(node, to)
+        return range.getBoundingClientRect().left
+      }
+      return [left(0, 1), left(2, node.textContent!.length)]
+    })
+    expect(digit, name).toBeGreaterThan(word!)
+  }
+})
