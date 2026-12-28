@@ -149,7 +149,7 @@ def test_three_analysts_are_too_little_data_and_nothing_else_is_said() -> None:
 def test_no_single_analyst() -> None:
     said = _said(_with_score(60))
     assert said["no_single_analyst"].text == (
-        "אף סוכן לבדו לא היה משנה את הקריאה שלפי הציון לבדו, גם אם היה ניטרלי."
+        "אף סוכן לבדו לא היה משנה את הקריאה שלפי הציון, גם אם היה ניטרלי."
     )
     assert not [k for k in said if k.startswith("analyst.")]
 
@@ -170,7 +170,11 @@ def test_more_than_three_names_the_heaviest_and_counts() -> None:
         "analyst.moat",
         "analyst.growth",
     ]
-    assert said["more_analysts"].filled().startswith("יש 4 סוכנים")
+    assert (
+        said["more_analysts"]
+        .filled()
+        .startswith("יש 4 סוכנים שכל אחד מהם לבדו היה משנה את הקריאה שלפי הציון. ")
+    )
 
 
 @pytest.mark.unit

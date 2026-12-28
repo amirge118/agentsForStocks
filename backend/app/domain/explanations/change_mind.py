@@ -263,7 +263,7 @@ def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Senten
     found = changing_analysts(breakdown)
     basis = _basis(breakdown)
     if not found:
-        of = basis.replace("לפי", "שלפי", 1)
+        of = basis.replace("לפי", "שלפי", 1).removesuffix(" לבדו")
         text = f"אף סוכן לבדו לא היה משנה את הקריאה {of}, גם אם היה ניטרלי."
         return [_say(recommendation, "no_single_analyst", "neutral", text)]
     sentences = []
@@ -279,7 +279,7 @@ def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Senten
             _say(recommendation, f"analyst.{agent}", "neutral", text, *figures, agent=agent)
         )
     if len(found) > ANALYSTS_NAMED:
-        of = basis.replace("לפי", "שלפי", 1)
+        of = basis.replace("לפי", "שלפי", 1).removesuffix(" לבדו")
         text = (
             f"יש {{count}} סוכנים שכל אחד מהם לבדו היה משנה את הקריאה {of}. "
             "מוצגים שלושת בעלי המשקל הגדול."
