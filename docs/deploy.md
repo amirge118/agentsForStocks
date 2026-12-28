@@ -117,6 +117,22 @@ fills in from ~20 trading days after the first run.
 | Track record | `docker compose exec api python -m scripts.track_report` |
 | Stop everything | `docker compose --profile https --profile backup down` (data stays in the volumes) |
 
+### Rolling back a release
+
+If the newer release added a migration, deploying the older code is not enough: the older image's `migrate` step runs
+`alembic upgrade head`, doesn't know the newer revision and fails, so `api` and `worker` don't start. Downgrade first,
+while the newer image is still the one that is built.
+
+1. Find the head of the release you go back to: the highest number it lists.
+   `git ls-tree --name-only <commit> backend/alembic/versions/`
+2. Back up. A downgrade drops what the newer revisions stored.
+   `docker compose exec -T db pg_dump -U postgres agentsforstocks | gzip > backups/before-rollback.sql.gz`
+3. Stop what writes: `docker compose stop api worker`
+4. With the newer image: `docker compose run --rm migrate alembic downgrade <revision>`
+5. `git checkout <commit>`, then start as in "Upgrade" above, without the `git pull`.
+
+If the newer release added no migration, only step 5 is needed.
+
 ## 7. Backups
 
 The `backup` service writes `backups/agentsforstocks-<UTC time>.sql.gz` once a day and

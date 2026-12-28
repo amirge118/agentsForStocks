@@ -554,6 +554,19 @@
         "title": "ContributionView",
         "type": "object"
       },
+      "ErrorOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorOut",
+        "type": "object"
+      },
       "ExplanationsOut": {
         "description": "Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's\n`text` has one `{key}` slot per figure; show each `display` left to right. A figure\nshown on its own takes its Hebrew `unit` after it.",
         "properties": {
@@ -3223,17 +3236,24 @@
             "description": "Successful Response"
           },
           "413": {
-            "description": "Body too big"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The body is over 16 KB"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorOut"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The layout can't be saved"
           }
         },
         "security": [

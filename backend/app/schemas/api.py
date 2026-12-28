@@ -178,6 +178,10 @@ class InventoryOut(BaseModel):
     blocks: list[InventoryBlockOut]
 
 
+class ErrorOut(BaseModel):
+    detail: str
+
+
 class LayoutOut(BaseModel):
     """The blocks on the regular stock page, in order. Fixed blocks aren't listed."""
 

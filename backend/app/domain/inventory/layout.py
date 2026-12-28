@@ -1,8 +1,10 @@
 """
 Which blocks are on the regular stock page, and in what order (ADR-0001 §2). Pure.
 
-The page draws each block in one way, whatever is saved (`drawing`):
-  fixed  — the header and the call panel: always on the page, never part of a layout
+The page draws each block in one way, whatever is saved (`drawing`); the rules for the
+page are in docs/DESIGN.md section 3.1.1:
+  fixed  — the header, the call panel and the warning that the valuation model fits badly:
+           always on the page, never part of a layout
   native — the page's own form (its sentences, the description, the agent's row under
            "who said it", the lesson): the default layout
   card   — not on the default page: once added, the extended page's card
@@ -22,7 +24,12 @@ MAX_ID_LENGTH = 64
 Drawing = Literal["fixed", "native", "card", "none"]
 
 FIXED: frozenset[str] = frozenset(
-    {"broad_analysis.name", "market_scanner.price", "recommendation.call"}
+    {
+        "broad_analysis.name",
+        "market_scanner.price",
+        "recommendation.call",
+        "valuation.model_fit",  # a warning stays while the figures it is about can
+    }
 )
 
 # What the regular page shows today, in the order it shows it within each question
@@ -47,7 +54,6 @@ DEFAULT_LAYOUT: tuple[str, ...] = (
     "earnings.view",
     # price
     "valuation.margin_of_safety",
-    "valuation.model_fit",
     "valuation.implied_growth",
     "fundamentals.multiples",
     "valuation.view",
@@ -100,7 +106,7 @@ def write_error(blocks: list[str]) -> str | None:
         if drawing(block) == "none":
             return "A block that is never stored can't be added"
         if drawing(block) == "fixed":
-            return "The header and the call are always on the page and aren't part of a layout"
+            return "A block that is always on the page isn't part of a layout"
     return None
 
 

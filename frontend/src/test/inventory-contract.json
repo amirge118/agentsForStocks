@@ -1753,7 +1753,7 @@
      "reason": null,
      "reason_text": null,
      "data_date": "2026-12-24",
-     "drawing": "native",
+     "drawing": "fixed",
      "sentences": [
       "price.weak_fit"
      ]
@@ -3324,7 +3324,7 @@
      "reason": "not_relevant",
      "reason_text": "לא רלוונטי לסוג ההשקעה הזה",
      "data_date": null,
-     "drawing": "native",
+     "drawing": "fixed",
      "sentences": [
       "price.weak_fit"
      ]
@@ -5689,7 +5689,7 @@
      "reason": null,
      "reason_text": null,
      "data_date": "2026-12-24",
-     "drawing": "native",
+     "drawing": "fixed",
      "sentences": [
       "price.weak_fit"
      ]
@@ -7954,7 +7954,7 @@
      "reason": "provider_returned_nothing",
      "reason_text": "ספק הנתונים לא החזיר אותו",
      "data_date": null,
-     "drawing": "native",
+     "drawing": "fixed",
      "sentences": [
       "price.weak_fit"
      ]
@@ -10332,7 +10332,7 @@
      "reason": null,
      "reason_text": null,
      "data_date": "2026-12-24",
-     "drawing": "native",
+     "drawing": "fixed",
      "sentences": [
       "price.weak_fit"
      ]
@@ -12697,7 +12697,7 @@
      "reason": null,
      "reason_text": null,
      "data_date": "2026-12-24",
-     "drawing": "native",
+     "drawing": "fixed",
      "sentences": [
       "price.weak_fit"
      ]

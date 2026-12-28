@@ -14,11 +14,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import ClientDisconnect
 
 from app.api.deps import get_session
 from app.domain.inventory.layout import STOCK_PAGE, Layout, read_layout, write_error
 from app.repositories.page_layouts import PageLayoutRepository
-from app.schemas.api import LayoutOut, LayoutUpdate
+from app.schemas.api import ErrorOut, LayoutOut, LayoutUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -35,13 +36,18 @@ class _BoundedRoute(APIRoute):
 
         async def bounded(request: Request) -> Response:
             body = bytearray()
-            async for chunk in request.stream():
-                body += chunk
-                if len(body) > MAX_BODY_BYTES:
-                    return JSONResponse(
-                        {"detail": "The request body is too large"},
-                        status.HTTP_413_CONTENT_TOO_LARGE,
-                    )
+            try:
+                async for chunk in request.stream():
+                    body += chunk
+                    if len(body) > MAX_BODY_BYTES:
+                        return JSONResponse(
+                            {"detail": "The request body is too large"},
+                            status.HTTP_413_CONTENT_TOO_LARGE,
+                        )
+            except ClientDisconnect:  # gone mid-body: not an error of ours
+                return JSONResponse(
+                    {"detail": "The request body didn't arrive"}, status.HTTP_400_BAD_REQUEST
+                )
             request._body = bytes(body)  # the stream is read once: keep it for the handler
             try:
                 return await handler(request)
@@ -66,7 +72,14 @@ async def get_stock_layout(session: AsyncSession = Depends(get_session)) -> Layo
     return LayoutOut.model_validate(await stock_layout(session))
 
 
-@router.put("/stock", response_model=LayoutOut, responses={413: {"description": "Body too big"}})
+@router.put(
+    "/stock",
+    response_model=LayoutOut,
+    responses={
+        413: {"model": ErrorOut, "description": "The body is over 16 KB"},
+        422: {"model": ErrorOut, "description": "The layout can't be saved"},
+    },
+)
 async def save_stock_layout(
     body: LayoutUpdate, session: AsyncSession = Depends(get_session)
 ) -> LayoutOut:

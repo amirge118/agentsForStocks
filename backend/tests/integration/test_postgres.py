@@ -108,6 +108,33 @@ async def test_the_last_layout_write_wins_on_postgres(pg_session_factory) -> Non
         assert await PageLayoutRepository(session).blocks("stock") == ["risk.debt", "risk.beta"]
 
 
+async def test_two_first_layout_writes_at_once_on_postgres(pg_session_factory) -> None:
+    waiting = text(
+        "select count(*) from pg_stat_activity "
+        "where datname = current_database() and wait_event_type = 'Lock'"
+    )
+
+    async def write_and_commit(session: AsyncSession) -> None:
+        await PageLayoutRepository(session).save("stock", ["risk.beta"])
+        await session.commit()
+
+    async with pg_session_factory() as first, pg_session_factory() as second:
+        await PageLayoutRepository(first).save("stock", ["risk.debt"])
+        late = asyncio.create_task(write_and_commit(second))
+        async with pg_session_factory() as watcher:
+            for _ in range(200):  # until the second write is waiting for the first
+                if late.done() or await watcher.scalar(waiting):
+                    break
+                await watcher.rollback()  # the view is a snapshot per transaction
+                await asyncio.sleep(0.02)
+        assert not late.done()
+        await first.commit()
+        await asyncio.wait_for(late, 5)
+
+    async with pg_session_factory() as session:
+        assert await PageLayoutRepository(session).blocks("stock") == ["risk.beta"]
+
+
 async def test_upsert_on_postgres_is_idempotent(pg_session_factory) -> None:
     async with pg_session_factory() as session:
         repo = AgentResultRepository(session)

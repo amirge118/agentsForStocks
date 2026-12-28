@@ -79,6 +79,7 @@ def stock_inventory(
     explanations = explain_symbol(symbol, results, today)
     fund = explanations.call.id == "call.fund"
     said = {s.id: s for question in explanations.questions for s in question.sentences}
+    said[explanations.call.id] = explanations.call
     blocks = []
     for block in BLOCKS:
         stored = results.get(block.agent)
@@ -290,11 +291,14 @@ def _shown(
     # The unfit figures belong to the price question's notice: drawn whatever the layout says
     if block.unfit_raw and not fund and _in_raw_figures(block, page_results.get(block.agent)):
         return True
+    # For the model's own call, the fixed call panel draws the recommendation's reasoning
+    if block.id == "recommendation.view" and "call.model" in said:
+        return True
     kind = drawing(block)
     if kind != "fixed" and block.id not in layout:
         return False
-    if kind == "card":  # a fund's page has one question; the card reads the page's rows
-        return (not fund or block.question == "now") and block.agent in page_results
+    if kind == "card":  # it draws the agent's row from the page's window
+        return block.agent in page_results
     for sentence_id in block.sentences:
         sentence = said.get(sentence_id)
         # "אין נתון" shows nothing; "too few reports" still shows how many there are

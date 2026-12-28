@@ -1,11 +1,14 @@
 """GET / PUT / DELETE /layouts/stock over SQLite, and the inventory that follows it (T-43)."""
 
 import logging
+from collections.abc import AsyncIterator
 from datetime import date
+from typing import Any
 
 import pytest
 
 from app.domain.inventory.layout import DEFAULT_LAYOUT
+from app.main import app
 from app.models.page_layout import PageLayout
 from tests.integration.test_inventory_api import api, blocks, store  # noqa: F401
 from tests.unit.domain.inventory_cases import full_results
@@ -13,6 +16,7 @@ from tests.unit.domain.inventory_cases import full_results
 pytestmark = pytest.mark.integration
 
 URL = "/api/v1/layouts/stock"
+BAD_BODY = "Expected {blocks: [...]}: at most 100 block ids of at most 64 characters"
 
 
 async def saved(session_factory) -> list[str] | None:
@@ -85,6 +89,68 @@ async def test_a_malformed_body_is_a_client_error(api, content) -> None:  # noqa
     assert response.status_code in (400, 422), response.text
 
 
+@pytest.mark.parametrize(
+    ("blocks", "detail"),
+    [
+        ([f"a.{i}" for i in range(101)], BAD_BODY),
+        ([f"a.{i}" for i in range(100)], "Unknown block id"),
+        (["x" * 65], BAD_BODY),
+        (["x" * 64], "Unknown block id"),
+    ],
+)
+async def test_the_limits_on_the_list_and_on_an_id(api, blocks, detail) -> None:  # noqa: F811
+    response = await api.put(URL, json={"blocks": blocks})
+    assert (response.status_code, response.json()) == (422, {"detail": detail})
+
+
+async def test_a_chunked_body_over_the_limit_is_refused(api, session_factory) -> None:  # noqa: F811
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b'{"blocks": ["'
+        for _ in range(20):
+            yield b"x" * 1024
+        yield b'"]}'
+
+    response = await api.put(URL, content=chunks(), headers={"Content-Type": "application/json"})
+
+    assert "content-length" not in response.request.headers
+    assert response.status_code == 413
+    assert await saved(session_factory) is None
+
+
+async def test_a_client_that_leaves_mid_body_is_no_error(api, caplog) -> None:  # noqa: F811
+    messages: list[dict[str, Any]] = [
+        {"type": "http.request", "body": b'{"blocks": [', "more_body": True}
+    ]
+    sent: list[dict[str, Any]] = []
+
+    async def receive() -> dict[str, Any]:
+        return messages.pop(0) if messages else {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "PUT",
+        "scheme": "http",
+        "path": URL,
+        "raw_path": URL.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json")],
+        "client": ("127.0.0.1", 1),
+        "server": ("test", 80),
+    }
+    with caplog.at_level(logging.INFO):
+        await app(scope, receive, send)
+
+    assert sent[0]["status"] == 400
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert f"HTTP PUT {URL} 400" in caplog.text
+
+
 async def test_a_body_over_the_limit_is_refused(api, session_factory) -> None:  # noqa: F811
     response = await api.put(URL, json={"blocks": ["x" * 20_000]})
     assert response.status_code == 413
@@ -134,3 +200,9 @@ async def test_the_inventory_follows_the_saved_layout(api, session_factory) -> N
 
     await api.delete(URL)
     assert await blocks(api) == default
+
+
+@pytest.mark.parametrize("code", ["413", "422"])
+def test_the_contract_declares_the_errors_as_sent(code) -> None:
+    declared = app.openapi()["paths"][URL]["put"]["responses"][code]
+    assert declared["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorOut")
