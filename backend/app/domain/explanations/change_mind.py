@@ -188,6 +188,9 @@ def _basis(breakdown: Breakdown) -> str:
     return "לפי הציון ומגבלת הסיכון" if breakdown.cap_active else "לפי הציון לבדו"
 
 
+_CAP_REASON = "כי סוכן הסיכונים שלילי בביטחון גבוה"
+
+
 def _who_decided(
     recommendation: StoredResult, breakdown: Breakdown, code: str, action: Action
 ) -> Sentence:
@@ -196,7 +199,10 @@ def _who_decided(
     scope = f"מה שכתוב כאן על המרחק ועל הסוכנים מתאר {about}."
     if code not in ("risk_cap", "model"):  # it matches the score, not the cap
         word = ACTION_WORDS[breakdown.rule_action()]
-        text = f"הקריאה הנוכחית לא תואמת את מגבלת הסיכון, שלפיה היא הייתה {word}. {scope}"
+        text = (
+            f"הקריאה הנוכחית לא תואמת את מגבלת הסיכון, שלפיה היא הייתה {word}, {_CAP_REASON}. "
+            f"{scope}"
+        )
         return _say(recommendation, "decided_by", "neutral", text)
     if code == "risk_cap":
         who = "קבעה מגבלת הסיכון, ולא הציון"
@@ -209,13 +215,12 @@ def _who_decided(
 
 
 def _cap(recommendation: StoredResult, breakdown: Breakdown) -> Sentence:
-    why = "כי סוכן הסיכונים שלילי בביטחון גבוה"
     limit = _limit("limit", BUY_THRESHOLD)
     if breakdown.score() > BUY_THRESHOLD:
-        text = f"לפי הציון לבדו הקריאה הייתה קנייה, אבל מגבלת הסיכון חוסמת אותה, {why}."
+        text = f"לפי הציון לבדו הקריאה הייתה קנייה, אבל מגבלת הסיכון חוסמת אותה, {_CAP_REASON}."
         return _say(recommendation, "risk_cap", "neutral", text)
     text = (
-        f"מגבלת הסיכון פעילה, {why}. "
+        f"מגבלת הסיכון פעילה, {_CAP_REASON}. "
         "כל עוד זה המצב, המגבלה חוסמת קנייה, "
         f"גם אם הציון יעבור את {_LIMIT_WORDS[BUY_THRESHOLD]}, {{limit}}."
     )
@@ -277,11 +282,8 @@ def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Senten
     for agent, action in changing_analysts(breakdown):  # heaviest first
         by_action.setdefault(action, []).append(agent)
     if not by_action:
-        text = (
-            f"אף סוכן לבדו לא היה משנה את הקריאה ש{basis}, גם אם היה ניטרלי."
-            if breakdown.cap_active
-            else "גם אם אחד הסוכנים היה הופך לניטרלי, הקריאה שלפי הציון לא הייתה משתנה."
-        )
+        source = "הציון ומגבלת הסיכון" if breakdown.cap_active else "הציון"
+        text = f"גם אם אחד הסוכנים היה הופך לניטרלי, הקריאה שלפי {source} לא הייתה משתנה."
         return [_say(recommendation, "no_single_analyst", "neutral", text)]
     sentences = []
     for action, agents in by_action.items():
@@ -290,7 +292,7 @@ def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Senten
         text = (
             f"אם רק סוכן {names[0]} היה ניטרלי, {change}."
             if len(names) == 1
-            else f"אם רק אחד מהסוכנים האלה היה ניטרלי, {change}: {_listed(names)}."
+            else f"מספיק שאחד מהסוכנים האלה היה ניטרלי, ו{change}: {_listed(names)}."
         )
         finding = f"analysts_to_{action.lower()}"
         sentences.append(_say(recommendation, finding, "neutral", text, *figures))

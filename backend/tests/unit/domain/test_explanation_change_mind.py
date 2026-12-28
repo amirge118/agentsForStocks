@@ -56,7 +56,7 @@ def test_sixteen_with_an_analyst_at_two_points() -> None:
         "אם הציון היה מגיע לסף הזה, הקריאה לפי הציון לבדו הייתה משתנה להחזקה."
     )
     assert said["analysts_to_hold"].filled() == (
-        "אם רק אחד מהסוכנים האלה היה ניטרלי, לפי הציון לבדו הקריאה הייתה משתנה להחזקה: "
+        "מספיק שאחד מהסוכנים האלה היה ניטרלי, ולפי הציון לבדו הקריאה הייתה משתנה להחזקה: "
         "ההיסטוריה הפיננסית וסקירת החברה."
     )
     assert "decided_by" not in said
@@ -153,6 +153,10 @@ def test_no_single_analyst() -> None:
         "גם אם אחד הסוכנים היה הופך לניטרלי, הקריאה שלפי הציון לא הייתה משתנה."
     )
     assert not [k for k in said if k.startswith("analysts_to_")]
+    capped = _said(_with_score(-60, risk=("bearish", 80)))
+    assert capped["no_single_analyst"].text == (
+        "גם אם אחד הסוכנים היה הופך לניטרלי, הקריאה שלפי הציון ומגבלת הסיכון לא הייתה משתנה."
+    )
 
 
 @pytest.mark.unit
@@ -197,7 +201,8 @@ def test_a_stored_buy_the_cap_would_hold_says_so_first() -> None:
     said = _said({**capped, "action": "BUY", "risk_override_applied": False})
     assert next(iter(said)) == "decided_by"
     assert said["decided_by"].text.startswith(
-        "הקריאה הנוכחית לא תואמת את מגבלת הסיכון, שלפיה היא הייתה החזקה."
+        "הקריאה הנוכחית לא תואמת את מגבלת הסיכון, שלפיה היא הייתה החזקה, "
+        "כי סוכן הסיכונים שלילי בביטחון גבוה."
     )
     assert "risk_cap" not in said
 
