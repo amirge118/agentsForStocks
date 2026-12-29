@@ -7,7 +7,7 @@ import { symbolTrackRecord } from "@/test/fixtures"
 import { HOSTILE_TITLE, inventoryFixture, withEvidence, withMissing } from "@/test/inventory-fixtures"
 import { fakeSymbolRepository, renderWithProviders } from "@/test/render"
 import { stockAgents } from "@/test/stock-fixtures"
-import type { Inventory } from "@/types/api"
+import type { AgentResult, Inventory } from "@/types/api"
 
 type State = "full" | "empty" | "old"
 
@@ -107,12 +107,12 @@ describe("estimates, quarters and lists", () => {
   it("lists estimates with their analysts and quarters against them", async () => {
     await show()
     expect(rows(card("growth.estimates")).slice(1)).toEqual([
-      ["2027", "450.0 מיליארד דולר", "$7.50", "30"],
-      ["2028", "500.0 מיליארד דולר", "אין נתון", "12"],
+      ["2027", "450.0 מיליארד", "7.50", "30"],
+      ["2028", "500.0 מיליארד", "אין נתון", "12"],
     ])
     const quarters = rows(card("earnings.surprises"))
-    expect(quarters[1]).toEqual(["30.10.2026", "$1.60", "$1.50", "+6.70%"])
-    expect(quarters[4]).toEqual(["30.01.2026", "$1.30", "אין נתון", "אין נתון"])
+    expect(quarters[1]).toEqual(["30.10.2026", "1.60", "1.50", "+6.70%"])
+    expect(quarters[4]).toEqual(["30.01.2026", "1.30", "אין נתון", "אין נתון"])
   })
 
   it("keeps the latest ten headlines, three in view and the rest on demand, each dated", async () => {
@@ -154,7 +154,7 @@ describe("estimates, quarters and lists", () => {
     expect(trades).toHaveTextContent("תפקיד: אין נתון")
     expect(trades).toHaveTextContent("פעולה: מכירה")
     expect(trades).toHaveTextContent("מניות: 25,000")
-    expect(trades).toHaveTextContent("שווי: 5.2 מיליון דולר")
+    expect(trades).toHaveTextContent("שווי: 5.2 מיליון")
     expect(trades).toHaveTextContent("שווי: אין נתון")
     expect(card("institutional.holders")).toHaveTextContent("Example Capital")
     expect(card("institutional.holders")).toHaveTextContent("מניות: 1.3 מיליארד")
@@ -172,16 +172,16 @@ describe("evidence that isn't there", () => {
     await show("empty")
     expect(card("sentiment.insider_trades")).toHaveTextContent("לא נמצאו.")
     for (const id of EVIDENCE_BLOCKS) {
-      expect(card(id)).not.toHaveTextContent("הנתונים יופיעו אחרי ההרצה הבאה")
+      expect(card(id)).not.toHaveTextContent("הנתונים יופיעו אחרי שהסוכן ינתח את המניה מחדש")
       expect(card(id).querySelector("table, li")).toBeNull()
     }
     expect(card("sentiment.headlines")).toHaveTextContent("אין נתון")
   })
 
-  it("says a result stored before the evidence was kept will have it after the next run", async () => {
+  it("says a result stored before the evidence was kept will have it after the agent's next analysis", async () => {
     await show("old")
     for (const id of EVIDENCE_BLOCKS) {
-      expect([id, card(id).textContent?.includes("הנתונים יופיעו אחרי ההרצה הבאה.")]).toEqual([id, true])
+      expect([id, card(id).textContent?.includes("הנתונים יופיעו אחרי שהסוכן ינתח את המניה מחדש.")]).toEqual([id, true])
       expect(card(id)).not.toHaveTextContent("לא נמצאו")
       expect(card(id).querySelector("table, li")).toBeNull()
     }
@@ -197,8 +197,8 @@ describe("evidence that isn't there", () => {
         ),
       }
     })
-    expect(card("financial_history.margins")).toHaveTextContent("הנתונים יופיעו אחרי ההרצה הבאה.")
-    expect(card("moat.keywords")).not.toHaveTextContent("הנתונים יופיעו אחרי ההרצה הבאה.")
+    expect(card("financial_history.margins")).toHaveTextContent("הנתונים יופיעו אחרי שהסוכן ינתח את המניה מחדש.")
+    expect(card("moat.keywords")).not.toHaveTextContent("הנתונים יופיעו אחרי שהסוכן ינתח את המניה מחדש.")
   })
 })
 
@@ -217,7 +217,7 @@ describe("evidence cards follow the page's rules", () => {
     for (const id of EVIDENCE_BLOCKS) {
       expect(await within(card(id)).findByText(new RegExp(text))).toBeInTheDocument()
       expect(card(id)).not.toHaveTextContent("אין נתון")
-      expect(card(id)).not.toHaveTextContent("אחרי ההרצה הבאה")
+      expect(card(id)).not.toHaveTextContent("אחרי שהסוכן ינתח")
     }
   })
 
@@ -266,6 +266,110 @@ describe("evidence cards follow the page's rules", () => {
   })
 })
 
+/** Shows the page with the stored evidence changed first. */
+async function showWith(change: (of: (agent: string) => Record<string, unknown>) => void) {
+  const fixture = inventoryFixture("company")
+  // A copy: the fixture's evidence is shared between tests
+  const results: AgentResult[] = JSON.parse(JSON.stringify(withEvidence(fixture.results, "full")))
+  change((agent) => results.find((r) => r.agent_type === agent)!.result)
+  renderWithProviders(<ExtendedPage symbol="AAPL" />, {
+    symbols: fakeSymbolRepository({
+      getInventory: async () => fixture.inventory,
+      getResults: async () => results,
+      getOutcomes: async () => symbolTrackRecord,
+    }),
+    agents: { getAll: async () => stockAgents },
+    runs: { getAll: async () => [], create: jest.fn() },
+  })
+  await screen.findByRole("group", { name: "סינון לפי סטטוס" })
+  await within(card("moat.gross_margin")).findByText("ממוצע")
+}
+
+describe("what the stored rows are drawn as", () => {
+  it("names both of Yahoo's periods in Hebrew, the current year first", async () => {
+    await showWith((of) => {
+      // providers/yahoo_statements.py names a period, not a year
+      ;(of("growth").evidence as Record<string, unknown>).estimates = [
+        { period: "next fiscal year", revenue_avg: 500e9, eps_avg: 8, analysts: 28 },
+        { period: "current fiscal year", revenue_avg: 450e9, eps_avg: 7.5, analysts: 30 },
+      ]
+    })
+    expect(rows(card("growth.estimates")).slice(1).map((row) => row[0])).toEqual([
+      "שנת הכספים הנוכחית",
+      "שנת הכספים הבאה",
+    ])
+  })
+
+  it("puts the newest headline first, however they were stored", async () => {
+    await showWith((of) => {
+      ;(of("sentiment").evidence as Record<string, unknown>).headlines = [
+        { title: "Older", publisher: "Wire", date: "2026-12-01" },
+        { title: "Newest", publisher: "Wire", date: "2026-12-20" },
+        { title: "Middle", publisher: "Wire", date: "2026-12-10" },
+      ]
+    })
+    const titles = [...card("sentiment.headlines").querySelectorAll("li p[id] bdi")].map((b) => b.textContent)
+    expect(titles).toEqual(["Newest", "Middle", "Older"])
+  })
+
+  it.each([
+    ["a value of the wrong type", { years: "nope", estimates: 3, documents: {}, quarters: "nope", headlines: {}, insider_trades: 0, holders: "nope", ownership_trend: true }],
+    ["evidence that is no object", "nope"],
+  ])("says the shape is unexpected, not that it will appear later, for %s", async (_, evidence) => {
+    await showWith((of) => {
+      for (const agent of ["financial_history", "growth", "earnings", "sentiment", "institutional"]) {
+        of(agent).evidence = evidence
+      }
+    })
+    for (const id of EVIDENCE_BLOCKS) {
+      expect([id, card(id).textContent?.includes("במבנה לא צפוי")]).toEqual([id, true])
+      expect(card(id)).not.toHaveTextContent("אחרי שהסוכן ינתח")
+      expect(card(id).querySelector("table, li")).toBeNull()
+    }
+  })
+
+  it("names each row of the estimates and quarters tables", async () => {
+    await show()
+    const names = (id: string) =>
+      within(card(id)).getAllByRole("rowheader", { hidden: true }).map((cell) => cell.textContent)
+    expect(names("growth.estimates")).toEqual(["2027", "2028"])
+    expect(names("earnings.surprises")).toEqual(["30.10.2026", "30.07.2026", "30.04.2026", "30.01.2026"])
+  })
+
+  it("marks a zero on the chart, and leaves a gap bare", async () => {
+    await showWith((of) => {
+      const years = (of("financial_history").evidence as { years: Record<string, unknown>[] }).years
+      years.find((row) => row.year === "2025")!.revenue = 0
+    })
+    const chart = within(card("financial_history.income_statement")).getByRole("img", { name: /^הכנסות/, hidden: true })
+    expect(chart.querySelector('[data-year="2025"] [data-bar]')).toHaveAttribute("data-bar", "zero")
+    expect(chart.querySelector('[data-year="2025"] [data-bar]')).toHaveClass("h-1")
+    expect(chart.querySelector('[data-year="2024"] [data-bar]')).toBeNull()
+  })
+
+  it("names no currency for a figure from the company's statements, only for market figures", async () => {
+    await show()
+    for (const id of [
+      "financial_history.income_statement",
+      "financial_history.balance_sheet",
+      "financial_history.cash_flows",
+      "growth.estimates",
+      "earnings.surprises",
+      "valuation.scenarios",
+      "valuation.methods",
+      "valuation.assumptions",
+    ]) {
+      expect(card(id)).toHaveTextContent("במטבע הדוחות של החברה")
+      expect([id, /\$|דולר/.test(card(id).textContent!)]).toEqual([id, false])
+    }
+    expect(card("valuation.intrinsic_value")).toHaveTextContent("השווי המוערך במטבע הדוחות של החברה. שווי השוק בדולרים.")
+    expect(card("valuation.intrinsic_value").textContent!.match(/(טריליון|מיליארד) דולר/g)).toHaveLength(1)
+    // Neither source of insider trades records a currency
+    expect(card("sentiment.insider_trades")).not.toHaveTextContent("דולר")
+    expect(card("broad_analysis.profile")).toHaveTextContent("דולר")
+  })
+})
+
 describe("webLink and formatLarge", () => {
   it.each([
     "javascript:alert(1)",
@@ -294,5 +398,8 @@ describe("webLink and formatLarge", () => {
     [5.2e6, "5.2", "מיליון"],
     [25e6, "25", "מיליון"],
     [25_000, "25,000", null],
+    [-0.4, "0", null],
+    [-999_999.6, "-1.0", "מיליון"],
+    [999_999.4, "999,999", null],
   ])("reads %p in Hebrew units", (n, number, unit) => expect(formatLarge(n)).toEqual({ number, unit }))
 })

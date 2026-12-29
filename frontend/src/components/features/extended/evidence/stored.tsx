@@ -3,18 +3,32 @@ import type { ReactNode } from "react"
 
 import { Icon } from "@/components/features/stock-page/icons"
 import { EVIDENCE } from "@/lib/i18n/blocks"
+import { he } from "@/lib/i18n/he"
 
 import { record, type Result } from "../values"
 
-/** The rows stored under `evidence`, or null for a result stored before they were kept. */
-export function storedRows(result: Result, key: string): Result[] | null {
-  const list = record(result.evidence)[key]
-  return Array.isArray(list) ? list.map(record) : null
+/** Null: stored before the rows were kept. "unreadable": something else is where they go. */
+export type Stored = Result[] | null | "unreadable"
+
+const isRecord = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value)
+
+export function storedRows(result: Result, key: string): Stored {
+  const { evidence } = result
+  if (evidence === null || evidence === undefined) return null
+  if (!isRecord(evidence)) return "unreadable"
+  const list = record(evidence)[key]
+  if (list === null || list === undefined) return null
+  return Array.isArray(list) ? list.map(record) : "unreadable"
 }
 
-/** Not stored is not the same as none: the next run brings it. */
+/** Not stored is not the same as none: the agent's next analysis brings it. */
 export function Later() {
   return <p className="text-sm text-ink-2">{EVIDENCE.later}</p>
+}
+
+/** Why there are no rows to draw. */
+export function Absent({ rows }: { rows: null | "unreadable" }) {
+  return rows === null ? <Later /> : <p className="text-sm text-ink-2">{he.extended.badShape}</p>
 }
 
 export function More({ label, children }: { label: string; children: ReactNode }) {
@@ -30,7 +44,8 @@ export function More({ label, children }: { label: string; children: ReactNode }
 }
 
 /** Newest first; a row without a date goes last. */
-export function newestFirst(rows: Result[]): Result[] {
+export function newestFirst(rows: Stored): Stored {
+  if (!Array.isArray(rows)) return rows
   const day = (row: Result) => (typeof row.date === "string" ? row.date : "")
   return [...rows].sort((a, b) => day(b).localeCompare(day(a)))
 }

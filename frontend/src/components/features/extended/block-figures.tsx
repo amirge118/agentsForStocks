@@ -14,7 +14,7 @@ import { Breakdown, RecommendationCard } from "@/components/features/stocks/reco
 import { SignalText } from "@/components/features/stocks/signal-text"
 import { English, Ltr, Original, OriginalMark, Term } from "@/components/ui/bidi"
 import { formatPercent } from "@/lib/format"
-import { FIELDS, WORDS } from "@/lib/i18n/blocks"
+import { EVIDENCE, FIELDS, WORDS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
 import { valuationFit } from "@/lib/valuation"
 import { ContributionSchema, ValuationResultSchema } from "@/types/api"
@@ -71,8 +71,12 @@ function Chips({ items }: { items: unknown }) {
   )
 }
 
+function Note({ text }: { text?: string }) {
+  return text ? <p className="text-xs text-muted">{text}</p> : null
+}
+
 /** The model's own figures. When the model doesn't fit they stay closed, with a caution. */
-function Valuation({ result, rows }: { result: Result; rows: [ReactNode, ReactNode][] }) {
+function Valuation({ result, rows, note }: { result: Result; rows: [ReactNode, ReactNode][]; note?: string }) {
   const parsed = ValuationResultSchema.safeParse(result)
   const fit = parsed.success ? valuationFit(parsed.data) : "fits"
   if (fit === "unfit") {
@@ -83,6 +87,7 @@ function Valuation({ result, rows }: { result: Result; rows: [ReactNode, ReactNo
           <summary className={RAW_SUMMARY}>{he.detail.showRaw}</summary>
           <div className="space-y-2">
             <Figures rows={rows} />
+            <Note text={note} />
             <RawCaution />
           </div>
         </details>
@@ -92,6 +97,7 @@ function Valuation({ result, rows }: { result: Result; rows: [ReactNode, ReactNo
   return (
     <div className="space-y-2">
       <Figures rows={rows} />
+      <Note text={note} />
       {fit === "weak-fit" && <p className="text-sm text-ink-2">{he.detail.weakFit}</p>}
     </div>
   )
@@ -122,7 +128,7 @@ function Factors({ result }: { result: Result }) {
     <ul className="space-y-1">
       {factors.map((f, i) => (
         <li key={i} className="flex flex-wrap items-baseline gap-x-3">
-          <span className="text-sm">{he.names.factor(words(f.name) ?? "")}</span>
+          <span className="min-w-0 text-sm wrap-anywhere">{he.names.factor(words(f.name) ?? "")}</span>
           <span className="text-sm">
             <SignalText signal={words(f.signal) ?? "missing"} />
           </span>
@@ -178,7 +184,7 @@ export function Lessons({ result }: { result: Result }) {
               {alpha !== null && benchmark && (
                 <>
                   , <Term name="alpha" /> <Ltr className="font-mono">{formatPercent(alpha * 100)}</Ltr> {he.detail.versus}{" "}
-                  <Term name="benchmark" /> <English>{benchmark}</English>
+                  <Term name="benchmark" /> <English className="wrap-anywhere">{benchmark}</English>
                 </>
               )}
               {typeof lesson.hit === "boolean" && <>, {lesson.hit ? he.outcomes.hit : he.outcomes.miss}</>}
@@ -453,8 +459,9 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     draw: ({ result }) => (
       <Valuation
         result={result}
+        note={EVIDENCE.intrinsic}
         rows={[
-          [FIELDS.intrinsic, show.money(result.avg_intrinsic_value, true)],
+          [FIELDS.intrinsic, show.amount(result.avg_intrinsic_value, true)],
           [FIELDS.market, show.money(result.market_cap, true)],
         ]}
       />
@@ -464,30 +471,37 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     draw: ({ result }) => (
       <Valuation
         result={result}
-        rows={(["bear", "base", "bull"] as const).map((k) => [FIELDS[k], show.money(at(result, `dcf.${k}`), true)])}
+        note={EVIDENCE.reported}
+        rows={(["bear", "base", "bull"] as const).map((k) => [FIELDS[k], show.amount(at(result, `dcf.${k}`), true)])}
       />
     ),
   },
   "valuation.methods": {
     draw: ({ result }) => (
-      <Figures
-        rows={[
-          [FIELDS.evEbitda, show.money(result.ev_ebitda_value, true)],
-          [FIELDS.epv, show.money(result.earnings_power_value, true)],
-        ]}
-      />
+      <div className="space-y-2">
+        <Figures
+          rows={[
+            [FIELDS.evEbitda, show.amount(result.ev_ebitda_value, true)],
+            [FIELDS.epv, show.amount(result.earnings_power_value, true)],
+          ]}
+        />
+        <Note text={EVIDENCE.reported} />
+      </div>
     ),
   },
   "valuation.assumptions": {
     draw: ({ result }) => (
-      <Figures
+      <div className="space-y-2">
+        <Figures
         rows={[
           [FIELDS.growthSource, show.word(result.growth_source, lookup(WORDS.growthSources))],
           [FIELDS.discount, show.share(result.discount_rate, true)],
-          [FIELDS.cashFlow, show.money(at(result, "evidence.cash_flow"))],
+          [FIELDS.cashFlow, show.amount(at(result, "evidence.cash_flow"))],
           [FIELDS.cashFlowSource, show.word(at(result, "evidence.cash_flow_source"), lookup(WORDS.cashFlowSources))],
         ]}
       />
+        <Note text={EVIDENCE.reported} />
+      </div>
     ),
   },
   "valuation.model_fit": {

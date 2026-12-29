@@ -108,6 +108,8 @@ export function formatLarge(n: number): { number: string; unit: string | null } 
     value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
   if (size >= 999.95e9) return { number: fixed(n / 1e12, 2), unit: "טריליון" }
   if (size >= 999.5e6) return { number: fixed(n / 1e9, 1), unit: "מיליארד" }
-  if (size >= 1e6) return { number: fixed(n / 1e6, size < 9.95e6 ? 1 : 0), unit: "מיליון" }
-  return { number: n.toLocaleString("en-US", { maximumFractionDigits: 0 }), unit: null }
+  if (size >= 999_999.5) return { number: fixed(n / 1e6, size < 9.95e6 ? 1 : 0), unit: "מיליון" }
+  const whole = n.toLocaleString("en-US", { maximumFractionDigits: 0 })
+  // A small negative rounds to "-0", which is just zero
+  return { number: whole === "-0" ? "0" : whole, unit: null }
 }

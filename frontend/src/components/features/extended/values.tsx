@@ -60,9 +60,14 @@ export const show = {
   /** A company's sum of money, in Hebrew units */
   money: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => large(n, "דולר")),
   /** A large count, of shares */
-  amount: (v: unknown) => orNone(num(v), (n) => large(n)),
+  amount: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => large(n)),
   /** A net change in a count: a gain says so */
-  signed: (v: unknown) => orNone(num(v), (n) => large(n, undefined, n > 0 ? "+" : "")),
+  signed: (v: unknown) => orNone(num(v), (n) => large(n, undefined, Math.round(n) > 0 ? "+" : "")),
+  /** A company's own figure per share: no currency is stored, so none is claimed */
+  perShare: (v: unknown) =>
+    orNone(num(v), (n) =>
+      measured((Math.abs(n) < 0.005 ? 0 : n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })),
+    ),
   price: (v: unknown) => orNone(num(v), (n) => measured(formatCurrency(n))),
   date: (v: unknown) => {
     const text = words(v)
@@ -94,7 +99,7 @@ export function Figures({ rows }: { rows: [label: ReactNode, value: ReactNode][]
       {rows.map(([label, value], i) => (
         <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-4">
           <dt className="text-sm text-muted">{label}</dt>
-          <dd className="min-w-0 text-base">{value}</dd>
+          <dd className="min-w-0 text-base wrap-anywhere">{value}</dd>
         </div>
       ))}
     </dl>

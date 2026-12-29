@@ -12,7 +12,7 @@ import { EVIDENCE, FIELDS, WORDS } from "@/lib/i18n/blocks"
 import { webLink } from "@/lib/links"
 
 import { none, num, show, words, type Result } from "../values"
-import { Later, More, newestFirst, storedRows } from "./stored"
+import { Absent, More, newestFirst, storedRows, type Stored } from "./stored"
 
 /** What the agents store of a list, at most. */
 const KEPT = 10
@@ -30,13 +30,13 @@ function Rows({
   note,
   draw,
 }: {
-  rows: Result[] | null
+  rows: Stored
   fields: string[]
   empty?: string
   note?: string
   draw: (row: Result) => ReactNode
 }) {
-  if (!rows) return <Later />
+  if (!Array.isArray(rows)) return <Absent rows={rows} />
   const held = rows.filter((row) => fields.some((f) => num(row[f]) !== null || words(row[f]) !== null)).slice(0, KEPT)
   if (held.length === 0) return empty ? <p className="text-sm text-ink-2">{empty}</p> : none()
   const list = (part: Result[]) => (
@@ -112,7 +112,7 @@ export function Headlines({ result }: { result: Result }) {
   const rows = storedRows(result, "headlines")
   return (
     <Rows
-      rows={rows && newestFirst(rows)}
+      rows={newestFirst(rows)}
       fields={["title"]}
       note={EVIDENCE.kept}
       draw={(row) => <Headline row={row} />}
@@ -124,7 +124,7 @@ export function InsiderTrades({ result }: { result: Result }) {
   const rows = storedRows(result, "insider_trades")
   return (
     <Rows
-      rows={rows && newestFirst(rows)}
+      rows={newestFirst(rows)}
       fields={["name", "side", "shares", "value"]}
       empty={WORDS.noneFound}
       note={EVIDENCE.kept}
@@ -137,7 +137,7 @@ export function InsiderTrades({ result }: { result: Result }) {
               [FIELDS.date, show.date(row.date)],
               [FIELDS.side, show.word(row.side, (side) => (Object.hasOwn(WORDS.sides, side) ? WORDS.sides[side as "buy"] : undefined))],
               [FIELDS.shares, show.amount(row.shares)],
-              [FIELDS.value, show.money(row.value)],
+              [FIELDS.value, show.amount(row.value)],
             ]}
           />
         </>
@@ -177,7 +177,7 @@ export function OwnershipTrend({ result }: { result: Result }) {
   const rows = storedRows(result, "ownership_trend")
   return (
     <Rows
-      rows={rows && newestFirst(rows)}
+      rows={newestFirst(rows)}
       fields={["investor", "shares", "change"]}
       note={EVIDENCE.kept}
       draw={(row) => holding(row, row.investor, row.date ?? null)}
@@ -207,8 +207,8 @@ interface Column {
   cell: (row: Result) => ReactNode
 }
 
-function Grid({ rows, fields, title, columns }: { rows: Result[] | null; fields: string[]; title: string; columns: Column[] }) {
-  if (!rows) return <Later />
+function Grid({ rows, fields, title, columns }: { rows: Stored; fields: string[]; title: string; columns: Column[] }) {
+  if (!Array.isArray(rows)) return <Absent rows={rows} />
   const held = rows.filter((row) => fields.some((f) => num(row[f]) !== null)).slice(0, KEPT)
   if (held.length === 0) return none()
   return (
@@ -227,11 +227,18 @@ function Grid({ rows, fields, title, columns }: { rows: Result[] | null; fields:
         <TableBody>
           {held.map((row, i) => (
             <TableRow key={i}>
-              {columns.map((column) => (
-                <TableCell key={column.name} className={column.figure ? "p-2 text-end" : "p-2"}>
-                  {column.cell(row)}
-                </TableCell>
-              ))}
+              {columns.map((column, at) =>
+                // The first column names the row
+                at === 0 ? (
+                  <th key={column.name} scope="row" className="p-2 text-start font-normal">
+                    {column.cell(row)}
+                  </th>
+                ) : (
+                  <TableCell key={column.name} className={column.figure ? "p-2 text-end" : "p-2"}>
+                    {column.cell(row)}
+                  </TableCell>
+                ),
+              )}
             </TableRow>
           ))}
         </TableBody>
@@ -247,17 +254,19 @@ export function Estimates({ result, title }: { result: Result; title: string }) 
   return (
     <Grid
       // Years oldest first; "current fiscal year" sorts ahead of them
-      rows={rows && [...rows].sort((a, b) => period(b).localeCompare(period(a))).reverse()}
+      rows={Array.isArray(rows) ? [...rows].sort((a, b) => period(a).localeCompare(period(b))) : rows}
       fields={["revenue_avg", "eps_avg", "analysts"]}
       title={title}
       columns={[
         {
           name: FIELDS.period,
           cell: (row) =>
-            words(row.period) === "current fiscal year" ? WORDS.currentYear : show.outside(row.period),
+            show.word(row.period, (key) =>
+              Object.hasOwn(WORDS.periods, key) ? WORDS.periods[key as keyof typeof WORDS.periods] : undefined,
+            ),
         },
-        { name: FIELDS.revenueAvg, figure: true, cell: (row) => show.money(row.revenue_avg) },
-        { name: FIELDS.epsAvg, figure: true, cell: (row) => show.price(row.eps_avg) },
+        { name: FIELDS.revenueAvg, figure: true, cell: (row) => show.amount(row.revenue_avg) },
+        { name: FIELDS.epsAvg, figure: true, cell: (row) => show.perShare(row.eps_avg) },
         { name: FIELDS.analystCount, figure: true, cell: (row) => show.number(row.analysts) },
       ]}
     />
@@ -268,13 +277,13 @@ export function Quarters({ result, title }: { result: Result; title: string }) {
   const rows = storedRows(result, "quarters")
   return (
     <Grid
-      rows={rows && newestFirst(rows)}
+      rows={newestFirst(rows)}
       fields={["eps_actual", "eps_estimated", "surprise_pct"]}
       title={title}
       columns={[
         { name: FIELDS.date, cell: (row) => show.date(row.date) },
-        { name: FIELDS.actual, figure: true, cell: (row) => show.price(row.eps_actual) },
-        { name: FIELDS.estimated, figure: true, cell: (row) => show.price(row.eps_estimated) },
+        { name: FIELDS.actual, figure: true, cell: (row) => show.perShare(row.eps_actual) },
+        { name: FIELDS.estimated, figure: true, cell: (row) => show.perShare(row.eps_estimated) },
         { name: FIELDS.gap, figure: true, cell: (row) => show.percent(row.surprise_pct) },
       ]}
     />

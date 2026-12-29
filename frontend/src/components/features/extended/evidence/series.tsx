@@ -15,7 +15,7 @@ import type { Term as TermKey } from "@/lib/i18n/glossary"
 import { cn } from "@/lib/utils"
 
 import { large, none, num, show, words, type Result } from "../values"
-import { Later, More, storedRows } from "./stored"
+import { Absent, More, storedRows } from "./stored"
 
 const YEARS = 5
 /** The names stay in view while the years scroll under them (`left` inside a left-to-right table) */
@@ -90,7 +90,15 @@ function Chart({ measure, years, domain }: { measure: Measure; years: Years; dom
               title={`${year}: ${value === null ? he.common.notAvailable : asText(measure.kind, value)}`}
               className="relative h-full flex-1"
             >
-              {value !== null && (
+              {/* A zero is a mark on the line; a year without a figure leaves it bare */}
+              {value === 0 && (
+                <span
+                  data-bar="zero"
+                  className="absolute inset-x-0 z-10 h-1 translate-y-1/2 bg-cool"
+                  style={{ bottom: `${zero}%` }}
+                />
+              )}
+              {value !== null && value !== 0 && (
                 <span
                   data-bar={value < 0 ? "below" : "above"}
                   className={cn("absolute inset-x-0 bg-cool", value < 0 ? "rounded-b-chip" : "rounded-t-chip")}
@@ -116,7 +124,7 @@ function Chart({ measure, years, domain }: { measure: Measure; years: Years; dom
 
 export function YearSeries({ result, title, measures }: { result: Result; title: string; measures: Measure[] }) {
   const rows = storedRows(result, "years")
-  if (!rows) return <Later />
+  if (!Array.isArray(rows)) return <Absent rows={rows} />
   const years = lastYears(rows)
   if (!years.some(({ row }) => measures.some((m) => num(row?.[m.key]) !== null))) return none()
   const domain = (scale: string): [number, number] => {

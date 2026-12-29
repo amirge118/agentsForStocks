@@ -178,7 +178,7 @@ function AgentView({ block, row, context }: { block: InventoryBlock; row: AgentR
           {notes.map(([label, text]) => (
             <div key={label}>
               <dt className="inline text-muted">{label}: </dt>
-              <dd className="inline text-ink-2">{text}</dd>
+              <dd className="inline wrap-anywhere text-ink-2">{text}</dd>
             </div>
           ))}
         </dl>

@@ -163,7 +163,8 @@ export const WORDS = {
   no: "לא",
   noneFound: "לא נמצאו.",
   sides: { buy: "קנייה", sell: "מכירה" },
-  currentYear: "שנת הכספים הנוכחית",
+  /** Yahoo names no fiscal year, only these two periods (providers/yahoo_statements.py) */
+  periods: { "current fiscal year": "שנת הכספים הנוכחית", "next fiscal year": "שנת הכספים הבאה" },
   to: "עד",
   directions: { accumulating: "מגדילים אחזקות", distributing: "מקטינים אחזקות", flat: "כמעט בלי שינוי" },
   growthSources: { "revenue history": "היסטוריית ההכנסות", "no revenue history: default": "ברירת מחדל: אין היסטוריה" },
@@ -172,11 +173,14 @@ export const WORDS = {
 
 /** The words around the stored tables, charts and lists. */
 export const EVIDENCE = {
-  later: "הנתונים יופיעו אחרי ההרצה הבאה.",
+  later: "הנתונים יופיעו אחרי שהסוכן ינתח את המניה מחדש.",
   table: "הטבלה המלאה",
   measure: "מדד",
-  fromProvider: "המספרים מספק הנתונים.",
-  moneyScale: "בדולרים, מספק הנתונים. כל התרשימים כאן באותו קנה מידה.",
+  fromProvider: "המספרים מספק הנתונים, והסכומים במטבע הדוחות של החברה.",
+  /** The backend stores no reporting currency, so a statement's sum is never called dollars */
+  reported: "הסכומים במטבע הדוחות של החברה.",
+  intrinsic: "השווי המוערך במטבע הדוחות של החברה. שווי השוק בדולרים.",
+  moneyScale: "במטבע הדוחות של החברה, מספק הנתונים. כל התרשימים כאן באותו קנה מידה.",
   shareScale: "מספק הנתונים. שלושת השוליים באותו קנה מידה. התשואה על ההון בקנה מידה משלה.",
   chart: (name: string, from: string, to: string) => `${name}, ${from} עד ${to}. המספרים בטבלה המלאה.`,
   more: (rows: number) => (rows === 1 ? "עוד שורה אחת" : `עוד ${rows} שורות`),

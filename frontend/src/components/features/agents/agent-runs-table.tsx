@@ -19,6 +19,7 @@ import type { RunFilters } from "@/lib/api/repositories"
 import { formatCost, formatDateTime, formatTokens } from "@/lib/format"
 import { useRuns } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 import type { RunStatus } from "@/types/api"
 
 const STATUS_VARIANT: Record<RunStatus, "gain" | "loss" | "outline"> = {
@@ -133,7 +134,7 @@ function RunRows({ filters }: { filters: RunFilters }) {
             </TableCell>
             <TableCell className="hidden max-w-md text-bad md:table-cell">
               <div lang="en" dir="ltr" className="truncate text-end">
-                {run.error}
+                {run.error && clean(run.error)}
               </div>
             </TableCell>
           </TableRow>
