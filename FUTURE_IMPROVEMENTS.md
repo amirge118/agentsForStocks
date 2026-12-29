@@ -73,6 +73,7 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [ ] The recommendation was frozen from 2026-11-13 to 11-27 (identical score per symbol): its only daily weighted input is `valuation`; `technicals`, `sentiment` and `market_scanner` change daily but weigh 0, the rest are reused until a report. Decide whether something daily should carry weight (`technicals` had the 2nd-best 5-day record, 58%) once the 20-session outcomes settle; meanwhile `track_report` shows `decisions` (signal changes) next to calls [PRIORITY: HIGH]
 - [ ] The track record in the recommendation's prompt counts every daily row as a call, so the model sees overlapping repeats as evidence; use the independent count of T-32, with an eval report [PRIORITY: HIGH]
 - [ ] Feed the user's corrected sector (T-45) to the valuation too: the provider's label picks the EV/EBITDA multiple and decides whether a cash-flow DCF fits, so a wrong label distorts it. With an eval report [PRIORITY: MED]
+- [ ] Store the sector label and the multiple the valuation used, as evidence. It reads Yahoo's label while the page shows FMP's first, so the two can differ and nothing says so (T-45, question 3) [PRIORITY: MED]
 - [ ] Skip the recommendation's model call when every input is unchanged since the last run (reuse the reply) [PRIORITY: LOW]
 Change a prompt, model, weight or skill only on evidence: an eval report or an out-of-sample backtest win.
 - [ ] Quality vs price — watch it in the settled outcomes: on 2026-11-02 four of five symbols were BUY although valuation was bearish on three of them (AAPL 90%, NVDA 75%, JNJ 85%). The quality agents (financial_history 20, moat 15, broad_analysis 10, growth 10 = 55 of the 100 weight points) favour great companies whatever their price, against valuation's 20. Once ~20 sessions have settled, check with `track_report` and backtest A whether the overvalued BUYs underperform; if they do, test a valuation cap like the risk cap [PRIORITY: HIGH]
@@ -201,6 +202,9 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Price chart: the library's logo link is a small touch target [PRIORITY: LOW]
 - [ ] Stock page: show filing news for a stock that was never analysed [PRIORITY: LOW]
 - [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
+- [ ] Next report date: refresh it daily from the earnings rows the runner already reads. It is stored only when the `earnings` agent really runs, so a moved or unknown date can stay for up to 90 days (T-44, question 3) [PRIORITY: MED]
+- [ ] Home page: show that a run is in progress, and tell a manual run that crashed from one that never started; both need a stored summary per pipeline run (T-59) [PRIORITY: LOW]
+- [ ] Home page: a 60-day price line per stock, from a stored series and not from the provider (DESIGN 3.2, T-56) [PRIORITY: LOW]
 - [ ] Try stratgen-skill in an isolated throwaway project, for timing rules on long-history symbols only: `docs/plans/verification-lab.md` [PRIORITY: LOW]
 - [ ] Real login (OIDC / NextAuth) instead of Basic auth once there is more than one user [PRIORITY: MED]
 - [ ] Scoped API keys (read-only vs. can trigger runs) and per-key rate limiting [PRIORITY: LOW]
