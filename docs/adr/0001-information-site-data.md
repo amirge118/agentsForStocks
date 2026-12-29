@@ -6,6 +6,7 @@
 | Date | 2026-12-27 |
 | Unblocks | T-34, T-37, T-43, T-45, T-46, T-47 |
 | Replaces | The proposed schema in `docs/plans/verification-lab.md` ("Assumption records") and its open questions 1-3 |
+| Extended by | [ADR-0002](0002-home-and-sector-reads.md): section 3, a correction whose stock left the watchlist. No decision here changes |
 
 ## Context
 One private user, one Docker Compose host, PostgreSQL in production and in-memory SQLite in most tests, a public repo. All new tables are
