@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { recommendation } from "../src/test/fixtures"
+import { inventoryFixture } from "../src/test/inventory-fixtures"
 import type { Recommendation } from "../src/types/api"
 
 const RISK_CAP: Recommendation = {
@@ -40,15 +41,20 @@ async function mockApi(page: Page): Promise<void> {
   await page.route("**/api/backend/symbols", (route) =>
     route.fulfill({ json: list.map((rec) => ({ symbol: rec.symbol, recommendation: rec })) }),
   )
+  const { inventory, results } = inventoryFixture("company")
   for (const rec of list) {
+    await page.route(`**/api/backend/symbols/${rec.symbol}/inventory`, (route) =>
+      route.fulfill({ json: { ...inventory, symbol: rec.symbol } }),
+    )
+    await page.route(`**/api/backend/symbols/${rec.symbol}/results**`, (route) => route.fulfill({ json: results }))
     await page.route(`**/api/backend/symbols/${rec.symbol}/recommendation`, (route) => route.fulfill({ json: rec }))
   }
 }
 
 for (const rec of [RISK_CAP, MODEL]) {
-  test(`a ${rec.weighted_score} ${rec.action} says why on the agents' details and in the story`, async ({ page }) => {
+  test(`a ${rec.weighted_score} ${rec.action} says why on the extended page and in the story`, async ({ page }) => {
     await mockApi(page)
-    for (const path of [`/symbols/${rec.symbol}/details`, `/symbols/${rec.symbol}/story`]) {
+    for (const path of [`/symbols/${rec.symbol}/extended`, `/symbols/${rec.symbol}/story`]) {
       await page.goto(path)
       await expect(page.getByText(rec.explanation!.text)).toBeVisible()
       await expect(page.getByText(rec.reasoning).first()).toBeVisible()
@@ -63,7 +69,7 @@ test("a negative score inside the Hebrew sentence keeps its minus on the left", 
   const rec = { ...RISK_CAP, action: "HOLD", weighted_score: -12.4, explanation: { ...RISK_CAP.explanation, code: "rule", text } }
   await mockApi(page)
   await page.route("**/api/backend/symbols/AAPL/recommendation", (route) => route.fulfill({ json: rec }))
-  await page.goto("/symbols/AAPL/details")
+  await page.goto("/symbols/AAPL/extended")
 
   const [minus, digit] = await page.getByText(text).evaluate((paragraph) => {
     const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)

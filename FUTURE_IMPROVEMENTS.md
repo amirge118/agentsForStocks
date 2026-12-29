@@ -192,15 +192,14 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Optional LLM second-pass compliance review for subtler issues (cherry-picking, unbalanced framing) [PRIORITY: LOW]
 
 ### API & frontend
-- [ ] The score-contribution chart's tooltip value is black on the dark tooltip (recharts takes the item colour from the series, and each bar is coloured per cell): set `itemStyle` to a token [MEDIUM]
 - [ ] `npm audit` still reports dev-only findings with no Dependabot alert (`parse5` through jsdom, `semver` 6, `ws` 8): check for a lockfile-only update [LOW]
 - [ ] Hebrew explanations (T-37): store optional flags so "no data" isn't read from a detail string — `ComponentView.has_data` (insider, news) and `FactorView.has_data` [LOW]
 - [ ] Hebrew explanations (T-37): sector and industry are the provider's English; use the Hebrew sector names once T-45 adds them [LOW]
-- [ ] Stock page: say why a price is missing; show the mock's caution line under the raw valuation figures; 44px for their summary (T-41) [PRIORITY: LOW]
 - [ ] Links and summaries under 24px high outside the stock page (axe target size) [PRIORITY: LOW]
 - [ ] Make the "story keeps a running score" E2E test independent of timing: it fails now and then on a loaded machine [PRIORITY: LOW]
 - [ ] A saved layout of the regular stock page per stock or per sector, not one for all (T-43) [PRIORITY: LOW]
 - [ ] Stock page: "who said it" reads the last 200 stored results, so an agent whose newest row is older drops out [PRIORITY: LOW]
+- [ ] Stock page: "who said it" shows the placeholder words of an agent that had no data at all. The stored result holds only the empty inputs (`data_gaps`), not the full list, so the backend should say "no data" (a flag on the result, or the inventory view status) before the page can show "לא היו נתונים" [PRIORITY: MED]
 - [ ] Price chart: the library's logo link is a small touch target [PRIORITY: LOW]
 - [ ] Stock page: show filing news for a stock that was never analysed [PRIORITY: LOW]
 - [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
@@ -222,10 +221,15 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Run Hallmark's rendered sloplint (`--render --url`) in CI (needs puppeteer-core + Chrome) [PRIORITY: LOW]
 - [ ] Redis task queue (Celery or ARQ) if APScheduler proves insufficient [PRIORITY: LOW]
 - [ ] Stock page: the employees figure of DESIGN 2.3, once `/explanations` returns it [PRIORITY: LOW]
-- [ ] Draw the call without gain/loss colour outside the stock page too: watchlist badge, agents' details, story (DESIGN decision 5) [PRIORITY: LOW]
+- [ ] Draw the call without gain/loss colour outside the stock page too: watchlist badge, the extended page's recommendation card, story (DESIGN decision 5) [PRIORITY: LOW]
 - [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
 - [ ] Inventory: record at run time why an input came back empty (HTTP 402 or no data); "not in the plan" is now inferred from the configured FMP limits and only for 13F ownership [PRIORITY: LOW]
 - [ ] Data inventory: give reasons for "nothing to review yet" (outcome_review) and "the model was unavailable" (market scan); both now read "reason unknown" [LOW]
+- [ ] Data inventory: the status of `recommendation.*` is judged by the analysts' latest rows, not by the ones the recommendation used [LOW]
+- [ ] Data inventory: a 0 in `moat.intangibles` from a Yahoo balance row without a goodwill figure counts as present [LOW]
+- [ ] Frontend: remove the npm `overrides` for `glob` and `test-exclude > minimatch` once jest and test-exclude move [LOW]
+- [ ] Frontend: validate the `symbol` route parameter on the three stock pages, with `notFound()` otherwise [LOW]
+- [ ] Sentiment: serve the insider / news weights (30% / 70%) with the result, so the extended page can show them as the old details page did; they are not in the frontend because it holds no business figures [LOW]
 
 ## Done
 - [x] Alembic migrations; Dockerfiles (API / worker / migrations / Next standalone), full Compose stack + CI smoke test

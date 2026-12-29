@@ -4,7 +4,7 @@ import { formatConfidence } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
 import { BaseAgentResultSchema, type AgentInfo, type AgentResult, type Question } from "@/types/api"
 
-import { AgentDisclosure, byWeight, META, QUESTION_AGENTS, weightOf, WeightText } from "./agent-disclosure"
+import { AgentDisclosure, byWeight, FUND_AGENTS, META, QUESTION_AGENTS, weightOf, WeightText } from "./agent-disclosure"
 import { QuestionFigures } from "./question-figures"
 import { ToneSentence } from "./tone-sentence"
 
@@ -24,8 +24,10 @@ export function QuestionSection({ question, results, resultsKnown, agents, lesso
   const heading = `question-${id}`
   // Nothing to say and no lesson: no empty section
   if (id === "change_mind" && sentences.length === 0 && !lesson) return null
-  // A fund runs only some of the agents: don't list the ones that never will
-  const names = QUESTION_AGENTS[id].filter((name) => (fund ? results.has(name) : resultsKnown))
+  // A fund runs only some of the agents. A company agent's row on one is an old one: leave it out
+  const names = QUESTION_AGENTS[id].filter((name) =>
+    fund ? FUND_AGENTS.has(name) && results.has(name) : resultsKnown,
+  )
 
   return (
     <section

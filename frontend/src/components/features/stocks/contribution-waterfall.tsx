@@ -66,6 +66,8 @@ export function ContributionWaterfall({
               cursor={{ fill: colors["paper-3"], stroke: "none" }}
               contentStyle={{ background: colors["paper-3"], border: `1px solid ${colors["rule-2"]}`, borderRadius: 6, direction: "rtl" }}
               labelStyle={{ color: colors.ink }}
+              // Without it the value takes the series colour, black on this surface
+              itemStyle={{ color: colors.ink }}
               labelFormatter={(agent) => he.names.agent(String(agent))}
               formatter={(_value, _name, item) => [
                 <Ltr key="value">{formatScore(item.payload.contribution)}</Ltr>,

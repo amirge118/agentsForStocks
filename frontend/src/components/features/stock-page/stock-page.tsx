@@ -18,6 +18,7 @@ import { CallPanel, PANEL, StaleNotice } from "./call-panel"
 import { QuestionSection } from "./question-section"
 import { StockHeader } from "./stock-header"
 import { SentenceText } from "./tone-sentence"
+import { ViewTabs } from "./view-tabs"
 
 const TWO_COLUMNS = "grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
 const LINK = "inline-flex min-h-11 items-center text-sm underline decoration-control underline-offset-4 hover:text-accent"
@@ -43,11 +44,6 @@ export function StockPage({ symbol }: { symbol: string }) {
   const { data, error, isPending } = explanations
 
   const path = `/symbols/${encodeURIComponent(symbol)}`
-  const details = (
-    <Link href={`${path}/details`} className={LINK}>
-      {he.stockPage.details}
-    </Link>
-  )
   const actions = (story: boolean) => (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <RunPipelineButton symbols={[symbol]} variant="outline" size="lg" />
@@ -56,7 +52,6 @@ export function StockPage({ symbol }: { symbol: string }) {
           {he.symbol.story}
         </Link>
       )}
-      {details}
     </div>
   )
   const frame = (children: ReactNode) => (
@@ -66,6 +61,7 @@ export function StockPage({ symbol }: { symbol: string }) {
         results={results.data}
         analysed={!isPending && !(error instanceof ApiError && error.status === 404)}
       />
+      <ViewTabs symbol={symbol} current="regular" />
       {children}
     </div>
   )
@@ -94,7 +90,6 @@ export function StockPage({ symbol }: { symbol: string }) {
             <p className="text-ink-2">{he.stockPage.noAnalysisDetail}</p>
             <div className="flex flex-wrap items-center gap-4">
               <RunPipelineButton symbols={[symbol]} size="lg" />
-              {details}
             </div>
           </section>
           <Chart symbol={symbol} />
@@ -112,7 +107,6 @@ export function StockPage({ symbol }: { symbol: string }) {
             {he.common.retry}
           </Button>
         </div>
-        {details}
       </>,
     )
   }

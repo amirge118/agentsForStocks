@@ -1,16 +1,19 @@
 import { screen, within } from "@testing-library/react"
 
-import { AgentPanels } from "@/components/features/stocks/agent-panels"
+import { AgentDetail } from "@/components/features/stocks/agent-panels/variants"
 import { ScoreHistoryChart } from "@/components/features/stocks/score-history-chart"
-import type { AgentRepository, SymbolRepository } from "@/lib/api/repositories"
+import type { SymbolRepository } from "@/lib/api/repositories"
+import { he } from "@/lib/i18n/he"
 import { agentResults } from "@/test/fixtures"
-import { pending, renderWithProviders } from "@/test/render"
+import { renderWithProviders } from "@/test/render"
+import type { AgentResult } from "@/types/api"
 
 function symbols(getResults: SymbolRepository["getResults"]): SymbolRepository {
   return {
     getAll: jest.fn(),
     getRecommendation: jest.fn(),
     getExplanations: jest.fn(),
+    getInventory: jest.fn(),
     getResults,
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),
@@ -18,95 +21,20 @@ function symbols(getResults: SymbolRepository["getResults"]): SymbolRepository {
   }
 }
 
-const agents: AgentRepository = {
-  getAll: async () =>
-    ["technicals", "valuation", "moat", "risk", "earnings", "recommendation"].map((name) => ({
-      name,
-      description: `${name} agent`,
-      depends_on: [],
-      recommendation_weight: 10, refresh: { max_age_days: 0, on_new_report: false },
-      profile: { provider: "anthropic", model: null, skills: [], use_llm: true },
-    })),
+/** Each row's own figures, as the story draws them. */
+function show(rows: AgentResult[]) {
+  return renderWithProviders(
+    <>
+      {rows.map((row) => (
+        <article key={row.run_id} aria-label={`ניתוח: ${he.names.agent(row.agent_type)}`}>
+          <AgentDetail agent={row.agent_type} result={row.result} />
+        </article>
+      ))}
+    </>,
+  )
 }
 
-describe("AgentPanels", () => {
-  it("shows a skeleton, then an error, then an empty state", async () => {
-    const { unmount } = renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(() => pending()), agents })
-    expect(screen.getByLabelText("טוען את תוצאות הסוכנים")).toBeInTheDocument()
-    unmount()
-
-    const failing = renderWithProviders(<AgentPanels symbol="AAPL" />, {
-      symbols: symbols(() => Promise.reject(new Error("down"))),
-      agents,
-    })
-    expect(await screen.findByRole("alert")).toHaveTextContent("לא הצלחנו לטעון את תוצאות הסוכנים: down")
-    failing.unmount()
-
-    renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => []), agents })
-    expect(await screen.findByText("אף סוכן עוד לא ניתח את AAPL.")).toBeInTheDocument()
-  })
-
-  it("renders one panel per analyst, newest result, in pipeline order", async () => {
-    renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => agentResults), agents })
-    const panels = await screen.findAllByRole("article")
-    expect(panels.map((p) => p.getAttribute("aria-label"))).toEqual([
-      "ניתוח: ניתוח טכני",
-      "ניתוח: הערכת שווי",
-      "ניתוח: יתרון תחרותי",
-      "ניתוח: סיכונים",
-      "ניתוח: דוחות מול תחזיות",
-    ])
-
-    const moat = screen.getByRole("article", { name: "ניתוח: יתרון תחרותי" })
-    expect(within(moat).getByText("80%")).toBeInTheDocument() // newest run, not the older 10%
-    const note = (label: string) => within(moat).getByText(`${label}:`, { exact: false }).closest("div")
-    expect(note("נתונים חסרים")).toHaveTextContent("נתונים חסרים: תיאור העסק מהדוחות")
-    expect(note("לבדוק לפני שסומכים")).toHaveTextContent(
-      "לבדוק לפני שסומכים: מקור באנגלית model unavailable for 1 judgement: a rule-based fallback was used",
-    )
-    expect(note("בדיקת כללים")).toHaveTextContent("בדיקת כללים: מקור באנגלית bullish without a moat")
-    // Its share of today's score, from the recommendation's breakdown
-    expect(within(moat).getByText(/משקל בציון/).closest("p")).toHaveTextContent("משקל בציון: 15 מתוך 100 · תרם +12.0")
-    expect(within(moat).getByText("+12.0")).toHaveClass("text-ok")
-    expect(within(screen.getByRole("article", { name: "ניתוח: סיכונים" })).getByText("-6.0")).toHaveClass("text-bad")
-
-    const valuation = screen.getByRole("article", { name: "ניתוח: הערכת שווי" })
-    expect(within(valuation).getByText("+12.00%").closest("dd")).toHaveClass("text-ok")
-    expect(within(valuation).getByText("$3,260B")).toBeInTheDocument()
-    const priced = within(valuation).getByText("+13.50%").closest("dd")
-    expect(priced).toHaveTextContent("+13.50% מול +15.80%")
-    expect(priced).toHaveClass("text-ok") // priced below its own growth
-
-    const technicals = screen.getByRole("article", { name: "ניתוח: ניתוח טכני" })
-    expect(within(technicals).getByText("חזרה לממוצע")).toBeInTheDocument()
-    expect(within(technicals).getByText("-0.20")).toHaveClass("text-bad")
-
-    const risk = screen.getByRole("article", { name: "ניתוח: סיכונים" })
-    expect(within(risk).getByText("0.90").closest("dd")).toHaveClass("text-bad") // current ratio below 1
-
-    // A payload that doesn't match falls back instead of breaking the page
-    const earnings = screen.getByRole("article", { name: "ניתוח: דוחות מול תחזיות" })
-    expect(within(earnings).getByText(/במבנה לא צפוי/)).toBeInTheDocument()
-  })
-})
-
-describe("AgentPanels groups", () => {
-  it("splits the analysts that count toward the score from those that only give context", async () => {
-    const weighted: AgentRepository = {
-      getAll: async () =>
-        (await agents.getAll()).map((a) => ({ ...a, recommendation_weight: a.name === "technicals" ? 0 : 10 })),
-    }
-    renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => agentResults), agents: weighted })
-
-    const counting = await screen.findByRole("heading", { name: /נספרים בציון/ })
-    const context = screen.getByRole("heading", { name: /להקשר בלבד/ })
-    expect(counting.parentElement).not.toContainElement(screen.getByRole("article", { name: "ניתוח: ניתוח טכני" }))
-    expect(context.parentElement).toContainElement(screen.getByRole("article", { name: "ניתוח: ניתוח טכני" }))
-    expect(context.parentElement).not.toContainElement(screen.getByRole("article", { name: "ניתוח: יתרון תחרותי" }))
-  })
-})
-
-describe("AgentPanels variants", () => {
+describe("AgentDetail variants", () => {
   it("lists fundamentals factors and splits sentiment into insider and news", async () => {
     const row = (agent_type: string, result: Record<string, unknown>) => ({
       ...agentResults[1]!,
@@ -128,7 +56,7 @@ describe("AgentPanels variants", () => {
       }),
       row("earnings", { quarters_analyzed: 8, beat_rate: 0.75, avg_surprise_pct: 4.2, next_earnings: "2026-10-29" }),
     ]
-    renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => rows), agents })
+    show(rows)
 
     const fundamentals = await screen.findByRole("article", { name: "ניתוח: מדדים פיננסיים" })
     expect(within(fundamentals).getByLabelText("חיובי")).toHaveTextContent("✓")
@@ -167,16 +95,9 @@ describe("AgentPanels variants", () => {
       row("market_scanner", { observations: ["Volume near average"], risk_level: "low", metrics: { price_vs_sma20_pct: -1.04 } }),
       row("outcome_review", { lessons: [] }),
     ]
-    const all: AgentRepository = {
-      getAll: async () => {
-        const [template] = await agents.getAll()
-        return rows.map((r) => ({ ...template!, name: r.agent_type, description: "d" }))
-      },
-    }
-    renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => rows), agents: all })
+    show(rows)
 
     const history = await screen.findByRole("article", { name: "ניתוח: היסטוריה פיננסית" })
-    expect(within(history).getByText("financial_history reasoning")).toBeVisible() // not behind a toggle
     const perYear = (figure: string) => within(history).getByText(figure).closest("dd")
     expect(perYear("+13.70%")).toHaveTextContent("+13.70% בשנה")
     expect(perYear("+13.70%")).toHaveClass("text-ok")
@@ -216,7 +137,7 @@ describe("AgentPanels variants", () => {
       run_id: "risk",
       result: { signal: "neutral", confidence: 20, reasoning: "r", debt_to_equity: null, current_ratio: null, beta: 1.1 },
     }
-    renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => [row]), agents })
+    show([row])
 
     const risk = await screen.findByRole("article", { name: "ניתוח: סיכונים" })
     expect(within(risk).getAllByText("אין נתון")).toHaveLength(2)
@@ -239,7 +160,7 @@ describe("AgentPanels variants", () => {
         market_cap: 5.02e12,
       },
     }
-    renderWithProviders(<AgentPanels symbol="AAPL" />, { symbols: symbols(async () => [older]), agents })
+    show([older])
     const valuation = await screen.findByRole("article", { name: "ניתוח: הערכת שווי" })
     expect(within(valuation).getByText("-63.00%").closest("dd")).toHaveClass("text-bad")
     expect(within(valuation).getByLabelText("תרחישי תזרים מול שווי השוק")).toBeInTheDocument()

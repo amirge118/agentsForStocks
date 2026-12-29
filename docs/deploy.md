@@ -125,11 +125,17 @@ while the newer image is still the one that is built.
 
 1. Find the head of the release you go back to: the highest number it lists.
    `git ls-tree --name-only <commit> backend/alembic/versions/`
-2. Back up. A downgrade drops what the newer revisions stored.
-   `docker compose exec -T db pg_dump -U postgres agentsforstocks | gzip > backups/before-rollback.sql.gz`
+2. Back up. A downgrade drops what the newer revisions stored, so go on only if this prints `backup ok`.
+
+   ```sh
+   f="backups/before-rollback-$(date -u +%Y%m%dT%H%M%SZ).sql"
+   docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$f" && gzip "$f" && echo "backup ok"
+   ```
+
 3. Stop what writes: `docker compose stop api worker`
 4. With the newer image: `docker compose run --rm migrate alembic downgrade <revision>`
 5. `git checkout <commit>`, then start as in "Upgrade" above, without the `git pull`.
+   The checkout is now on a commit and not on a branch: run `git checkout main` before the next upgrade.
 
 If the newer release added no migration, only step 5 is needed.
 

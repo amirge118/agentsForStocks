@@ -32,7 +32,7 @@ Route: `/symbols/[symbol]`. Built by T-38, with sentences from T-37 and T-39.
 |---|---|---|
 | Top bar | 48px high, destinations from the right | Same; scrolls inside itself if it has to |
 | Name, symbol; price and day change | One row: name at the start (right), price at the end (left) | Two rows |
-| Actions: הרצת ניתוח, קריאה כסיפור, פרטי הסוכנים | One row, 44px targets | Wraps |
+| View tabs (רגיל, מורחב), then actions: הרצת ניתוח, קריאה כסיפור | One row, 44px targets | Wraps |
 | Call panel | Start column, 1.15 parts | Full width |
 | Price chart | End column, 1 part | Under the call panel |
 | Seven questions | Rows split by a hairline: sentences at the start, figures in a 300px end column | One column: title, sentences, figures, disclosure |
@@ -149,8 +149,8 @@ Structure for the later cards. **Open** marks what the card must still settle.
 ### 3.1 Extended stock page: `/symbols/[symbol]/extended`
 1. Same header, without the call panel and chart.
 2. **Status filter:** four buttons, each with a count, the status and one line on what it means. One active at a time; pressing it again clears it.
-3. The seven questions in the same order, and under each its blocks: two columns from 1024px, one below. Cards keep their own height; the prototype stretched them and left large holes.
-4. **Block card:** title with English, status tag, one Hebrew line, figures as label and value rows, then agent, signal, confidence and data date, data gaps, rule violations, and a disclosure with the English reasoning. Violations (`contract_violations`) sit under "חריגות מהכללים" as original English with a count, and are absent when there are none. The add or remove button is at the bottom, by the rules of 3.1.1. A block that gets none has no button, not a disabled one.
+3. The seven questions in the same order, and under each its blocks: two columns from 1024px, one below. Cards in a row share its height, with their last line at the foot, and a card left alone on a row takes the whole row; own heights left holes between the rows. The order never changes.
+4. **Data card:** title with English, status tag, one Hebrew line, figures as label and value rows, then the agent and the data date. No signal or confidence: beside a figure they read as a verdict on it ("the company's name, positive, 70%"). **Agent view card** (one per agent): signal, confidence, weight, data gaps, rule violations, and a disclosure with the English reasoning. Violations (`contract_violations`) sit under "חריגות מהכללים" as original English with a count, and are absent when there are none. The add or remove button is at the bottom, by the rules of 3.1.1. A block that gets none has no button, not a disabled one.
 
 | Status | Tag text | Look besides the words |
 |---|---|---|
@@ -161,8 +161,8 @@ Structure for the later cards. **Open** marks what the card must still settle.
 
 - **Evidence tables (T-42):** real tables with a caption, one small chart above. A gap stays a gap. Years run left to right, oldest to newest, in the table as in its chart (section 4). The stored list is newest first, so reverse it.
 - **Outside links (T-42):** only `http` or `https`, checked again in the frontend; anything else shows as plain text. `target="_blank" rel="noopener noreferrer"`. The host name is visible beside the title (`<bdi dir="ltr">`), taken from the parsed URL and never from the provider's text. The accessible name says that it opens in a new tab.
-- **Choosing blocks (T-43):** the button reads "הוסף לדף הרגיל" or "הסר". Moving uses two buttons, "הזזה למעלה" and "הזזה למטה"; dragging is optional and never the only way. Focus stays on the button pressed, and a polite live region says what happened. "חזרה לברירת המחדל" opens a confirmation dialog. Blocks added to the regular page span the full width under their question. What the page draws is in 3.1.1.
-- **Open:** the page is long (over 7,000px in the prototype). Default: everything open, with links to the seven questions at the top.
+- **Choosing blocks (T-43):** the button reads "הוסף לדף הרגיל" or "הסר". Moving uses two buttons, "הזזה למעלה" and "הזזה למטה"; dragging is optional and never the only way. A polite live region says what happened; where focus goes is in 3.1.1. "חזרה לברירת המחדל" opens a confirmation dialog. Blocks added to the regular page span the full width under their question. What the page draws is in 3.1.1.
+- **Length:** each question is a native disclosure whose summary holds the question (an `h2`) and its count. From 1024px all are open, below it only the first. A link from the list at the top, or a filter that matches inside, opens a question. The choice stays out of the address. The word on screen for a block is "פריט מידע".
 
 #### 3.1.1 Choosing blocks: what the regular page draws (T-43)
 
@@ -184,20 +184,26 @@ One layout serves every stock. Its source is `GET /api/v1/layouts/stock` (the li
 **Never removed:** sentences no block owns (`price.model_unfit`, `*_not_run`, the distance and analyst sentences of "what would change our mind"), the closed raw figures of a valuation that doesn't fit, the English reasoning under a call the model decided, the list of agents with a negative signal, the seven titles, the chart, the correctness line and the filing news.
 
 **Order within a question**
-- Listed sentence blocks and cards go in list order.
+- Listed sentence blocks go in list order. Listed cards come under the sentences, full width, in list order among themselves.
 - A sentence that no listed block of this question owns (no block, a fixed one, or a block of another question) stays next to the sentence it follows in the API's order: right after the nearest earlier block of this question that is still on the page, or first if there is none.
 - The description, the lesson and the agent rows have fixed places (agent rows are sorted by weight).
 - With the default layout the page looks exactly as it did before T-43.
 
-**Figures column:** a removed block takes its figure with it: the slot is dropped, not filled with "אין נתון". A slot that two blocks feed (revenue growth: `growth.latest_revenue`, and `financial_history.revenue_growth` standing in) stays while either is listed, and goes only when neither is.
+**Figures column:** a removed block takes its figure with it: the slot is dropped, not filled with "אין נתון". A slot that two blocks feed (revenue growth: `growth.latest_revenue`, and `financial_history.revenue_growth` standing in) stays while either is listed, and goes only when neither is. It shows only the figure of a listed block; when that one has none it says "אין נתון", and never borrows the removed block's.
 
 **A listed card with no data** for this stock is drawn, with its reason. On a fund's page, which has only "מה קורה עכשיו?", that holds for the cards of that question.
 
 **A section** with only cards is still drawn.
 
-**Arranging:** every listed block of the question can be seen, including one that draws nothing for this stock, with a short note saying so. Up and down are on the blocks whose order the page follows (sentence blocks and cards). The description, the lesson and the agent rows have "הסר" and no up or down, so that no move is invisible.
+**Arranging (regular page):** one button, "סידור הדף", turns arranging on and off (`aria-pressed`). While it is on, each question starts with a list of its listed blocks, each once, under the question the inventory gives it (an agent's row too, although the page draws it under several). The page itself carries no buttons beside its sentences. A line has the block's title and its buttons:
+- "הסר" on every line.
+- "הזזה למעלה" and "הזזה למטה" on sentence blocks and on cards. A move swaps the block with its neighbour of the same kind in this question, so every press changes the order. At an end the button is disabled. The description, the lesson and the agent rows have fixed places and get no move buttons.
+- A block that draws nothing for this stock is in the list too, with the note "לא מציג כלום במנייה הזאת".
+- "חזרה לברירת המחדל" is beside "סידור הדף" while arranging is on and a layout is saved.
 
-**Status `shown`** means the block is on the regular page for this stock. An unlisted block can still be `shown`, and then has no add button: the raw figures of a valuation that doesn't fit, and `recommendation.view` under a call the model decided.
+**Focus:** it stays on the button pressed while that button is still there: "הוסף" and "הסר" on the extended page are one button whose text changes, and a move button moves with its line. When the button goes, focus goes to "הסר" on the next line, else on the previous one, else to the question's heading; on the extended page, to the block's title. When a move button becomes disabled, focus goes to the opposite one.
+
+**Status `shown`** means the block shows data on the regular page for this stock. A listed card with no data is drawn with its reason and its status stays `missing`. An unlisted block can still be `shown`, and then has no add button: the raw figures of a valuation that doesn't fit, and `recommendation.view` under a call the model decided.
 
 ### 3.2 Home: `/`
 1. **Run status,** first and only when the last run failed, was partial or is old.
