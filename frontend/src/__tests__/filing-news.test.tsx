@@ -13,6 +13,7 @@ function show(getFilingNews: SymbolRepository["getFilingNews"]) {
     getAll: jest.fn(),
     getRecommendation: jest.fn(),
     getExplanations: jest.fn(),
+    getInventory: jest.fn(),
     getResults: jest.fn(),
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),

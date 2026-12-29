@@ -34,6 +34,7 @@ export const queryKeys = {
   llmProviders: ["llm", "providers"] as const,
   agentResults: (symbol: string) => ["symbols", symbol, "results"] as const,
   explanations: (symbol: string) => ["symbols", symbol, "explanations"] as const,
+  inventory: (symbol: string) => ["symbols", symbol, "inventory"] as const,
   scoreHistory: (symbol: string) => ["symbols", symbol, "results", "recommendation"] as const,
   prices: (symbol: string, range: PriceRange) => ["symbols", symbol, "prices", range] as const,
   symbolOutcomes: (symbol: string, horizon: Horizon) =>
@@ -75,6 +76,32 @@ export function useExplanations(symbol: string) {
     queryFn: () => symbols.getExplanations(symbol),
     // A 404 is an answer: show it at once
     retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < 1,
+  })
+}
+
+/** Every block of information about a stock and where it is. 404: never analysed. */
+export function useInventory(symbol: string) {
+  const { symbols } = useRepositories()
+  return useQuery({
+    queryKey: queryKeys.inventory(symbol),
+    queryFn: () => symbols.getInventory(symbol),
+    retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < 1,
+  })
+}
+
+/** The newest outcome_review result that holds a lesson, as the inventory picks it. */
+export function useLessonsResult(symbol: string) {
+  const { symbols } = useRepositories()
+  return useQuery({
+    queryKey: queryKeys.agentResults(symbol),
+    queryFn: () => symbols.getResults(symbol, { limit: 200 }),
+    select: (rows: AgentResult[]) =>
+      rows.find(
+        (row) =>
+          row.agent_type === "outcome_review" &&
+          Array.isArray(row.result.lessons) &&
+          row.result.lessons.length > 0,
+      ) ?? null,
   })
 }
 

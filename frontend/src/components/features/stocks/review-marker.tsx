@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 
 /**
  * Marker for a result a person should check before trusting it — the model was
@@ -8,7 +9,7 @@ import { he } from "@/lib/i18n/he"
  * The reasons, when known, are in a tooltip. Renders nothing when there are none.
  */
 export function ReviewMarker({ reasons }: { reasons: readonly string[] | boolean | undefined }) {
-  const list = Array.isArray(reasons) ? reasons : []
+  const list = Array.isArray(reasons) ? reasons.map(clean) : []
   if (!(reasons === true || list.length > 0)) return null
 
   const badge = (

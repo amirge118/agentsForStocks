@@ -20,6 +20,9 @@ export const QUESTION_AGENTS: Record<Question["id"], readonly string[]> = {
   change_mind: ["recommendation", "outcome_review"],
 }
 
+/** The agents that also run on a fund; the others analyse a company (the backend's company_only). */
+export const FUND_AGENTS: ReadonlySet<string> = new Set(["sentiment", "technicals", "market_scanner"])
+
 export function weightOf(agents: AgentInfo[] | undefined, name: string): number | undefined {
   return agents?.find((a) => a.name === name)?.recommendation_weight
 }

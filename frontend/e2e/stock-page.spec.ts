@@ -118,15 +118,15 @@ test("only the price chart calls a provider, and the call is quick", async ({ pa
   ])
 })
 
-test("who said it opens by keyboard, and the agents' details are a link away", async ({ page }) => {
+test("who said it opens by keyboard, and the extended view is a tab away", async ({ page }) => {
   await open(page, "normal")
   const business = page.getByRole("region", { name: "האם העסק טוב?" })
   await business.locator("summary").focus()
   await page.keyboard.press("Enter")
   await expect(business.getByText("Switching costs hold customers.", { exact: false })).toBeVisible()
-  await page.getByRole("link", { name: "פרטי הסוכנים" }).click()
-  await expect(page).toHaveURL(/\/symbols\/AAPL\/details$/)
-  await page.getByRole("link", { name: "חזרה לדף המניה" }).click()
+  await page.getByRole("link", { name: "מורחב" }).click()
+  await expect(page).toHaveURL(/\/symbols\/AAPL\/extended$/)
+  await page.getByRole("link", { name: "רגיל" }).click()
   await expect(page).toHaveURL(/\/symbols\/AAPL$/)
 })
 
