@@ -5,7 +5,8 @@ A full run takes minutes, so the API validates the request, starts the run as an
 asyncio task and returns its pipeline_run_id immediately; progress is visible in
 agent_runs. Tasks are tracked so they are not garbage-collected and can be
 cancelled on shutdown. A run holds the PipelineLock, shared with the daily job,
-so a manual run never overlaps a scheduled one — in any process.
+so a manual run never overlaps a scheduled one — in any process. A started run is
+recorded in job_runs (JobRecorder), also when it crashes or is cancelled.
 """
 
 import asyncio
@@ -13,11 +14,13 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from uuid import uuid4
 
 from app.agents.registry import AgentRegistry
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
+from app.pipeline.job_runs import JobRecorder
 from app.pipeline.lock import HeldLock, PipelineLock
 from app.pipeline.orchestrator import PipelineOrchestrator
 
@@ -43,10 +46,12 @@ class PipelineLauncher:
         orchestrator: PipelineOrchestrator,
         registry: AgentRegistry,
         lock: PipelineLock | None = None,
+        recorder: JobRecorder | None = None,
     ) -> None:
         self._orchestrator = orchestrator
         self._registry = registry
         self._lock = lock
+        self._recorder = recorder
         self._tasks: set[asyncio.Task[object]] = set()
 
     async def launch(
@@ -87,13 +92,18 @@ class PipelineLauncher:
 
     async def _run(self, run: LaunchedRun, agents: list[str] | None, held: HeldLock | None) -> None:
         try:
-            await self._orchestrator.run(
+            pipeline = partial(
+                self._orchestrator.run,
                 run.symbols,
                 agents=agents,
                 force=run.force,
                 run_date=run.run_date,
                 pipeline_run_id=run.pipeline_run_id,
             )
+            if self._recorder is not None:
+                await self._recorder.run_manual(pipeline)
+            else:
+                await pipeline()
         finally:
             if held is not None:
                 await held.release()
@@ -108,6 +118,8 @@ class PipelineLauncher:
         return len(self._tasks)
 
     async def aclose(self) -> None:
+        # A task cancelled before its first step never runs: no record, and the lock stays
+        await asyncio.sleep(0)
         for task in list(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)

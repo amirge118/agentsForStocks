@@ -35,6 +35,7 @@ from app.llm.replies import StoredReplies
 from app.llm.router import LLMRouter
 from app.llm.spend import DailySpend, SpendLoader
 from app.pipeline.assets import FundDetector
+from app.pipeline.job_runs import JobRecorder
 from app.pipeline.launcher import PipelineLauncher
 from app.pipeline.lock import PipelineLock
 from app.pipeline.orchestrator import PipelineOrchestrator
@@ -272,7 +273,7 @@ def build_container(
         knowledge=knowledge,
         runner=runner,
         orchestrator=orchestrator,
-        launcher=PipelineLauncher(orchestrator, registry, lock),
+        launcher=PipelineLauncher(orchestrator, registry, lock, JobRecorder(session_factory)),
         lock=lock,
         ticker_exists=chart.symbol_exists,
         quotes=yahoo.get_quotes,

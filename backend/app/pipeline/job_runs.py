@@ -1,10 +1,12 @@
 """
-Scheduled job bookkeeping: every run of a job is recorded in job_runs (started,
-finished, how it ended), and job_state() compares the record with the job's
-schedule, so /health can say that today's run never happened or failed — the
-worker can be up while the job is not.
+Job bookkeeping: every run of a scheduled job, and every manual pipeline run (API,
+scripts.run_pipeline, scripts.verify), is recorded in job_runs (started, finished,
+how it ended). job_state() compares the record with a scheduled job's schedule, so
+/health can say that today's run never happened or failed — the worker can be up
+while the job is not. run_progress() reads one record.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable
@@ -15,7 +17,7 @@ from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.clock import MARKET_TZ
-from app.models.job_run import JobStatus
+from app.models.job_run import JobRun, JobStatus
 from app.observability import metrics
 from app.pipeline.orchestrator import PipelineReport
 from app.repositories.job_runs import JobRunRepository
@@ -29,6 +31,13 @@ GRACE = timedelta(hours=2)
 # (a fresh install), while a scheduler that never started leaves every job missed
 SCHEDULER_STARTED = "scheduler_started"
 JobState = Literal["ok", "running", "partial", "failed", "missed", "not due"]
+# A pipeline run started by a person. Not in jobs(), so /health doesn't judge it
+MANUAL_JOB_ID = "manual_pipeline"
+# A killed process records nothing, so its row stays "running": past this it isn't
+INTERRUPTED_AFTER = timedelta(hours=4)
+RunProgress = Literal["going", "ended", "interrupted"]
+# The longest a record write may take, so a hung database can't hang a job or a shutdown
+WRITE_TIMEOUT_SECONDS = 10.0
 
 
 class JobRecorder:
@@ -40,15 +49,43 @@ class JobRecorder:
     async def run(
         self, job_id: str, fn: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any
     ) -> Any:
-        run_id = await self._start(job_id)
+        return await self._record(job_id, False, fn, args, kwargs)
+
+    async def run_manual(self, fn: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any) -> Any:
+        """
+        A manual pipeline run. A cancelled one (API shutdown, Ctrl-C) is recorded as
+        failed; a cancelled scheduled job keeps its "running" row, as /health expects.
+        """
+        return await self._record(MANUAL_JOB_ID, True, fn, args, kwargs)
+
+    async def _record(
+        self,
+        job_id: str,
+        record_cancel: bool,
+        fn: Callable[..., Awaitable[Any]],
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+    ) -> Any:
+        # Its own task, so a cancellation can't lose the id of a row already written
+        start = asyncio.create_task(self._start(job_id))
         try:
+            run_id = await asyncio.shield(start)
             result = await fn(*args, **kwargs)
+        except asyncio.CancelledError:
+            if record_cancel:
+
+                async def cancelled() -> None:
+                    await self._finish(job_id, await start, "failed", "CancelledError")
+
+                await _to_the_end(cancelled())
+            raise
         except Exception as exc:
-            logger.error("Scheduled job failed", extra={"job": job_id}, exc_info=True)
-            await self._finish(job_id, run_id, "failed", f"{type(exc).__name__}: {exc}")
+            logger.error("Job failed", extra={"job": job_id}, exc_info=True)
+            detail = f"{type(exc).__name__}: {exc}"
+            await _to_the_end(self._finish(job_id, run_id, "failed", detail))
             raise
         status, detail = _outcome(result)
-        await self._finish(job_id, run_id, status, detail)
+        await _to_the_end(self._finish(job_id, run_id, status, detail))
         return result
 
     async def scheduler_started(self) -> None:
@@ -58,7 +95,7 @@ class JobRecorder:
 
     async def _start(self, job_id: str) -> str | None:
         try:
-            async with self._session_factory() as session:
+            async with asyncio.timeout(WRITE_TIMEOUT_SECONDS), self._session_factory() as session:
                 run = await JobRunRepository(session).start(job_id)
                 await session.commit()
                 return run.id
@@ -75,11 +112,31 @@ class JobRecorder:
         if run_id is None:
             return
         try:
-            async with self._session_factory() as session:
+            async with asyncio.timeout(WRITE_TIMEOUT_SECONDS), self._session_factory() as session:
                 await JobRunRepository(session).finish(run_id, status, detail)
                 await session.commit()
         except Exception as exc:
             logger.warning("Could not record the job end", extra={"job": job_id, "error": str(exc)})
+
+
+async def _to_the_end(write: Awaitable[None]) -> None:
+    """Finish a record write even if cancelled meanwhile, then pass the cancellation on."""
+    task = asyncio.ensure_future(write)
+    cancelled: asyncio.CancelledError | None = None
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError as exc:
+            cancelled = exc
+    if cancelled is not None:
+        raise cancelled
+
+
+def run_progress(run: JobRun, now: datetime) -> RunProgress:
+    """Whether a recorded run is still going, has ended, or died without saying so."""
+    if run.status != "running":
+        return "ended"
+    return "interrupted" if now - _aware(run.started_at) > INTERRUPTED_AFTER else "going"
 
 
 def _outcome(result: object) -> tuple[JobStatus, str | None]:

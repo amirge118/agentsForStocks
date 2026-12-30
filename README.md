@@ -211,6 +211,9 @@ python -m scripts.run_pipeline AAPL MSFT                    # all agents
 python -m scripts.run_pipeline AAPL --agents technicals valuation --force
 ```
 
+A manual run (the API, `scripts.run_pipeline`, `scripts.verify`) is recorded in `job_runs` as
+`manual_pipeline`, also when it crashes or is cancelled; a run of a past `--date` isn't.
+
 ---
 
 ## Operations

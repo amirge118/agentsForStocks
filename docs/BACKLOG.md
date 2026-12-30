@@ -1096,7 +1096,7 @@ No backend code reads the currency a company reports in, so the valuation of one
 
 ### T-73 · Record manual pipeline runs, also the ones that crash
 - type: tech
-- status: todo
+- status: in-review
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -1120,6 +1120,8 @@ No backend code reads the currency a company reports in, so the valuation of one
 - failure case: the row can't be written → a warning in the log, and the run goes on
 - out of scope: showing it → T-59; showing a run in progress, and the pipeline lock for the command line → `FUTURE_IMPROVEMENTS.md`
 - verify by: tests of the launcher and the scripts: completed, partial, crashed, cancelled, refused, past date, and a database that fails on the first write; the scheduler and `/health` tests unchanged
+- log:
+  - 2026-12-30 agent-backend: built on `feat/T-73-manual-runs`, ready for review; no migration
 
 ### T-74 · Keep the next report date fresh
 - type: story

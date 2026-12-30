@@ -209,6 +209,7 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
 - [ ] Home page: show that a run is in progress; `job_runs` holds it for manual runs too after T-73 [PRIORITY: LOW]
 - [ ] `scripts.run_pipeline` and `scripts.verify` start a run without taking the pipeline lock, so they can overlap the daily run [PRIORITY: MED]
+- [ ] A command-line run stopped by `SIGTERM` (not Ctrl-C) records no end: its `manual_pipeline` row stays `running` and reads as interrupted after 4 hours [PRIORITY: LOW]
 - [ ] Home page: a 60-day price line per stock, from a stored series and not from the provider (DESIGN 3.2, T-56) [PRIORITY: LOW]
 - [ ] Try stratgen-skill in an isolated throwaway project, for timing rules on long-history symbols only: `docs/plans/verification-lab.md` [PRIORITY: LOW]
 - [ ] Real login (OIDC / NextAuth) instead of Basic auth once there is more than one user [PRIORITY: MED]
