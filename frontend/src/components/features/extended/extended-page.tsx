@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState, type MouseEvent, type ReactNode } from "react"
+import { useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react"
 
 import { AgentErrorBoundary } from "@/components/features/agents/agent-error-boundary"
 import { AgentRunsTable } from "@/components/features/agents/agent-runs-table"
@@ -52,6 +52,9 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
   const agents = useAgents()
   const lessons = useLessonsResult(symbol)
   const [filter, setFilter] = useState<Status | null>(null)
+  // "Retry" takes its own button away; focus goes to these, not to the body
+  const page = useRef<HTMLDivElement>(null)
+  const filters = useRef<HTMLDivElement>(null)
   // Page state only, never the address. A filter has its own, so clearing it brings the reader's back
   const [chosen, setChosen] = useState<Open>(defaultOpen)
   const [filtered, setFiltered] = useState<Open | null>(null)
@@ -66,7 +69,7 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
 
   const frame = (children: ReactNode) => (
     // 44px for every control here, including the shared ones drawn smaller elsewhere (DESIGN 8)
-    <div className="space-y-4 md:px-2 [&_button]:min-h-11 [&_[tabindex='0']]:min-h-11 [&_td_a]:inline-flex [&_td_a]:min-h-11 [&_td_a]:items-center">
+    <div ref={page} tabIndex={-1} className="space-y-4 outline-none md:px-2 [&_button]:min-h-11 [&_[tabindex='0']]:min-h-11 [&_td_a]:inline-flex [&_td_a]:min-h-11 [&_td_a]:items-center">
       <StockHeader symbol={symbol} results={results.data} analysed={!isPending && !never} />
       <ViewTabs symbol={symbol} current="extended" />
       {children}
@@ -104,7 +107,11 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
           {he.common.loadError(he.extended.what)}: <English>{error?.message}</English>
         </p>
         <div className="flex flex-wrap items-center gap-4">
-          <Button variant="outline" size="lg" onClick={() => void inventory.refetch()}>
+          <Button variant="outline" size="lg" onClick={() => {
+              page.current?.focus()
+              void inventory.refetch()
+            }}
+          >
             {he.common.retry}
           </Button>
           {back}
@@ -154,12 +161,16 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
           <span className="text-bad">
             {he.common.loadError(he.panels.what)}: <English>{results.error.message}</English>
           </span>
-          <Button variant="outline" size="lg" onClick={() => void results.refetch()}>
+          <Button variant="outline" size="lg" onClick={() => {
+              filters.current?.focus()
+              void results.refetch()
+            }}
+          >
             {he.common.retry}
           </Button>
         </div>
       )}
-      <StatusFilter blocks={data.blocks} active={filter} onChange={choose} />
+      <StatusFilter ref={filters} blocks={data.blocks} active={filter} onChange={choose} />
       <p role="status" className="text-sm text-ink-2">
         {he.extended.showing(shown.length, data.blocks.length, filter ? he.extended.status[filter] : undefined)}
       </p>
@@ -220,16 +231,18 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
 
 /** Four toggles with their counts: pressing the active one again clears the filter. */
 function StatusFilter({
+  ref,
   blocks,
   active,
   onChange,
 }: {
+  ref: Ref<HTMLDivElement>
   blocks: InventoryBlock[]
   active: Status | null
   onChange: (status: Status | null) => void
 }) {
   return (
-    <div role="group" aria-label={he.extended.filter} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <div ref={ref} tabIndex={-1} role="group" aria-label={he.extended.filter} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       {STATUSES.map((status) => (
         <button
           key={status}

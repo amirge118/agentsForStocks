@@ -97,3 +97,19 @@ export function formatTooFew(stats: { hits: number; calls: number; daily_rows: n
 export function formatHitRate(rate: number | null): string {
   return rate === null ? "—" : `${Math.round(rate * 100)}%`
 }
+
+/**
+ * A large figure in Hebrew units, rounded as the backend's sentences round it. The unit is
+ * returned apart: Hebrew inside a figure that is set left to right would break.
+ */
+export function formatLarge(n: number): { number: string; unit: string | null } {
+  const size = Math.abs(n)
+  const fixed = (value: number, digits: number) =>
+    value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  if (size >= 999.95e9) return { number: fixed(n / 1e12, 2), unit: "טריליון" }
+  if (size >= 999.5e6) return { number: fixed(n / 1e9, 1), unit: "מיליארד" }
+  if (size >= 999_999.5) return { number: fixed(n / 1e6, size < 9.95e6 ? 1 : 0), unit: "מיליון" }
+  const whole = n.toLocaleString("en-US", { maximumFractionDigits: 0 })
+  // A small negative rounds to "-0", which is just zero
+  return { number: whole === "-0" ? "0" : whole, unit: null }
+}

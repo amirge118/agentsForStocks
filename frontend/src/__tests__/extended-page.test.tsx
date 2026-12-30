@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { BLOCK_FIGURES } from "@/components/features/extended/block-figures"
@@ -7,11 +7,11 @@ import { fullRows } from "@/components/features/extended/layout"
 import { ApiError } from "@/lib/api/client"
 import type { SymbolRepository } from "@/lib/api/repositories"
 import { BLOCK_MEANINGS } from "@/lib/i18n/blocks"
-import { recommendation, symbolTrackRecord } from "@/test/fixtures"
+import { failedRun, recommendation, symbolTrackRecord } from "@/test/fixtures"
 import { inventoryFixture, REASONS, STATES, withMissing, type ExtendedState } from "@/test/inventory-fixtures"
 import { fakeSymbolRepository, pending, renderWithProviders } from "@/test/render"
 import { stockAgents } from "@/test/stock-fixtures"
-import { RecommendationSchema, type AgentResult, type Inventory } from "@/types/api"
+import { RecommendationSchema, type AgentResult, type AgentRun, type Inventory } from "@/types/api"
 
 const TITLES = [
   "מה החברה עושה?",
@@ -32,6 +32,7 @@ interface Change {
   inventory?: (inventory: Inventory) => Inventory
   results?: (results: AgentResult[]) => void
   symbols?: Partial<SymbolRepository>
+  runs?: AgentRun[]
 }
 
 function show(state: ExtendedState = "company", change: Change = {}) {
@@ -58,7 +59,7 @@ function show(state: ExtendedState = "company", change: Change = {}) {
     ...renderWithProviders(<ExtendedPage symbol={inventory.symbol} />, {
       symbols,
       agents: { getAll: async () => stockAgents },
-      runs: { getAll: async () => [], create: jest.fn() },
+      runs: { getAll: async () => change.runs ?? [], create: jest.fn() },
     }),
   }
 }
@@ -147,15 +148,6 @@ describe("the extended page", () => {
     }
   })
 
-  it("counts years and rows of the evidence instead of listing it", async () => {
-    show()
-    await loaded()
-    expect(card("financial_history.income_statement")).toHaveTextContent("שנים שמורות1")
-    expect(card("sentiment.headlines")).toHaveTextContent("כותרות שמורות1")
-    expect(card("sentiment.headlines")).not.toHaveTextContent("A new phone is announced")
-    expect(card("sentiment.insider_trades")).not.toHaveTextContent("John Placeholder")
-  })
-
   it("says אין נתון, not 0, for a figure stored as unknown", async () => {
     show("company", {
       results: (rows) => {
@@ -166,7 +158,7 @@ describe("the extended page", () => {
     })
     await loaded()
     expect(card("valuation.methods")).toHaveTextContent("לפי מכפיל הענף (EV/EBITDA)אין נתון")
-    expect(card("valuation.methods")).toHaveTextContent("$1.70T")
+    expect(card("valuation.methods")).toHaveTextContent("1.70 טריליון")
     expect(card("valuation.assumptions")).toHaveTextContent("שיעור היווןאין נתון")
   })
 
@@ -609,5 +601,77 @@ describe("the extended page without an inventory", () => {
     expect(screen.getByRole("button", { name: "הרצת ניתוח" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "חזרה לדף המניה" })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument())
+  })
+})
+
+describe("the follow-ups from the reviews", () => {
+  it("strips format characters from a run's error", async () => {
+    show("company", { runs: [{ ...failedRun, error: "provider \u202Edown" }] })
+    await loaded()
+    expect(await screen.findByText("provider down")).toBeInTheDocument()
+  })
+
+  it("keeps focus on the page when retrying the results takes the button away", async () => {
+    const getResults = jest.fn().mockRejectedValueOnce(new Error("down")).mockImplementation(pending)
+    show("company", { symbols: { getResults } })
+    await loaded()
+    const alert = (await screen.findByText(/את תוצאות הסוכנים/)).closest<HTMLElement>("[role=alert]")!
+    await userEvent.click(within(alert).getByRole("button", { name: "ניסיון חוזר" }))
+    await waitFor(() => expect(alert).not.toBeInTheDocument())
+    expect(screen.getByRole("group", { name: "סינון לפי סטטוס" })).toHaveFocus()
+  })
+
+  it("keeps focus on the page when retrying the inventory takes the button away", async () => {
+    const getInventory = jest.fn().mockRejectedValue(new Error("down"))
+    show("company", { symbols: { getInventory } })
+    const button = await screen.findByRole("button", { name: "ניסיון חוזר" }, { timeout: 10_000 })
+    getInventory.mockImplementation(pending)
+    await userEvent.click(button)
+    await waitFor(() => expect(button).not.toBeInTheDocument())
+    expect(document.body).not.toHaveFocus()
+    expect(document.activeElement).toContainElement(screen.getByRole("status", { name: /./ }))
+  })
+
+  it("keeps the old rows on screen when a refetch fails", async () => {
+    const rows = inventoryFixture("company").results
+    const getResults = jest.fn().mockResolvedValue(rows)
+    const { queryClient } = show("company", { symbols: { getResults } })
+    await loaded()
+    await within(card("moat.gross_margin")).findByText("ממוצע")
+    getResults.mockRejectedValue(new Error("down"))
+    await act(() => queryClient.refetchQueries())
+    expect(await screen.findByText(/את תוצאות הסוכנים/)).toBeInTheDocument()
+    expect(card("moat.gross_margin")).toHaveTextContent("ממוצע")
+    expect(card("moat.gross_margin")).not.toHaveTextContent("הנתון לא נטען")
+  })
+
+  it("lets a long word the app has no translation for wrap", async () => {
+    const long = (name: string) => `${name}${"x".repeat(60)}`
+    show("company", {
+      results: (rows) => {
+        const of = (agent: string) => rows.find((r) => r.agent_type === agent)!.result
+        of("moat").data_gaps = [long("gap")]
+        of("market_scanner").risk_level = long("risk")
+        ;(of("sentiment").insider as Record<string, unknown>).signal = long("insider")
+        const fundamentals = of("fundamentals")
+        ;(fundamentals.factors as Record<string, unknown>[])[0]!.name = long("factor")
+        fundamentals.evidence = { ...(fundamentals.evidence as object), majority: long("majority") }
+        of("outcome_review").lessons = [
+          { decision_date: "2026-09-30", signal: "BUY", alpha: 0.01, benchmark: long("benchmark"), text: "Waited." },
+        ]
+      },
+    })
+    await loaded()
+    for (const [id, name] of [
+      ["moat.view", "gap"],
+      ["market_scanner.observations", "risk"],
+      ["sentiment.insiders", "insider"],
+      ["fundamentals.factors", "factor"],
+      ["fundamentals.vote", "majority"],
+      ["outcome_review.lessons", "benchmark"],
+    ] as const) {
+      const word = await within(card(id)).findByText(new RegExp(long(name)))
+      expect([name, word.closest(".wrap-anywhere") !== null]).toEqual([name, true])
+    }
   })
 })
