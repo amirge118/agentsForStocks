@@ -135,6 +135,13 @@ async def test_no_upcoming_report_changes_nothing(session_factory, later: list) 
 
 
 @pytest.mark.unit
+async def test_a_report_on_the_run_date_is_still_the_next_one(session_factory) -> None:
+    today = {**ANNOUNCED, "date": NEXT.isoformat()}
+    _, copy, _ = await _first_then_reuse(session_factory, _rows(ANNOUNCED), _rows(today))
+    assert (copy["next_earnings"], copy["next_earnings_read_on"]) == ("2026-08-04", "2026-08-04")
+
+
+@pytest.mark.unit
 async def test_a_later_day_without_news_keeps_the_read_day(session_factory) -> None:
     fmp = FakeFmp(surprises=_rows(ANNOUNCED))
     agent = _earnings(fmp)

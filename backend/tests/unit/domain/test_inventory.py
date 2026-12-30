@@ -216,6 +216,16 @@ def test_a_reused_result_keeps_the_date_of_the_original_run() -> None:
 # Missing, and why
 
 
+def test_the_next_report_block_is_dated_by_the_day_the_date_was_read() -> None:
+    results = full_results()
+    results["earnings"]["reused_from"] = "2026-10-30"
+    assert inventory(results)["earnings.next_report"].data_date == date(2026, 10, 30)
+    results["earnings"]["next_earnings_read_on"] = "2026-12-20"
+    blocks = inventory(results)
+    assert blocks["earnings.next_report"].data_date == date(2026, 12, 20)
+    assert blocks["earnings.beats"].data_date == date(2026, 10, 30)  # only the report's date
+
+
 def test_an_agent_that_never_ran() -> None:
     results = full_results()
     del results["moat"]

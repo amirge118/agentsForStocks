@@ -1147,7 +1147,7 @@ No backend code reads the currency a company reports in, so the valuation of one
 - out of scope: a calendar of all reports → not planned; refreshing between runs → not planned
 - verify by: runner tests: a moved date, a date that became known, no upcoming row, a failed read, a past-date run; sentence tests with and without a read day
 - log:
-  - 2026-12-30 agent-backend: branch feat/T-74-report-date, not pushed
+  - 2026-12-30 agent-backend: branch feat/T-74-report-date, PR #166
 
 ## M5 — sectors, niches and comparison
 

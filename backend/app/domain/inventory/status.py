@@ -12,6 +12,7 @@ from typing import Any, Literal, get_args
 from app.domain.explanations.page import explain_symbol
 from app.domain.explanations.questions import UNFIT_MARGIN_ABOVE, Results, StoredResult
 from app.domain.explanations.sentence import Sentence, number
+from app.domain.explanations.stock import next_report
 from app.domain.inventory.catalog import AGENT_INPUTS, BLOCKS, Block, Field
 from app.domain.inventory.layout import DEFAULT_LAYOUT, Drawing, drawing
 from app.domain.signals import SignalLabel
@@ -101,6 +102,9 @@ def stock_inventory(
             status = "shown"
         else:
             status = "stored_not_shown"
+        data_date = stored.data_date if stored and status != "missing" else None
+        if data_date and block.id == "earnings.next_report":  # dated like its two sentences
+            data_date = next_report(stored, today).read_on
         blocks.append(
             BlockStatus(
                 id=block.id,
@@ -111,7 +115,7 @@ def stock_inventory(
                 status=status,
                 reason=reason,
                 reason_text=REASON_TEXTS[reason] if reason else None,
-                data_date=stored.data_date if stored and status != "missing" else None,
+                data_date=data_date,
                 drawing=drawing(block),
                 sentences=list(block.sentences),
             )

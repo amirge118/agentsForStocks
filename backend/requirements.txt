@@ -29,6 +29,9 @@ opentelemetry-instrumentation-logging==0.67b2
 # Scheduler
 apscheduler==3.11.4
 
+# Imported by the app itself; `Field(exclude_if=...)` needs 2.12 or later
+pydantic==2.14.4
+
 # Config (python-dotenv is used by pydantic-settings to read .env)
 pydantic-settings==2.16.4
 python-dotenv==1.2.4
