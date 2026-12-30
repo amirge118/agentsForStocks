@@ -760,7 +760,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-42 · Show the stored evidence on the extended page
 - type: story
-- status: todo
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -779,6 +779,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: component tests with full, partial, empty and old results; a headline with HTML and a `javascript:` link renders as harmless text
 - log:
   - 2026-12-27 team-lead: from the security review of T-50, required here: evidence is untrusted text, so render text nodes only; link only http/https, with `rel="noopener noreferrer"` and the host name visible; isolate it with `<bdi>`; show who said it; null means "not stored", never "none"; lists hold only the latest 10
+  - 2026-12-30 team-lead: merged, PR #160 (c734647), QA and security approved. The reworded failure case is accepted
 
 ### T-43 · "Add to the regular page"
 - type: story

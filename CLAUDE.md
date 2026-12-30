@@ -275,7 +275,7 @@ Tokens live in `frontend/src/app/globals.css` (`@theme`); never write a raw colo
 | `text-cool` / `bg-cool-soft` | Blue: an instrument (a reading, a version) |
 | `text-ok` / `text-bad` (+ `bg-ok-soft` / `bg-bad-soft`) | Gain / loss and status only |
 
-Radii: `rounded-card` (10px) for panels, `rounded-control` (6px) for controls, `rounded-chip` (4px) for badges. No shadows. Fonts: Host Grotesk (`font-sans`), Atkinson Hyperlegible Mono (`font-mono`), both via `next/font` in `layout.tsx`.
+Radii: `rounded-card` (10px) for panels, `rounded-control` (6px) for controls, `rounded-chip` (4px) for badges. No shadows. Fonts: IBM Plex Sans Hebrew (`font-sans`), Atkinson Hyperlegible Mono (`font-mono`), both via `next/font` in `layout.tsx`.
 
 Card pattern: `rounded-card border border-rule bg-paper-2`
 
