@@ -1088,6 +1088,7 @@ No backend code reads the currency a company reports in, so the valuation of one
   - [ ] No added request to a provider
 - failure case: a currency that isn't text, or is empty → not known; pence and pounds (`GBp`, `GBP`) → different
 - out of scope: converting → `FUTURE_IMPROVEMENTS.md`, needs the owner's approval of a source of rates; naming the currency on the extended page → `FUTURE_IMPROVEMENTS.md`; correcting stored results → the next run replaces them
+- rollout: `fundamentals` results are reused for up to 7 days (`backend/app/agents/refresh.py`), so P/B and P/S computed from two currencies can be copied forward after the deployment. After deploying, run `fundamentals` once, forced, for each affected stock (those whose new valuation has `evidence.currencies_differ`): `python -m scripts.run_pipeline <SYMBOL> --agents fundamentals --force`. The refresh policy doesn't change
 - verify by: table tests of the check: same, different, each side missing, each source, two statement sources that disagree; an agent test with an invented EUR filer that asserts every field of the stored result and its evidence, those that are empty and those that stay, and that no model was called; the same filer with statements from the Yahoo fallback, with and without `financialCurrency`, asserting the warning; tests of the fundamentals result and of the sentence
 - log:
   - 2026-12-29 agent-architect: created. Whether a watched stock is such a company isn't known, since production wasn't read. No eval report: no prompt changes and dollar filers keep their figures

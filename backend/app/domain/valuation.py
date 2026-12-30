@@ -14,13 +14,17 @@ Intrinsic value from the company's own numbers (Damodaran / Greenwald style):
   context       earnings power value (no growth at all) and the reverse DCF: the
                 growth the market cap implies, to compare with the company's own
 
-All values are equity values in USD, comparable with market cap. A missing
+All values are equity values in the currency of the statements, comparable with the
+market cap only when that is the same currency (read_currencies). A company that reports
+in another one gets no value: nothing here converts. A missing
 input is not a zero: it is reported, and the method that needs it is left out.
 Conservatism lives in one place — the margin-of-safety threshold.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any
 
 from app.domain.signals import SignalLabel
 from app.domain.stats import mean
@@ -36,6 +40,8 @@ _OPERATING_INCOME_CASH_SHARE = 0.75
 # Lending and premiums are the business here: their cash flow isn't owner earnings
 _CASH_FLOW_UNFIT_SECTORS = {"financial services"}
 _CASH_FLOW_UNFIT_INDUSTRIES = ("insurance", "healthcare plans", "banks", "credit services")
+# Three letters: ISO codes, and the minor units providers use (GBp pence, ZAc)
+_CURRENCY_CODE = re.compile(r"[A-Za-z]{3}")
 _DEFAULT_EV_EBITDA_MULTIPLE = 12.0
 _SECTOR_EV_EBITDA = {
     "technology": 20.0,
@@ -80,6 +86,47 @@ class ValuationSummary:
     implied_growth: float | None  # years 1-5 growth the market cap prices in
     signal: SignalLabel
     confidence: float
+
+
+@dataclass(frozen=True)
+class Currencies:
+    statements: tuple[str, ...]  # every currency the statement sources name
+    market: str | None  # of the price and the market cap
+
+    @property
+    def statement(self) -> str | None:
+        """None when no source names one, or they name more than one."""
+        return self.statements[0] if len(self.statements) == 1 else None
+
+    @property
+    def differ(self) -> bool:
+        """Two known currencies that aren't the same. An unknown one isn't different."""
+        if len(self.statements) > 1:
+            return True
+        return bool(self.statement and self.market and self.statement != self.market)
+
+
+def currency_code(value: object) -> str | None:
+    """A provider's currency as written (GBp isn't GBP); None for anything else."""
+    if not isinstance(value, str):
+        return None
+    code = value.strip()
+    return code if _CURRENCY_CODE.fullmatch(code) else None
+
+
+def read_currencies(
+    info: Mapping[str, Any],
+    rows: Iterable[Mapping[str, Any]] = (),
+    profile: Mapping[str, Any] | None = None,
+) -> Currencies:
+    """
+    rows: the FMP statement rows that were used. Yahoo's carry no currency, so
+    `financialCurrency` of info stands for them.
+    """
+    named = [info.get("financialCurrency"), *(row.get("reportedCurrency") for row in rows)]
+    statements = tuple(sorted({code for value in named if (code := currency_code(value))}))
+    market = currency_code(info.get("currency")) or currency_code((profile or {}).get("currency"))
+    return Currencies(statements, market)
 
 
 def discount_rate(info: dict) -> float:
@@ -207,8 +254,15 @@ def cash_flow_dcf_fits(info: dict) -> bool:
     )
 
 
-def summarize(info: dict, revenues: Sequence[float | None] = ()) -> ValuationSummary:
-    """revenues: annual revenue, most recent first (FMP income statements)."""
+def summarize(
+    info: dict,
+    revenues: Sequence[float | None] = (),
+    currencies: Currencies | None = None,
+) -> ValuationSummary:
+    """
+    revenues: annual revenue, most recent first (FMP income statements).
+    currencies: read from the rows and the profile too; by default from info alone.
+    """
     price = info.get("regularMarketPrice") or info.get("currentPrice") or 0.0
     shares = info.get("sharesOutstanding") or 0
     # 0.0 = unknown. (It used to fall back to price × 1 share, which made any
@@ -236,7 +290,7 @@ def summarize(info: dict, revenues: Sequence[float | None] = ()) -> ValuationSum
     else:
         signal, confidence = "neutral", 50.0
 
-    return ValuationSummary(
+    summary = ValuationSummary(
         market_cap=market_cap,
         cash_flow=cash_flow,
         cash_flow_source=cash_source,
@@ -250,6 +304,27 @@ def summarize(info: dict, revenues: Sequence[float | None] = ()) -> ValuationSum
         implied_growth=implied_growth(market_cap, cash_flow, wacc),
         signal=signal,
         confidence=confidence,
+    )
+    currencies = currencies or read_currencies(info)
+    return _without_values(summary, currencies) if currencies.differ else summary
+
+
+def _without_values(summary: ValuationSummary, currencies: Currencies) -> ValuationSummary:
+    """
+    For statements in another currency than the market cap: every value computed from the
+    two is left empty. The cash flow stays only when one currency describes it.
+    """
+    return replace(
+        summary,
+        cash_flow=summary.cash_flow if currencies.statement else 0.0,
+        dcf=dict.fromkeys(summary.dcf, 0.0),
+        earnings_power_value=None,
+        ev_ebitda_value=None,
+        avg_intrinsic_value=0.0,
+        margin_of_safety=None,
+        implied_growth=None,
+        signal="neutral",
+        confidence=0.0,
     )
 
 

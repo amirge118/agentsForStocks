@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.domain.signals import SignalLabel
+from app.domain.valuation import read_currencies
 
 
 @dataclass(frozen=True)
@@ -41,7 +42,9 @@ def _meaningful(info: dict) -> dict:
     """
     info without the ratios that mean nothing: a price multiple of 0 or less (losses,
     negative equity) is not "cheap", and over negative equity neither debt/equity nor
-    return on equity says what its sign suggests. Each one counts as missing.
+    return on equity says what its sign suggests. Each one counts as missing. So do
+    price/book and price/sales when the statements are in another currency than the
+    price: the provider's ratio divides one by the other.
     """
     multiples = ("trailingPE", "priceToBook", "priceToSalesTrailing12Months")
     dropped = {key for key in multiples if (v := _value(info, key)) is not None and v <= 0}
@@ -53,6 +56,8 @@ def _meaningful(info: dict) -> dict:
         dropped |= {"returnOnEquity", "debtToEquity"}
     if debt is not None and debt < 0:  # 0 is real: no debt
         dropped.add("debtToEquity")
+    if read_currencies(info).differ:
+        dropped |= {"priceToBook", "priceToSalesTrailing12Months"}
     return {key: value for key, value in info.items() if key not in dropped}
 
 
