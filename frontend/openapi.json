@@ -554,6 +554,26 @@
         "title": "ContributionView",
         "type": "object"
       },
+      "DayChangeOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "pct": {
+            "description": "In percent units: -0.6 is a fall of 0.6%",
+            "title": "Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pct",
+          "date"
+        ],
+        "title": "DayChangeOut",
+        "type": "object"
+      },
       "ErrorOut": {
         "properties": {
           "detail": {
@@ -743,6 +763,207 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HomeOut": {
+        "description": "The home page, read from stored rows. Later cards add fields.",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "stocks": {
+            "description": "In the watchlist's order",
+            "items": {
+              "$ref": "#/components/schemas/HomeStockOut"
+            },
+            "title": "Stocks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "disclaimer",
+          "stocks"
+        ],
+        "title": "HomeOut",
+        "type": "object"
+      },
+      "HomeStockOut": {
+        "description": "One watched stock. With `readable` false every other field but `symbol` is null.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "BUY",
+                  "SELL",
+                  "HOLD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "thin_evidence",
+                  "rule",
+                  "risk_cap",
+                  "model"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the call matches or differs from the score",
+            "title": "Code"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "data_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Date"
+          },
+          "day_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayChangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One Hebrew sentence, shaped as in /explanations"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider text; None when only the symbol is known",
+            "title": "Name"
+          },
+          "next_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for a fund"
+          },
+          "readable": {
+            "description": "False when the stored data can't be read",
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "sessions_since": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "NYSE sessions after data_date, through as_of",
+            "title": "Sessions Since"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_analysis",
+                  "fund",
+                  "no_call",
+                  "company"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "state",
+          "readable",
+          "action",
+          "score",
+          "confidence",
+          "code",
+          "data_date",
+          "sessions_since",
+          "line",
+          "next_report",
+          "day_change"
+        ],
+        "title": "HomeStockOut",
         "type": "object"
       },
       "InventoryBlockOut": {
@@ -1382,6 +1603,70 @@
           "change_pct"
         ],
         "title": "MoverOut",
+        "type": "object"
+      },
+      "NextReportOut": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unknown",
+                  "passed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no date",
+            "title": "Missing"
+          },
+          "read_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the date was read",
+            "title": "Read On"
+          }
+        },
+        "required": [
+          "date",
+          "days_left",
+          "read_on",
+          "missing"
+        ],
+        "title": "NextReportOut",
         "type": "object"
       },
       "OutcomeCallOut": {
@@ -3167,6 +3452,32 @@
         "summary": "List Agents",
         "tags": [
           "agents"
+        ]
+      }
+    },
+    "/api/v1/home": {
+      "get": {
+        "operationId": "get_home_api_v1_home_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Home",
+        "tags": [
+          "home"
         ]
       }
     },

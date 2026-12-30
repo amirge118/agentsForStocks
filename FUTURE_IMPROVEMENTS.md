@@ -73,6 +73,9 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [ ] The recommendation was frozen from 2026-11-13 to 11-27 (identical score per symbol): its only daily weighted input is `valuation`; `technicals`, `sentiment` and `market_scanner` change daily but weigh 0, the rest are reused until a report. Decide whether something daily should carry weight (`technicals` had the 2nd-best 5-day record, 58%) once the 20-session outcomes settle; meanwhile `track_report` shows `decisions` (signal changes) next to calls [PRIORITY: HIGH]
 - [ ] The track record in the recommendation's prompt counts every daily row as a call, so the model sees overlapping repeats as evidence; use the independent count of T-32, with an eval report [PRIORITY: HIGH]
 - [ ] Feed the user's corrected sector (T-45) to the valuation too: the provider's label picks the EV/EBITDA multiple and decides whether a cash-flow DCF fits, so a wrong label distorts it. With an eval report [PRIORITY: MED]
+- [ ] Say on the stock page when the valuation used another sector label than the one shown: it reads Yahoo's, the page FMP's first. T-75 stores the label and the multiple [PRIORITY: MED]
+- [ ] Convert the statements of a company that doesn't report in dollars, instead of giving no valuation (T-72). Needs the owner's approval of a source of exchange rates, a rule for which day's rate fits a yearly figure, and an eval report (ADR-0002 section 7) [PRIORITY: LOW]
+- [ ] Extended page: name the currency a company reports in beside its statement figures. T-42 shows them without a sign, and T-72 stores the currency [PRIORITY: LOW]
 - [ ] Skip the recommendation's model call when every input is unchanged since the last run (reuse the reply) [PRIORITY: LOW]
 Change a prompt, model, weight or skill only on evidence: an eval report or an out-of-sample backtest win.
 - [ ] Quality vs price — watch it in the settled outcomes: on 2026-11-02 four of five symbols were BUY although valuation was bearish on three of them (AAPL 90%, NVDA 75%, JNJ 85%). The quality agents (financial_history 20, moat 15, broad_analysis 10, growth 10 = 55 of the 100 weight points) favour great companies whatever their price, against valuation's 20. Once ~20 sessions have settled, check with `track_report` and backtest A whether the overvalued BUYs underperform; if they do, test a valuation cap like the risk cap [PRIORITY: HIGH]
@@ -112,6 +115,7 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Track record over time: hit rate per month per agent on `/track-record`, to see whether a change helped — needs a few months of settled calls [PRIORITY: LOW]
 
 ## 5. Operations hygiene
+- [ ] `Figure.value` is typed `float | str | None`, but `whole()` stores an int, so serialising some sentences (/explanations, /home) logs a Pydantic `UserWarning`; widen the type and regenerate the contract [LOW]
 - [x] `TTLCache` never dropped an expired entry and had no size cap: now it drops expired entries, then the soonest to expire, past `max_entries` (5,000)
 - [x] Every provider result was cached for 6 hours: a call can now ask for its own TTL; portfolio quotes live 60 s while the market is open, 30 min while it is closed
 - [ ] `yf.download` prints a failed symbol to stdout instead of logging it ("1 Failed download"): harmless, but noise in the API's output. Silence it, or log it through `logging` [PRIORITY: LOW]
@@ -204,6 +208,9 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Price chart: the library's logo link is a small touch target [PRIORITY: LOW]
 - [ ] Stock page: show filing news for a stock that was never analysed [PRIORITY: LOW]
 - [ ] An alert when a call changes or an assumption breaks (T-39, T-46), instead of opening the site to find out [PRIORITY: LOW]
+- [ ] Home page: show that a run is in progress; `job_runs` holds it for manual runs too after T-73 [PRIORITY: LOW]
+- [ ] `scripts.run_pipeline` and `scripts.verify` start a run without taking the pipeline lock, so they can overlap the daily run [PRIORITY: MED]
+- [ ] Home page: a 60-day price line per stock, from a stored series and not from the provider (DESIGN 3.2, T-56) [PRIORITY: LOW]
 - [ ] Try stratgen-skill in an isolated throwaway project, for timing rules on long-history symbols only: `docs/plans/verification-lab.md` [PRIORITY: LOW]
 - [ ] Real login (OIDC / NextAuth) instead of Basic auth once there is more than one user [PRIORITY: MED]
 - [ ] Scoped API keys (read-only vs. can trigger runs) and per-key rate limiting [PRIORITY: LOW]
@@ -226,7 +233,6 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Extended page charts: a bar's year and figure show only on mouse hover (native `title`); a readout that also works by touch and keyboard would spare opening the table [PRIORITY: LOW]
 - [ ] Price chart: `role="img"` with first and last value, and the prices as a table in a disclosure (DESIGN 8); a lighter chart without volume and RSI on the stock page [PRIORITY: LOW]
 - [ ] Inventory: record at run time why an input came back empty (HTTP 402 or no data); "not in the plan" is now inferred from the configured FMP limits and only for 13F ownership [PRIORITY: LOW]
-- [ ] Valuation compares statement figures with a dollar market cap without checking the statement currency, so a foreign filer's fair value can be wrong: store the reporting currency and convert, or mark the valuation as unfit [HIGH]
 - [ ] Data inventory: give reasons for "nothing to review yet" (outcome_review) and "the model was unavailable" (market scan); both now read "reason unknown" [LOW]
 - [ ] Data inventory: the status of `recommendation.*` is judged by the analysts' latest rows, not by the ones the recommendation used [LOW]
 - [ ] Data inventory: a 0 in `moat.intangibles` from a Yahoo balance row without a goodwill figure counts as present [LOW]

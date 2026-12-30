@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from datetime import date
 
-from app.domain.assets import is_fund
 from app.domain.explanations.call import call_sentence
 from app.domain.explanations.change_mind import QUESTION as CHANGE_MIND
 from app.domain.explanations.change_mind import change_mind
@@ -14,11 +13,20 @@ from app.domain.explanations.questions import (
     fund_questions,
 )
 from app.domain.explanations.sentence import Sentence, number
+from app.domain.explanations.stock import is_stored_fund
 
 DISCLAIMER = (
     "זהו ניתוח אוטומטי למידע בלבד, ולא ייעוץ השקעות. "
     "בכל השקעה יש סיכון, כולל הפסד של הכסף שהושקע. "
     "תוצאות העבר לא מלמדות בוודאות על העתיד."
+)
+FUND_CALL = Sentence(
+    "call.fund",
+    None,
+    None,
+    "no_data",
+    "לקרן אין קריאה. קרן מחזיקה ניירות ערך רבים, ואין לה דוחות או עסק משלה לנתח.",
+    (),
 )
 
 
@@ -41,14 +49,13 @@ def explain_symbol(symbol: str, results: Results, today: date) -> Explanations:
     """`results`: each agent's latest stored result for the symbol; at least one."""
     recommendation = results.get("recommendation")
     newest = max(stored.run_date for stored in results.values())
-    if _is_stored_fund(results.get("market_scanner")):
+    if is_stored_fund(results.get("market_scanner")):
         run_date = newest
-        text = "לקרן אין קריאה. קרן מחזיקה ניירות ערך רבים, ואין לה דוחות או עסק משלה לנתח."
-        call = Sentence("call.fund", None, None, "no_data", text, ())
+        call = FUND_CALL
         questions = fund_questions(results)
     else:
         run_date = recommendation.run_date if recommendation else newest
-        call = _call(recommendation)
+        call = recommendation_call(recommendation)
         questions = [
             (question, change_mind(results, today) if question == CHANGE_MIND else said)
             for question, said in company_questions(symbol, results, today)
@@ -58,15 +65,8 @@ def explain_symbol(symbol: str, results: Results, today: date) -> Explanations:
     )
 
 
-def _is_stored_fund(scan: StoredResult | None) -> bool:
-    """The kind of security is only known from what the daily market scan stored."""
-    evidence = scan.result.get("evidence") if scan else None
-    if not isinstance(evidence, dict):
-        return False  # stored before the kind was kept: unknown, so not guessed
-    return is_fund({"quoteType": evidence.get("quote_type")})
-
-
-def _call(recommendation: StoredResult | None) -> Sentence:
+def recommendation_call(recommendation: StoredResult | None, *, brief: bool = False) -> Sentence:
+    """The call sentence of a company; `brief` is the home page's line (see call_sentence)."""
     if recommendation is None:
         text = "אין עדיין קריאה למניה הזאת."
         return Sentence("call.missing", "recommendation", None, "no_data", text, ())
@@ -79,6 +79,7 @@ def _call(recommendation: StoredResult | None) -> Sentence:
         risk_override_applied=result.get("risk_override_applied") is True,
         reasoning_replaced=isinstance(compliance, dict) and compliance.get("status") == "fail",
         data_date=recommendation.data_date,
+        brief=brief,
     )
     if found is not None:
         return found

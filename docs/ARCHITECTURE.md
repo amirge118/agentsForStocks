@@ -7,7 +7,7 @@
 | סוג המסמך | תיעוד המערכת כפי שהיא, לא תכנון מחדש (אימוץ פרויקט קיים) |
 | נכון ל- | 2026-12-08, ענף `feat/agents-health-fixes`, HEAD `0742bdd` |
 | שיטה | קריאת קוד ומסמכים בלבד. לא הורצו docker, alembic, psql או סקריפטים של ה-backend |
-| החלטות שנבחרו | `docs/adr/0000-existing-stack.md`, ולאתר המידע [`docs/adr/0001-information-site-data.md`](adr/0001-information-site-data.md) |
+| החלטות שנבחרו | `docs/adr/0000-existing-stack.md`, ולאתר המידע [`docs/adr/0001-information-site-data.md`](adr/0001-information-site-data.md) ו-[`docs/adr/0002-home-and-sector-reads.md`](adr/0002-home-and-sector-reads.md) |
 
 **סימון:** כל טענה משמעותית מצוטטת לקובץ (ושורה כשזה חשוב). מה שמסומן **[הסקה]** נגזר מהקוד ולא כתוב במפורש בשום מקום.
 
@@ -401,7 +401,7 @@ erDiagram
 
 | טבלה | קריאה ב-API | כתיבה ב-API |
 |---|---|---|
-| `agent_results` | `GET /symbols`, `/symbols/{s}/recommendation`, `/symbols/{s}/results`, `/symbols/{s}/inventory` | אין (רק ה-pipeline) |
+| `agent_results` | `GET /home`, `GET /symbols`, `/symbols/{s}/recommendation`, `/symbols/{s}/results`, `/symbols/{s}/inventory` | אין (רק ה-pipeline) |
 | `agent_runs` | `GET /runs` | עקיף: `POST /pipeline/runs` |
 | `llm_calls` | `GET /llm/usage`, `/llm/calls`, `/runs/{id}/llm-calls`, `/llm/providers` | אין |
 | `decision_outcomes` | `GET /outcomes/track-record`, `/symbols/{s}/outcomes` | אין |
@@ -423,6 +423,24 @@ erDiagram
 
 כללי הגישה זהים לשאר הטבלאות: כל נתיב דורש `X-API-Key`, ואין RLS (סעיף 7.3).
 
+### 7.5 קריאות ורשומות מתוכננות לדף הבית ולסקטורים (עוד לא קיימות)
+
+החוזים המלאים, עם דוגמה לכל אחד, נמצאים ב-[ADR-0002](adr/0002-home-and-sector-reads.md). כל קריאה כאן קוראת תוצאות שמורות בלבד, בלי ספק ובלי מודל, ודורשת `X-API-Key`. מספר השאילתות לא תלוי במספר המניות. הנתיבים ייכנסו לסעיף 8 כשהם ייבנו.
+
+| נתיב | קלט | פלט | שגיאות עיקריות | משימה |
+|---|---|---|---|---|
+| דף הבית: `GET /home` | אין | שורה לכל מניה ברשימה, מה השתנה, מצב הריצה האחרונה | אין: חלק שנכשל חוזר כ-`null` | משימות T-55, T-57, T-59, T-60, T-61 |
+| השוואה: `GET /comparison` | רשימת `symbols`, מ-1 עד 50 | תא אחד לכל שאלה ולכל מניה, מתוך המשפטים של `/explanations` | רשימה ריקה או ארוכה מדי: 422 | משימה T-67 |
+| סיכום סקטור: `GET /sectors/{sector}` | מפתח אחד מתוך 13 | ספירת קריאות, חציונים, מי בולט, דוחות קרובים | מפתח לא מוכר: 404 | משימה T-68 |
+
+שינויים ברשומות קיימות, בלי טבלה חדשה ובלי מיגרציה:
+
+- **ריצות ידניות:** נרשמות ב-`job_runs` תחת `manual_pipeline`, גם כשהן קורסות (T-73).
+- **מועד הדוח הבא:** מתרענן כשתוצאת `earnings` ממוחזרת, מנתונים שכבר נמצאים במטמון (T-74).
+- **ראיות הערכת השווי:** נוספים מטבע הדוחות ומטבע שווי השוק (T-72), תווית הסקטור, הענף והמכפיל (T-75). כשהמטבעות שונים, לא נשמר שום שווי שחושב מהדוחות.
+
+הטבלה `symbol_classifications` (סעיף 7.4) נוספת במיגרציה `0014`. תיקון של מניה שיצאה מרשימת המעקב נשאר שמור, ומוחל שוב כשהיא חוזרת.
+
 ---
 
 ## 8. חוזה ה-API
@@ -433,6 +451,7 @@ erDiagram
 |---|---|---|---|---|
 | `GET /health` (ציבורי) | | `{status, checks, jobs?}` | 503 degraded | `main.py:76-113` |
 | `GET /agents` | | `AgentInfo[]` | | `endpoints/agents.py:14` |
+| `GET /home` | | `HomeOut`: שורה לכל מניה ברשימה, מתוצאות שמורות בלבד, בלי ספק ובלי מודל (T-55, ADR-0002) | | `endpoints/home.py`, `domain/explanations/home.py` |
 | `GET /symbols` | | `SymbolOverview[]` | | `endpoints/symbols.py:41` |
 | `GET /symbols/{symbol}/recommendation` | symbol מאומת | `Recommendation` | 404, 422 | `endpoints/symbols.py:58` |
 | `GET /symbols/{symbol}/results` | | `AgentResultOut[]` | 422 | `endpoints/symbols.py:70` |
