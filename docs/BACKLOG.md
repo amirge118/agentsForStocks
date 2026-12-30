@@ -1122,7 +1122,7 @@ No backend code reads the currency a company reports in, so the valuation of one
 
 ### T-74 · Keep the next report date fresh
 - type: story
-- status: todo
+- status: in-review
 - owner: agent-backend
 - area: backend, agents
 - priority: P1
@@ -1145,6 +1145,8 @@ No backend code reads the currency a company reports in, so the valuation of one
 - failure case: a row with a malformed date → the row is skipped; the step raises → the result is reused as before, with a warning in the log
 - out of scope: a calendar of all reports → not planned; refreshing between runs → not planned
 - verify by: runner tests: a moved date, a date that became known, no upcoming row, a failed read, a past-date run; sentence tests with and without a read day
+- log:
+  - 2026-12-30 agent-backend: branch feat/T-74-report-date, not pushed
 
 ## M5 — sectors, niches and comparison
 

@@ -10,7 +10,7 @@ repeats the formula.
 import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any, get_args
@@ -25,7 +25,7 @@ from app.domain.explanations.sentence import (
     number,
     provider_text,
 )
-from app.domain.explanations.stock import next_report
+from app.domain.explanations.stock import NextReport, next_report
 from app.domain.scoring import (
     BUY_THRESHOLD,
     MIN_ANALYSTS_FOR_CONVICTION,
@@ -323,6 +323,11 @@ def _listed(names: list[str]) -> str:
 
 def _report(earnings: StoredResult | None, today: date) -> Sentence:
     found = next_report(earnings, today)
+    # Dated by the day the report date was read, not the day of the analysis
+    return replace(_report_words(earnings, found), data_date=found.read_on)
+
+
+def _report_words(earnings: StoredResult | None, found: NextReport) -> Sentence:
     report, days = found.date, found.days_left
     if report is None or days is None:
         if found.missing == "passed":

@@ -293,6 +293,10 @@ class AgentRunner:
         except ValueError:  # stored under an older shape of the result
             return None
         validated = cap_confidence(validated, agent.confidence_limits)
+        try:
+            validated = await agent.refresh_reused(symbol, validated, run_date)
+        except Exception as exc:  # the copy without the news is still good
+            logger.warning("Could not refresh the reused result", extra={"error": str(exc)})
         await repo.upsert(
             agent_type=agent.name,
             symbol=symbol,

@@ -27,6 +27,7 @@ from app.domain.explanations.sentence import (
     signed,
     whole,
 )
+from app.domain.explanations.stock import next_report
 from app.domain.explanations.stored_markers import (
     factor_has_data,
     insider_data_missing,
@@ -110,6 +111,7 @@ class _Agent:
     def __init__(self, question: str, name: str, stored: StoredResult) -> None:
         self.question = question
         self.name = name
+        self.stored = stored
         self.result = stored.result
         self.data_date = stored.data_date
 
@@ -621,16 +623,16 @@ def _institutions(a: _Agent) -> list[Sentence]:
 
 
 def _next_report(a: _Agent, today: date) -> list[Sentence]:
-    try:
-        report = date.fromisoformat(str(a.result.get("next_earnings"))[:10])
-    except ValueError:
-        why = _NOT_RETURNED if a.result.get("next_earnings") == "Unknown" else ""
-        return [a.missing("next_report", "מועד הדוח הבא", "earnings_dates", why=why)]
-    if report < today:
+    found = next_report(a.stored, today)
+    a.data_date = found.read_on  # the sentence is as old as the date it reports
+    if found.date is not None:
+        text = "הדוח הבא צפוי בתאריך {date}."
+        return [a.say("next_report", "neutral", text, day("date", found.date))]
+    if found.missing == "passed":
         why = "התאריך שנשמר כבר עבר"
         return [a.missing("next_report", "מועד הדוח הבא", why=why)]
-    text = "הדוח הבא צפוי בתאריך {date}."
-    return [a.say("next_report", "neutral", text, day("date", report))]
+    why = _NOT_RETURNED if a.result.get("next_earnings") == "Unknown" else ""
+    return [a.missing("next_report", "מועד הדוח הבא", "earnings_dates", why=why)]
 
 
 # id → (agent, its sentences), in page order

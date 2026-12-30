@@ -3,12 +3,16 @@ What one stock is, read from its stored results: its state and its next report. 
 by /explanations, /home and (T-67) /comparison, so the same stock never gets two answers.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from app.domain.assets import is_fund
-from app.domain.explanations.questions import Results, StoredResult
+
+if TYPE_CHECKING:  # questions.py imports next_report from here
+    from app.domain.explanations.questions import Results, StoredResult
 
 StockState = Literal["no_analysis", "fund", "no_call", "company"]
 ReportMissing = Literal["unknown", "passed"]

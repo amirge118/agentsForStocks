@@ -186,7 +186,7 @@ flowchart TB
 
 **מחזור חיים של ריצת סוכן** (`backend/app/agents/runner.py:1-17`, `130-183`):
 1. אידמפוטנטיות: יש תוצאה ל-(סוכן, מניה, יום מסחר)? מדלגים (`skipped`). חריג: סוכן יומי שהתוצאה שלו נשמרה לפני הסגירה רץ שוב.
-2. שימוש חוזר: אם מדיניות הרענון (`backend/app/agents/refresh.py`, `AGENT_REFRESH`) אומרת שהתוצאה האחרונה עדיין טובה, היא מועתקת להיום (`reused`) בלי נתונים ובלי מודל.
+2. שימוש חוזר: אם מדיניות הרענון (`backend/app/agents/refresh.py`, `AGENT_REFRESH`) אומרת שהתוצאה האחרונה עדיין טובה, היא מועתקת להיום (`reused`) בלי נתונים ובלי מודל. יוצא מן הכלל: בהעתקה של `earnings`, מועד הדוח הבא ויום קריאתו (`next_earnings_read_on`) מתעדכנים משורות הדוחות ש-`on_new_report` כבר קרא (`Agent.refresh_reused`, ADR-0002 סעיף 3).
 3. recall מה-knowledge store, ואז `fetch` ו-`analyze`.
 4. בדיקות חוזה: `data_gaps`, תקרת ביטחון 25% כשכל הקלטים ריקים, invariants לכל סוכן, `confidence_limits` (`backend/app/agents/contracts.py`).
 5. שער compliance על הנימוק (סעיף 10.4), ואז `needs_review` אם המודל לא ענה.
