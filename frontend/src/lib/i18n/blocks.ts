@@ -177,7 +177,7 @@ export const EVIDENCE = {
   table: "הטבלה המלאה",
   measure: "מדד",
   fromProvider: "המספרים מספק הנתונים, והסכומים במטבע הדוחות של החברה.",
-  /** The backend stores no reporting currency, so a statement's sum is never called dollars */
+  /** A statement's sum is never called dollars: its currency may be another, and the page names none */
   reported: "הסכומים במטבע הדוחות של החברה.",
   intrinsic: "השווי המוערך במטבע הדוחות של החברה. שווי השוק בדולרים.",
   moneyScale: "במטבע הדוחות של החברה, מספק הנתונים. כל התרשימים כאן באותו קנה מידה.",

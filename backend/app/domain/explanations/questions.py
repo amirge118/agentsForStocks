@@ -351,6 +351,16 @@ def _price(a: _Agent) -> list[Sentence]:
     margin = number(a.result.get("margin_of_safety"))
     cap = number(a.result.get("market_cap"))
     inputs = ("info", "fmp_income", "fmp_cash_flow", "fmp_profile")
+    evidence = a.result.get("evidence")  # absent: stored before the currencies were read
+    if isinstance(evidence, Mapping) and evidence.get("currencies_differ") is True:
+        return [
+            a.say(
+                "model_unfit",
+                "no_data",
+                "אין נתון: הדוחות הכספיים של החברה הם במטבע אחר משווי השוק שלה, "
+                "ולכן אין הערכת שווי ואין סימן.",
+            )
+        ]
     if value is None or value <= 0:
         why = "לא ניתן היה לחשב לחברה שווי מוערך"
         return [a.missing("margin", "מחיר המניה מול השווי", *inputs, why=why)]

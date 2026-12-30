@@ -109,9 +109,9 @@ The mock shows each one at both widths.
 |---|---|---|
 | Normal | Code `rule` | As above |
 | Missing data | A figure is `null`, or a sentence has tone `no_data` | The sentence says "אין נתון" and why. The figure keeps its label and shows "אין נתון" in the sans face. A failed agent: its question says so in one sentence, and the other six render |
-| Valuation doesn't fit | `valuationFit()` is `unfit` | Question 4 says so. The figure reads "המודל לא מתאים". The raw figures sit in a closed disclosure, without gain/loss colour |
+| Valuation doesn't fit | `valuationFit()` is `unfit`, or the reports are in another currency than the market cap (`price.model_unfit` while `valuationFit()` is `no-value`, T-72) | Question 4 says so. The figure reads "המודל לא מתאים". With `unfit`, the raw figures sit in a closed disclosure, without gain/loss colour; for another currency there are none |
 | Valuation, weak fit | `weak-fit` | Figures without colour, plus the weak-fit sentence |
-| Valuation, no value | `no-value` | "אין נתון": no estimate could be calculated. No figure |
+| Valuation, no value | `no-value`, unless the reports are in another currency (above) | "אין נתון": no estimate could be calculated. No figure |
 | Call differs from the rule | Codes `risk_cap`, `model` | Same place, same weight as a normal reason. `model` adds its English reasoning. Question 7 first says that the model, or the risk cap, decided |
 | Too little evidence | Code `thin_evidence` | The reason says so. Question 7 shows no distance |
 | No analysis yet | `/explanations` is 404 | Symbol only, no price. An explanation and the page's one amber button, "הרצת ניתוח". The chart stays. No questions |
@@ -164,7 +164,7 @@ Structure for the later cards. **Open** marks what the card must still settle.
   - **By period** (estimates, quarters): a table, oldest forecast first, newest quarter first.
   - **Lists** (headlines, insider trades, holders, filings, documents): the first three, the rest in a disclosure, ten at most, and the card says the list is not the whole history.
   - **Large figures** read in Hebrew units (מיליון, מיליארד, טריליון).
-  - **Currency:** the backend stores no reporting currency, so a figure from company statements (or derived from them) carries none and the card says "במטבע הדוחות של החברה". Market prices and market value stay in dollars. Insider-trade values have no currency sign: neither source records one.
+  - **Currency:** the valuation's evidence names the statement and market currencies (T-72, no value when they differ), but no other stored figure has one and the page shows neither. So a figure from company statements (or derived from them) carries none and the card says "במטבע הדוחות של החברה". Market prices and market value stay in dollars. Insider-trade values have no currency sign: neither source records one.
   - **Not there:** `null` evidence, or a block not collected since its field was added, reads "הנתונים יופיעו אחרי שהסוכן ינתח את המניה מחדש" (a newer run may copy an older result). Stored rows in an unexpected shape say so instead. A collected, empty list reads "אין נתון", or "לא נמצאו" for insider trades. Neither says the company has none of it.
 - **Outside links (T-42):** only `http` or `https`, checked again in the frontend; anything else shows as plain text. `target="_blank" rel="noopener noreferrer"`. The host name is visible beside the title (`<bdi dir="ltr">`), taken from the parsed URL and never from the provider's text. The accessible name says that it opens in a new tab.
 - **Choosing blocks (T-43):** the button reads "הוסף לדף הרגיל" or "הסר". Moving uses two buttons, "הזזה למעלה" and "הזזה למטה"; dragging is optional and never the only way. A polite live region says what happened; where focus goes is in 3.1.1. "חזרה לברירת המחדל" opens a confirmation dialog. Blocks added to the regular page span the full width under their question. What the page draws is in 3.1.1.
