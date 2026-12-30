@@ -39,3 +39,5 @@ BETA_LIKE_MARKET_FROM = 0.8
 # Technical composite (-1 to +1)
 COMPOSITE_UP_FROM = 0.2
 COMPOSITE_DOWN_UP_TO = -0.2
+# Home page line: an analyst is named only when its part of the score reaches this
+HOME_PULL_FROM = 1.0

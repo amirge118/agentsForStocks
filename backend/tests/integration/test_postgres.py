@@ -235,3 +235,14 @@ async def test_the_pipeline_lock_holds_across_connections_on_postgres(pg_session
     again = await api.acquire()
     assert again is not None
     await again.release()
+
+
+async def test_latest_for_symbols_on_postgres(pg_session_factory) -> None:
+    async with pg_session_factory() as session:
+        repo = AgentResultRepository(session)
+        for day, value in ((D1, 1), (D2, 2)):
+            await repo.upsert(
+                agent_type="moat", symbol="AAPL", run_date=day, run_id="r", result={"n": value}
+            )
+        await session.commit()
+        assert await repo.latest_for_symbols(["AAPL", "JPM"]) == {"AAPL": {"moat": (D2, {"n": 2})}}

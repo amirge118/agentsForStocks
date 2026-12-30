@@ -132,6 +132,40 @@ class AgentResultRepository:
         rows = (await self._session.execute(stmt)).scalars().all()
         return {row.agent_type: row for row in rows}
 
+    async def latest_for_symbols(
+        self, symbols: Iterable[str]
+    ) -> dict[str, dict[str, tuple[date, Any]]]:
+        """
+        {symbol: {agent_type: (run_date, result_json)}} of every agent's newest row: one
+        query for a whole list. Columns, not entities: the reads over it only look.
+        """
+        wanted = list(symbols)
+        latest = (
+            select(
+                AgentResult.symbol,
+                AgentResult.agent_type,
+                func.max(AgentResult.run_date).label("run_date"),
+            )
+            .where(AgentResult.symbol.in_(wanted))
+            .group_by(AgentResult.symbol, AgentResult.agent_type)
+            .subquery()
+        )
+        stmt = select(
+            AgentResult.symbol,
+            AgentResult.agent_type,
+            AgentResult.run_date,
+            AgentResult.result_json,
+        ).join(
+            latest,
+            (AgentResult.symbol == latest.c.symbol)
+            & (AgentResult.agent_type == latest.c.agent_type)
+            & (AgentResult.run_date == latest.c.run_date),
+        )
+        found: dict[str, dict[str, tuple[date, Any]]] = {}
+        for symbol, agent_type, run_date, result in await self._session.execute(stmt):
+            found.setdefault(symbol, {})[agent_type] = (run_date, result)
+        return found
+
     async def list_for_symbol(
         self,
         symbol: str,

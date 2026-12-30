@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home */
+        get: operations["get_home_api_v1_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/layouts/stock": {
         parameters: {
             query?: never;
@@ -705,6 +722,19 @@ export interface components {
             /** Weight */
             weight: number;
         };
+        /** DayChangeOut */
+        DayChangeOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Pct
+             * @description In percent units: -0.6 is a fall of 0.6%
+             */
+            pct: number;
+        };
         /** ErrorOut */
         ErrorOut: {
             /** Detail */
@@ -783,6 +813,67 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HomeOut
+         * @description The home page, read from stored rows. Later cards add fields.
+         */
+        HomeOut: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Stocks
+             * @description In the watchlist's order
+             */
+            stocks: components["schemas"]["HomeStockOut"][];
+        };
+        /**
+         * HomeStockOut
+         * @description One watched stock. With `readable` false every other field but `symbol` is null.
+         */
+        HomeStockOut: {
+            /** Action */
+            action: ("BUY" | "SELL" | "HOLD") | null;
+            /**
+             * Code
+             * @description Why the call matches or differs from the score
+             */
+            code: ("thin_evidence" | "rule" | "risk_cap" | "model") | null;
+            /** Confidence */
+            confidence: number | null;
+            /** Data Date */
+            data_date: string | null;
+            day_change: components["schemas"]["DayChangeOut"] | null;
+            /** @description One Hebrew sentence, shaped as in /explanations */
+            line: components["schemas"]["Sentence"] | null;
+            /**
+             * Name
+             * @description Provider text; None when only the symbol is known
+             */
+            name: string | null;
+            /** @description None for a fund */
+            next_report: components["schemas"]["NextReportOut"] | null;
+            /**
+             * Readable
+             * @description False when the stored data can't be read
+             */
+            readable: boolean;
+            /** Score */
+            score: number | null;
+            /**
+             * Sessions Since
+             * @description NYSE sessions after data_date, through as_of
+             */
+            sessions_since: number | null;
+            /** State */
+            state: ("no_analysis" | "fund" | "no_call" | "company") | null;
+            /** Symbol */
+            symbol: string;
         };
         /** InventoryBlockOut */
         InventoryBlockOut: {
@@ -1031,6 +1122,23 @@ export interface components {
             change_pct: number;
             /** Symbol */
             symbol: string;
+        };
+        /** NextReportOut */
+        NextReportOut: {
+            /** Date */
+            date: string | null;
+            /** Days Left */
+            days_left: number | null;
+            /**
+             * Missing
+             * @description Why there is no date
+             */
+            missing: ("unknown" | "passed") | null;
+            /**
+             * Read On
+             * @description The day the date was read
+             */
+            read_on: string | null;
         };
         /** OutcomeCallOut */
         OutcomeCallOut: {
@@ -1759,6 +1867,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentInfo"][];
+                };
+            };
+        };
+    };
+    get_home_api_v1_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
                 };
             };
         };

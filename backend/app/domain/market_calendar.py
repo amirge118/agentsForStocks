@@ -58,3 +58,9 @@ def session_number(day: date, start: date) -> int:
     if day >= start:
         return _sessions(start, day) - 1
     return -_sessions(day + timedelta(days=1), start - timedelta(days=1)) - 1
+
+
+@lru_cache(maxsize=4096)
+def sessions_after(day: date, through: date) -> int:
+    """Sessions after `day` up to and including `through`; 0 when there are none."""
+    return _sessions(day + timedelta(days=1), through)

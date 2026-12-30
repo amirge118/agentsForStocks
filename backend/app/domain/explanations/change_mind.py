@@ -25,6 +25,7 @@ from app.domain.explanations.sentence import (
     number,
     provider_text,
 )
+from app.domain.explanations.stock import next_report
 from app.domain.scoring import (
     BUY_THRESHOLD,
     MIN_ANALYSTS_FOR_CONVICTION,
@@ -287,7 +288,7 @@ def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Senten
         return [_say(recommendation, "no_single_analyst", "neutral", text)]
     sentences = []
     for action, agents in by_action.items():
-        names, figures = _names(agents)
+        names, figures = agent_names(agents)
         change = f"{basis} הקריאה הייתה משתנה ל{ACTION_WORDS[action]}"
         text = (
             f"אם רק סוכן {names[0]} היה ניטרלי, {change}."
@@ -302,7 +303,7 @@ def _analysts(recommendation: StoredResult, breakdown: Breakdown) -> list[Senten
     return sentences
 
 
-def _names(agents: list[str]) -> tuple[list[str], list[Figure]]:
+def agent_names(agents: list[str]) -> tuple[list[str], list[Figure]]:
     """Hebrew names; an agent without one stays a figure, set left to right."""
     names, figures = [], []
     for agent in agents:
@@ -321,17 +322,16 @@ def _listed(names: list[str]) -> str:
 
 
 def _report(earnings: StoredResult | None, today: date) -> Sentence:
-    unknown = "אין נתון על מועד הדוח הבא."
-    try:
-        report = date.fromisoformat(str(earnings.result.get("next_earnings"))[:10])
-    except (AttributeError, ValueError):
+    found = next_report(earnings, today)
+    report, days = found.date, found.days_left
+    if report is None or days is None:
+        if found.missing == "passed":
+            text = "אין נתון על מועד הדוח הבא, כי התאריך שנשמר כבר עבר."
         # As the "now" question words it: a stored "Unknown" is the provider's silence
-        if earnings is not None and earnings.result.get("next_earnings") == "Unknown":
-            unknown = "אין נתון על מועד הדוח הבא, כי ספק הנתונים לא החזיר אותו."
-        return _say(earnings, "report", "no_data", unknown, agent="earnings")
-    days = (report - today).days
-    if days < 0:
-        text = "אין נתון על מועד הדוח הבא, כי התאריך שנשמר כבר עבר."
+        elif earnings is not None and earnings.result.get("next_earnings") == "Unknown":
+            text = "אין נתון על מועד הדוח הבא, כי ספק הנתונים לא החזיר אותו."
+        else:
+            text = "אין נתון על מועד הדוח הבא."
         return _say(earnings, "report", "no_data", text, agent="earnings")
     on = day("date", report)
     if days <= 2:  # Hebrew has a word for each of these
