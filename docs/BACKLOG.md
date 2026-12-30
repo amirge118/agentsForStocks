@@ -772,7 +772,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
   - [ ] Headlines, insider trades, top holders, short ratio and company facts, each with its date
   - [ ] Outside text is shown as plain text; a link opens only when it is `http` or `https`
   - [ ] A year or a cell without data shows "אין נתון" and the chart leaves a gap
-- failure case: a result stored before T-50 → the block says the data will appear after the next run, not that the company has none
+- failure case: a result stored before T-50 → the block says the data will appear after the agent analyses the stock again, not that the company has none
 - out of scope: new sources; comparing companies → T-45
 - verify by: component tests with full, partial, empty and old results; a headline with HTML and a `javascript:` link renders as harmless text
 - log:

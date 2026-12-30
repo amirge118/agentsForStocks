@@ -2,7 +2,7 @@
 import type { ReactNode } from "react"
 
 import { English, Ltr } from "@/components/ui/bidi"
-import { formatCurrency, formatDate, formatPercent } from "@/lib/format"
+import { formatCurrency, formatDate, formatLarge, formatPercent } from "@/lib/format"
 import { WORDS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
 import { clean } from "@/lib/text"
@@ -38,6 +38,17 @@ export function num(value: unknown, zeroUnknown = false): number | null {
 const measured = (text: string) => <Ltr className="font-mono whitespace-nowrap">{text}</Ltr>
 const plain = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 })
 
+export function large(n: number, of?: string, sign = ""): ReactNode {
+  const { number, unit } = formatLarge(n)
+  const words = [unit, of].filter(Boolean).join(" ")
+  return (
+    <span className="whitespace-nowrap">
+      {measured(sign + number)}
+      {words && <span className="font-sans"> {words}</span>}
+    </span>
+  )
+}
+
 export const show = {
   number: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => measured(plain(n))),
   /** A share held as a fraction: no sign */
@@ -46,14 +57,17 @@ export const show = {
   change: (v: unknown) => orNone(num(v), (n) => measured(formatPercent(n * 100))),
   /** A change already in percent */
   percent: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => measured(formatPercent(n))),
-  money: (v: unknown, zero?: boolean) =>
-    orNone(num(v, zero), (n) =>
-      measured(
-        n.toLocaleString("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 }),
-      ),
-    ),
+  /** A company's sum of money, in Hebrew units */
+  money: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => large(n, "דולר")),
+  /** A large count, of shares */
+  amount: (v: unknown, zero?: boolean) => orNone(num(v, zero), (n) => large(n)),
   /** A net change in a count: a gain says so */
-  signed: (v: unknown) => orNone(num(v), (n) => measured(`${n > 0 ? "+" : ""}${plain(n)}`)),
+  signed: (v: unknown) => orNone(num(v), (n) => large(n, undefined, Math.round(n) > 0 ? "+" : "")),
+  /** A company's own figure per share: no currency is stored, so none is claimed */
+  perShare: (v: unknown) =>
+    orNone(num(v), (n) =>
+      measured((Math.abs(n) < 0.005 ? 0 : n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })),
+    ),
   price: (v: unknown) => orNone(num(v), (n) => measured(formatCurrency(n))),
   date: (v: unknown) => {
     const text = words(v)
@@ -85,7 +99,7 @@ export function Figures({ rows }: { rows: [label: ReactNode, value: ReactNode][]
       {rows.map(([label, value], i) => (
         <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-4">
           <dt className="text-sm text-muted">{label}</dt>
-          <dd className="min-w-0 text-base">{value}</dd>
+          <dd className="min-w-0 text-base wrap-anywhere">{value}</dd>
         </div>
       ))}
     </dl>

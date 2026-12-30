@@ -2,8 +2,8 @@
 
 /**
  * The figures of each block, by inventory id. Each entry reads only its own block's
- * fields, so a block can be drawn anywhere (T-43). Evidence that T-42 will show in
- * tables and charts is only counted here.
+ * fields, so a block can be drawn anywhere (T-43). Stored evidence is drawn by the
+ * tables, charts and lists under evidence/.
  */
 import type { ReactNode } from "react"
 import { z } from "zod"
@@ -14,16 +14,20 @@ import { Breakdown, RecommendationCard } from "@/components/features/stocks/reco
 import { SignalText } from "@/components/features/stocks/signal-text"
 import { English, Ltr, Original, OriginalMark, Term } from "@/components/ui/bidi"
 import { formatPercent } from "@/lib/format"
-import { FIELDS, WORDS } from "@/lib/i18n/blocks"
+import { EVIDENCE, FIELDS, WORDS } from "@/lib/i18n/blocks"
 import { he } from "@/lib/i18n/he"
 import { valuationFit } from "@/lib/valuation"
 import { ContributionSchema, ValuationResultSchema } from "@/types/api"
 
+import { Documents, Estimates, Headlines, Holders, InsiderTrades, OwnershipTrend, Quarters } from "./evidence/lists"
+import { YearSeries } from "./evidence/series"
 import { at, Figures, none, num, record, rowsAt, show, words, type Result } from "./values"
 
 interface Context {
   result: Result
   symbol: string
+  /** The block's own title, which names its tables */
+  title: string
 }
 
 interface Entry {
@@ -52,34 +56,6 @@ function filled(result: Result, path: string, fields: string[]): Result[] {
   return rowsAt(result, path).filter((row) => fields.some((f) => num(row[f]) !== null || words(row[f]) !== null))
 }
 
-/** How many years hold this block's figures, and which. */
-function years(result: Result, fields: string[]): ReactNode {
-  const stored = filled(result, "evidence.years", fields)
-  const labels = stored.map((row) => words(row.year)).filter((y): y is string => y !== null).sort()
-  return (
-    <Figures
-      rows={[
-        [
-          FIELDS.years,
-          <>
-            {show.number(stored.length)}
-            {labels.length > 1 && (
-              <span className="text-sm text-ink-2">
-                {" "}
-                (<Ltr className="font-mono">{labels[0]}</Ltr> {WORDS.to}{" "}
-                <Ltr className="font-mono">{labels.at(-1)}</Ltr>)
-              </span>
-            )}
-          </>,
-        ],
-      ]}
-    />
-  )
-}
-
-const newest = (rows: Result[]) =>
-  rows.map((row) => words(row.date)).filter((d): d is string => d !== null).sort().at(-1)
-
 function Chips({ items }: { items: unknown }) {
   const list = Array.isArray(items) ? items.map(words).filter((w): w is string => w !== null) : null
   if (!list) return none()
@@ -95,8 +71,12 @@ function Chips({ items }: { items: unknown }) {
   )
 }
 
+function Note({ text }: { text?: string }) {
+  return text ? <p className="text-xs text-muted">{text}</p> : null
+}
+
 /** The model's own figures. When the model doesn't fit they stay closed, with a caution. */
-function Valuation({ result, rows }: { result: Result; rows: [ReactNode, ReactNode][] }) {
+function Valuation({ result, rows, note }: { result: Result; rows: [ReactNode, ReactNode][]; note?: string }) {
   const parsed = ValuationResultSchema.safeParse(result)
   const fit = parsed.success ? valuationFit(parsed.data) : "fits"
   if (fit === "unfit") {
@@ -107,6 +87,7 @@ function Valuation({ result, rows }: { result: Result; rows: [ReactNode, ReactNo
           <summary className={RAW_SUMMARY}>{he.detail.showRaw}</summary>
           <div className="space-y-2">
             <Figures rows={rows} />
+            <Note text={note} />
             <RawCaution />
           </div>
         </details>
@@ -116,6 +97,7 @@ function Valuation({ result, rows }: { result: Result; rows: [ReactNode, ReactNo
   return (
     <div className="space-y-2">
       <Figures rows={rows} />
+      <Note text={note} />
       {fit === "weak-fit" && <p className="text-sm text-ink-2">{he.detail.weakFit}</p>}
     </div>
   )
@@ -146,7 +128,7 @@ function Factors({ result }: { result: Result }) {
     <ul className="space-y-1">
       {factors.map((f, i) => (
         <li key={i} className="flex flex-wrap items-baseline gap-x-3">
-          <span className="text-sm">{he.names.factor(words(f.name) ?? "")}</span>
+          <span className="min-w-0 text-sm wrap-anywhere">{he.names.factor(words(f.name) ?? "")}</span>
           <span className="text-sm">
             <SignalText signal={words(f.signal) ?? "missing"} />
           </span>
@@ -202,7 +184,7 @@ export function Lessons({ result }: { result: Result }) {
               {alpha !== null && benchmark && (
                 <>
                   , <Term name="alpha" /> <Ltr className="font-mono">{formatPercent(alpha * 100)}</Ltr> {he.detail.versus}{" "}
-                  <Term name="benchmark" /> <English>{benchmark}</English>
+                  <Term name="benchmark" /> <English className="wrap-anywhere">{benchmark}</English>
                 </>
               )}
               {typeof lesson.hit === "boolean" && <>, {lesson.hit ? he.outcomes.hit : he.outcomes.miss}</>}
@@ -313,14 +295,62 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     draw: ({ result }) => <Figures rows={[[<><Term name="freeCashFlow" />, <Term name="cagr" /></>, show.change(result.fcf_cagr)]]} />,
   },
   "financial_history.income_statement": {
-    draw: ({ result }) => years(result, ["revenue", "gross_profit", "net_income", "ebitda"]),
+    wide: true,
+    draw: ({ result, title }) => (
+      <YearSeries
+        result={result}
+        title={title}
+        measures={[
+        { key: "revenue", name: FIELDS.revenue, kind: "money", scale: "money" },
+        { key: "gross_profit", name: FIELDS.grossProfit, kind: "money", scale: "money" },
+        { key: "net_income", name: FIELDS.netIncome, kind: "money", scale: "money" },
+        { key: "ebitda", name: FIELDS.ebitda, kind: "money", scale: "money" },
+        ]}
+      />
+    ),
   },
-  "financial_history.balance_sheet": { draw: ({ result }) => years(result, ["total_debt", "cash", "equity"]) },
+  "financial_history.balance_sheet": {
+    wide: true,
+    draw: ({ result, title }) => (
+      <YearSeries
+        result={result}
+        title={title}
+        measures={[
+        { key: "total_debt", name: FIELDS.debt, kind: "money", scale: "money" },
+        { key: "cash", name: FIELDS.cash, kind: "money", scale: "money" },
+        { key: "equity", name: FIELDS.equity, kind: "money", scale: "money" },
+        ]}
+      />
+    ),
+  },
   "financial_history.cash_flows": {
-    draw: ({ result }) => years(result, ["operating_cash_flow", "capex", "free_cash_flow"]),
+    wide: true,
+    draw: ({ result, title }) => (
+      <YearSeries
+        result={result}
+        title={title}
+        measures={[
+        { key: "operating_cash_flow", name: FIELDS.operating, kind: "money", scale: "money" },
+        { key: "capex", name: FIELDS.capex, kind: "money", scale: "money" },
+        { key: "free_cash_flow", name: FIELDS.freeCash, term: "freeCashFlow", kind: "money", scale: "money" },
+        ]}
+      />
+    ),
   },
   "financial_history.margins": {
-    draw: ({ result }) => years(result, ["gross_margin", "net_margin", "operating_margin", "return_on_equity"]),
+    wide: true,
+    draw: ({ result, title }) => (
+      <YearSeries
+        result={result}
+        title={title}
+        measures={[
+        { key: "gross_margin", name: FIELDS.grossMargin, kind: "share", scale: "margin" },
+        { key: "operating_margin", name: FIELDS.operatingMargin, kind: "share", scale: "margin" },
+        { key: "net_margin", name: FIELDS.netMargin, kind: "share", scale: "margin" },
+        { key: "return_on_equity", name: FIELDS.roe, kind: "share", scale: "return" },
+        ]}
+      />
+    ),
   },
   "fundamentals.factors": { by: "system", draw: ({ result }) => <Factors result={result} /> },
   "fundamentals.vote": {
@@ -356,31 +386,26 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     draw: ({ result }) => <Figures rows={[[CAGR, show.change(result.net_income_cagr)]]} />,
   },
   "growth.estimates": {
-    draw: ({ result }) => (
-      <Figures
-        rows={[
-          [FIELDS.periods, show.number(filled(result, "evidence.estimates", ["revenue_avg", "eps_avg", "analysts"]).length)],
-          [FIELDS.analysts, show.number(result.analyst_coverage, true)],
-        ]}
-      />
+    draw: ({ result, title }) => (
+      <div className="space-y-2">
+        <Figures rows={[[FIELDS.analysts, show.number(result.analyst_coverage, true)]]} />
+        <Estimates result={result} title={title} />
+      </div>
     ),
   },
   "growth.documents": {
     by: "system",
-    draw: ({ result }) => {
-      const documents = filled(result, "evidence.documents", ["source", "date"])
-      return (
+    draw: ({ result }) => (
+      <div className="space-y-2">
         <Figures
           rows={[
-            [FIELDS.documents, show.number(documents.length)],
-            [FIELDS.source, show.outside(documents[0]?.source)],
-            [FIELDS.date, show.date(documents[0]?.date)],
             [FIELDS.call, show.flag(result.transcript_available)],
             [FIELDS.release, show.flag(result.earnings_release_used)],
           ]}
         />
-      )
-    },
+        <Documents result={result} />
+      </div>
+    ),
   },
   "earnings.beats": {
     draw: ({ result }) => (
@@ -393,13 +418,11 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     ),
   },
   "earnings.surprises": {
-    draw: ({ result }) => (
-      <Figures
-        rows={[
-          [FIELDS.quarters, show.number(filled(result, "evidence.quarters", ["eps_actual", "eps_estimated", "surprise_pct"]).length)],
-          [FIELDS.surprise, show.percent(result.avg_surprise_pct)],
-        ]}
-      />
+    draw: ({ result, title }) => (
+      <div className="space-y-2">
+        <Figures rows={[[FIELDS.surprise, show.percent(result.avg_surprise_pct)]]} />
+        <Quarters result={result} title={title} />
+      </div>
     ),
   },
   "earnings.reaction": {
@@ -436,8 +459,9 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     draw: ({ result }) => (
       <Valuation
         result={result}
+        note={EVIDENCE.intrinsic}
         rows={[
-          [FIELDS.intrinsic, show.money(result.avg_intrinsic_value, true)],
+          [FIELDS.intrinsic, show.amount(result.avg_intrinsic_value, true)],
           [FIELDS.market, show.money(result.market_cap, true)],
         ]}
       />
@@ -447,30 +471,37 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
     draw: ({ result }) => (
       <Valuation
         result={result}
-        rows={(["bear", "base", "bull"] as const).map((k) => [FIELDS[k], show.money(at(result, `dcf.${k}`), true)])}
+        note={EVIDENCE.reported}
+        rows={(["bear", "base", "bull"] as const).map((k) => [FIELDS[k], show.amount(at(result, `dcf.${k}`), true)])}
       />
     ),
   },
   "valuation.methods": {
     draw: ({ result }) => (
-      <Figures
-        rows={[
-          [FIELDS.evEbitda, show.money(result.ev_ebitda_value, true)],
-          [FIELDS.epv, show.money(result.earnings_power_value, true)],
-        ]}
-      />
+      <div className="space-y-2">
+        <Figures
+          rows={[
+            [FIELDS.evEbitda, show.amount(result.ev_ebitda_value, true)],
+            [FIELDS.epv, show.amount(result.earnings_power_value, true)],
+          ]}
+        />
+        <Note text={EVIDENCE.reported} />
+      </div>
     ),
   },
   "valuation.assumptions": {
     draw: ({ result }) => (
-      <Figures
+      <div className="space-y-2">
+        <Figures
         rows={[
           [FIELDS.growthSource, show.word(result.growth_source, lookup(WORDS.growthSources))],
           [FIELDS.discount, show.share(result.discount_rate, true)],
-          [FIELDS.cashFlow, show.money(at(result, "evidence.cash_flow"))],
+          [FIELDS.cashFlow, show.amount(at(result, "evidence.cash_flow"))],
           [FIELDS.cashFlowSource, show.word(at(result, "evidence.cash_flow_source"), lookup(WORDS.cashFlowSources))],
         ]}
       />
+        <Note text={EVIDENCE.reported} />
+      </div>
     ),
   },
   "valuation.model_fit": {
@@ -558,32 +589,8 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
   "technicals.strategies": { draw: ({ result }) => <Strategies result={result} /> },
   "sentiment.insiders": DETAIL("insider"),
   "sentiment.news": DETAIL("news"),
-  "sentiment.headlines": {
-    draw: ({ result }) => {
-      const headlines = filled(result, "evidence.headlines", ["title", "publisher", "date", "link"])
-      return (
-        <Figures
-          rows={[
-            [FIELDS.headlines, show.number(headlines.length)],
-            [FIELDS.latest, show.date(newest(headlines))],
-          ]}
-        />
-      )
-    },
-  },
-  "sentiment.insider_trades": {
-    draw: ({ result }) => {
-      const trades = filled(result, "evidence.insider_trades", ["name", "side", "shares", "value"])
-      return (
-        <Figures
-          rows={[
-            [FIELDS.trades, show.number(trades.length)],
-            [FIELDS.latest, show.date(newest(trades))],
-          ]}
-        />
-      )
-    },
-  },
+  "sentiment.headlines": { by: "provider", draw: ({ result }) => <Headlines result={result} /> },
+  "sentiment.insider_trades": { by: "provider", draw: ({ result }) => <InsiderTrades result={result} /> },
   "institutional.direction": {
     draw: ({ result }) => (
       <Figures rows={[[FIELDS.direction, show.word(result.direction, lookup(WORDS.directions))]]} />
@@ -600,24 +607,8 @@ export const BLOCK_FIGURES: Readonly<Record<string, Entry | undefined>> = {
       />
     ),
   },
-  "institutional.holders": {
-    draw: ({ result }) => (
-      <Figures rows={[[FIELDS.holders, show.number(filled(result, "evidence.holders", ["name", "shares"]).length)]]} />
-    ),
-  },
-  "institutional.ownership_trend": {
-    draw: ({ result }) => {
-      const rows = filled(result, "evidence.ownership_trend", ["investor", "shares", "change"])
-      return (
-        <Figures
-          rows={[
-            [FIELDS.filings, show.number(rows.length)],
-            [FIELDS.latest, show.date(newest(rows))],
-          ]}
-        />
-      )
-    },
-  },
+  "institutional.holders": { by: "provider", draw: ({ result }) => <Holders result={result} /> },
+  "institutional.ownership_trend": { by: "provider", draw: ({ result }) => <OwnershipTrend result={result} /> },
   "earnings.next_report": {
     draw: ({ result }) => <Figures rows={[[FIELDS.nextReport, show.date(result.next_earnings)]]} />,
   },
