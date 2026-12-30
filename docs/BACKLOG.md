@@ -1187,7 +1187,7 @@ The rules under T-44 hold here too.
 
 ### T-63 · A sector for every stock, with a correction the user owns
 - type: story
-- status: todo
+- status: in-review
 - owner: agent-backend
 - area: backend
 - priority: P2
@@ -1200,14 +1200,14 @@ The rules under T-44 hold here too.
 - design: `docs/adr/0001-information-site-data.md` section 3 (table, endpoints, privacy); `docs/adr/0002-home-and-sector-reads.md` section 5 (migration, leaving the list)
 - goal: every stock has one place in the site's order, and a wrong label can be put right for good
 - acceptance:
-  - [ ] The table and the endpoints of ADR-0001 section 3 exist, with an additive migration that also downgrades: `0014`, after `0013`
-  - [ ] The effective sector, first match wins: `fund` when the stock is stored as a fund; the user's sector; the provider's, when it is one of the 11 names below without regard to case; `unclassified`
-  - [ ] The provider's sector and industry are always returned as they came, beside the correction and a flag that says whether there is one. A name outside the 11 is `unclassified` and stays visible
-  - [ ] Given a correction, when the agents run again, also with `--force`, then the correction holds and the provider's label is the new one
-  - [ ] Given a correction, then `cash_flow_dcf_fits`, the multiple and every agent's result are unchanged, and a test fails if an agent, a provider or `domain/valuation.py` reads the table
-  - [ ] A correction can hold a sector, a niche or both. A fund takes a niche only. Removing it returns to the provider's label
-  - [ ] Given a corrected stock that leaves the watchlist, then its row stays, `GET /classifications` leaves it out, and the correction applies again once the stock is back
-  - [ ] No symbol, sector or niche of the user is in a migration, a seed, a log line or the repo
+  - [x] The table and the endpoints of ADR-0001 section 3 exist, with an additive migration that also downgrades: `0014`, after `0013`
+  - [x] The effective sector, first match wins: `fund` when the stock is stored as a fund; the user's sector; the provider's, when it is one of the 11 names below without regard to case; `unclassified`
+  - [x] The provider's sector and industry are always returned as they came, beside the correction and a flag that says whether there is one. A name outside the 11 is `unclassified` and stays visible
+  - [x] Given a correction, when the agents run again, also with `--force`, then the correction holds and the provider's label is the new one
+  - [x] Given a correction, then `cash_flow_dcf_fits`, the multiple and every agent's result are unchanged, and a test fails if an agent, a provider or `domain/valuation.py` reads the table
+  - [x] A correction can hold a sector, a niche or both. A fund takes a niche only. Removing it returns to the provider's label
+  - [x] Given a corrected stock that leaves the watchlist, then its row stays, `GET /classifications` leaves it out, and the correction applies again once the stock is back
+  - [x] No symbol, sector or niche of the user is in a migration, a seed, a log line or the repo
 - the 11 sectors (key, name from the provider, Hebrew):
 
 | Key | Provider | Hebrew |
@@ -1229,6 +1229,8 @@ The rules under T-44 hold here too.
 - failure case: an unknown sector, a sector for a fund, an empty correction, or a niche over 40 characters, with a line break or a control character → 422 and nothing changes; a stock that isn't watched → 404; removing a correction that doesn't exist → 204
 - out of scope: feeding the correction to the valuation → `FUTURE_IMPROVEMENTS.md` (needs an eval report); several niches for one stock → not planned
 - verify by: API tests for every rule and refusal and for a missing API key; a table test of the 11 names, `"Unknown"` and an unfamiliar name; a pipeline run with a correction in place; the Postgres migration test up and down
+- log:
+  - 2026-12-30 agent-backend: branch feat/T-63-sectors, not pushed; migration `0014` tried up and down on a throwaway Postgres; the request logs mask the symbol of a classification path
 
 ### T-64 · The list of sectors
 - type: story

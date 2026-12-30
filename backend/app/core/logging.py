@@ -40,6 +40,21 @@ _QUIET_LOGGERS = ("httpx", "httpcore", "httpx2", "httpcore2", "urllib3")
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 
+# Which stock the user corrected is private: its symbol stays out of the request logs
+_CLASSIFICATION_PATH = re.compile(r"(/symbols/)[^/?]+(/classification)")
+
+
+def loggable_path(path: str) -> str:
+    return _CLASSIFICATION_PATH.sub(r"\1{symbol}\2", path)
+
+
+def _mask_access_path(record: logging.LogRecord) -> bool:
+    """uvicorn's access line: (client, method, path with query, http version, status)."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(loggable_path(a) if isinstance(a, str) else a for a in record.args)
+    return True
+
+
 def scrub(text: str) -> str:
     return _SECRET_IN_TEXT.sub(lambda m: f"{m.group(1)}={REDACTED}", text)
 
@@ -138,3 +153,4 @@ def configure_logging(fmt: str = "text", level: str = "INFO") -> None:
         uvicorn_logger = logging.getLogger(name)
         uvicorn_logger.handlers.clear()
         uvicorn_logger.propagate = True
+    logging.getLogger("uvicorn.access").addFilter(_mask_access_path)

@@ -161,6 +161,7 @@ Revisit once sections 1–4 are done. Priorities are relative within this sectio
 - [ ] Personality agents (Warren Buffett, Charlie Munger style) using ai-hedge-fund patterns [PRIORITY: LOW]
 - [ ] Testable assumptions proposed by the model from a fixed list of metrics, beside the ones code writes (T-34), with an eval report [PRIORITY: LOW]
 - [ ] Hit rate per analyst agent in its own prompt ("your bullish calls on this symbol were right 3/7 times") — measure with the outcome suite first [PRIORITY: LOW]
+- [ ] Valuation: use the user's sector correction (T-63, today display only) for the multiple and `cash_flow_dcf_fits`; needs an eval report and a `valid_from` date on the correction (ADR-0001 §3) [PRIORITY: LOW]
 - [ ] Valuation: analyst forward estimates next to the revenue history; risk-free rate from the 10-year Treasury instead of a constant [PRIORITY: LOW]
 
 ### Data
