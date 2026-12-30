@@ -782,7 +782,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-43 · "Add to the regular page"
 - type: story
-- status: todo
+- status: in-review
 - owner: agent-frontend
 - area: frontend, backend
 - priority: P1
@@ -799,6 +799,8 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - failure case: saving fails → the block returns to its former state with a message; a saved block that no longer exists is skipped, and the page still loads
 - out of scope: a layout per stock → `FUTURE_IMPROVEMENTS.md`; blocks with status fetched-not-stored or missing can't be added
 - verify by: API tests for unknown and duplicate ids and for a missing API key; E2E: add, reload, move by keyboard, reset
+- log:
+  - 2026-12-28 agent-backend: PR #157, the backend part, is in review; the frontend part comes after T-41
 
 ## M4 — a home page that says what changed
 

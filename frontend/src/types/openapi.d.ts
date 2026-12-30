@@ -21,6 +21,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/layouts/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Stock Layout */
+        get: operations["get_stock_layout_api_v1_layouts_stock_get"];
+        /** Save Stock Layout */
+        put: operations["save_stock_layout_api_v1_layouts_stock_put"];
+        post?: never;
+        /** Reset Stock Layout */
+        delete: operations["reset_stock_layout_api_v1_layouts_stock_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/llm/calls": {
         parameters: {
             query?: never;
@@ -686,6 +705,11 @@ export interface components {
             /** Weight */
             weight: number;
         };
+        /** ErrorOut */
+        ErrorOut: {
+            /** Detail */
+            detail: string;
+        };
         /**
          * ExplanationsOut
          * @description Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's
@@ -770,6 +794,12 @@ export interface components {
              */
             data_date: string | null;
             /**
+             * Drawing
+             * @description How the regular page draws it. fixed: always there; native: its own form, part of the default layout; card: once added; none: never stored, can't be added
+             * @enum {string}
+             */
+            drawing: "fixed" | "native" | "card" | "none";
+            /**
              * Figures
              * @description Its fields in the agent's stored result (dot paths)
              */
@@ -794,6 +824,11 @@ export interface components {
              * @description The reason in Hebrew
              */
             reason_text: string | null;
+            /**
+             * Sentences
+             * @description The /explanations sentence ids that are this block
+             */
+            sentences: string[];
             /**
              * Status
              * @enum {string}
@@ -960,6 +995,30 @@ export interface components {
             key: string;
             /** Output Tokens */
             output_tokens: number;
+        };
+        /**
+         * LayoutOut
+         * @description The blocks on the regular stock page, in order. Fixed blocks aren't listed.
+         */
+        LayoutOut: {
+            /** Blocks */
+            blocks: string[];
+            /** Is Default */
+            is_default: boolean;
+        };
+        /**
+         * LayoutUpdate
+         * @description The whole new list; each id at most once.
+         */
+        LayoutUpdate: {
+            /**
+             * Blocks
+             * @example [
+             *       "moat.gross_margin",
+             *       "earnings.reaction"
+             *     ]
+             */
+            blocks: string[];
         };
         /** MoverOut */
         MoverOut: {
@@ -1701,6 +1760,86 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgentInfo"][];
                 };
+            };
+        };
+    };
+    get_stock_layout_api_v1_layouts_stock_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutOut"];
+                };
+            };
+        };
+    };
+    save_stock_layout_api_v1_layouts_stock_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutOut"];
+                };
+            };
+            /** @description The body is over 16 KB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The layout can't be saved */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reset_stock_layout_api_v1_layouts_stock_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

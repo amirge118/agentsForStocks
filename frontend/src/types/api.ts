@@ -101,12 +101,23 @@ export const InventoryBlockSchema = z.object({
   reason: MissingReasonSchema.nullable(),
   reason_text: z.string().nullable(),
   data_date: z.string().nullable(),
+  // How the regular page draws it (T-43): fixed = always there; native = its own form, in the
+  // default layout; card = once added; none = never stored, so it can't be added
+  drawing: z.enum(["fixed", "native", "card", "none"]),
+  // The /explanations sentence ids that are this block
+  sentences: z.array(z.string()),
 })
 
 export const InventorySchema = z.object({
   symbol: z.string(),
   run_date: z.string(),
   blocks: z.array(InventoryBlockSchema),
+})
+
+// The blocks on the regular stock page, in order (/layouts/stock); fixed blocks aren't listed
+export const LayoutSchema = z.object({
+  blocks: z.array(z.string()),
+  is_default: z.boolean(),
 })
 
 export const RecommendationSchema = z.object({
@@ -476,6 +487,8 @@ export type Question = z.infer<typeof QuestionSchema>
 export type Explanations = z.infer<typeof ExplanationsSchema>
 export type InventoryBlock = z.infer<typeof InventoryBlockSchema>
 export type Inventory = z.infer<typeof InventorySchema>
+export type Layout = z.infer<typeof LayoutSchema>
+export type LayoutUpdate = Schemas["LayoutUpdate"]
 export type AgentInfo = z.infer<typeof AgentInfoSchema>
 export type AgentResult = z.infer<typeof AgentResultSchema>
 export type AgentRun = z.infer<typeof AgentRunSchema>
@@ -524,6 +537,7 @@ export type ContractChecks = [
   Assert<Exact<Explanations, Schemas["ExplanationsOut"]>>,
   Assert<Exact<InventoryBlock, Schemas["InventoryBlockOut"]>>,
   Assert<Exact<Inventory, Schemas["InventoryOut"]>>,
+  Assert<Exact<Layout, Schemas["LayoutOut"]>>,
   Assert<Exact<AgentInfo, Schemas["AgentInfo"]>>,
   Assert<Exact<AgentResult, Schemas["AgentResultOut"]>>,
   Assert<Exact<AgentRun, Schemas["AgentRunOut"]>>,

@@ -69,6 +69,8 @@ async def test_every_block_with_its_status_and_date(api, session_factory) -> Non
         "reason": None,
         "reason_text": None,
         "data_date": "2026-10-30",
+        "drawing": "native",
+        "sentences": ["business.gross_margin"],
     }
     assert found["earnings.reaction"]["status"] == "stored_not_shown"
     assert found["risk.risk_factors"]["status"] == "fetched_not_stored"
