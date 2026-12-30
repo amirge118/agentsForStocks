@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 from app.api.auth import require_api_key
 from app.api.v1.endpoints import (
     agents,
+    classifications,
     home,
     layouts,
     llm,
@@ -28,3 +29,4 @@ api_router.include_router(outcomes.router)
 api_router.include_router(portfolio.router)
 api_router.include_router(layouts.router)
 api_router.include_router(home.router)
+api_router.include_router(classifications.router)

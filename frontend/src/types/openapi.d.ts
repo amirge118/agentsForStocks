@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/classifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Classifications */
+        get: operations["list_classifications_api_v1_classifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/home": {
         parameters: {
             query?: never;
@@ -298,6 +315,24 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/symbols/{symbol}/classification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Classification */
+        put: operations["save_classification_api_v1_symbols__symbol__classification_put"];
+        post?: never;
+        /** Remove Classification */
+        delete: operations["remove_classification_api_v1_symbols__symbol__classification_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -673,6 +708,79 @@ export interface components {
             score_action: "BUY" | "SELL" | "HOLD";
             /** Text */
             text: string;
+        };
+        /**
+         * ClassificationOut
+         * @description Where one stock belongs: the user's correction beside the provider's label.
+         */
+        ClassificationOut: {
+            /**
+             * Corrected
+             * @description The user has a correction for this stock
+             */
+            corrected: boolean;
+            /**
+             * Niche
+             * @description The user's free text; show it as plain text
+             */
+            niche: string | null;
+            /**
+             * Provider Industry
+             * @description Provider text; None when it gave none
+             */
+            provider_industry: string | null;
+            /**
+             * Provider Sector
+             * @description Provider text; None when it gave none
+             */
+            provider_sector: string | null;
+            /**
+             * Sector
+             * @description The one the site uses: fund, the user's, the provider's, unclassified
+             */
+            sector: ("technology" | "healthcare" | "financial_services" | "consumer_cyclical" | "consumer_defensive" | "communication_services" | "industrials" | "energy" | "utilities" | "real_estate" | "basic_materials") | ("fund" | "unclassified");
+            /**
+             * Sector Label
+             * @description Hebrew
+             */
+            sector_label: string;
+            /** Symbol */
+            symbol: string;
+            /**
+             * User Sector
+             * @description None: the user set no sector
+             */
+            user_sector: ("technology" | "healthcare" | "financial_services" | "consumer_cyclical" | "consumer_defensive" | "communication_services" | "industrials" | "energy" | "utilities" | "real_estate" | "basic_materials") | null;
+        };
+        /**
+         * ClassificationUpdate
+         * @description The whole correction: a field left out or null is removed. Give at least one.
+         */
+        ClassificationUpdate: {
+            /**
+             * Niche
+             * @description One line, at most 40 characters after trimming
+             * @example Streaming
+             */
+            niche?: string | null;
+            /**
+             * Sector
+             * @example communication_services
+             */
+            sector?: ("technology" | "healthcare" | "financial_services" | "consumer_cyclical" | "consumer_defensive" | "communication_services" | "industrials" | "energy" | "utilities" | "real_estate" | "basic_materials") | null;
+        };
+        /** ClassificationsOut */
+        ClassificationsOut: {
+            /**
+             * Sectors
+             * @description All 13, in the site's order
+             */
+            sectors: components["schemas"]["SectorOut"][];
+            /**
+             * Stocks
+             * @description Watched stocks, in the list's order
+             */
+            stocks: components["schemas"]["ClassificationOut"][];
         };
         /** ComplianceFindingView */
         ComplianceFindingView: {
@@ -1518,6 +1626,16 @@ export interface components {
              */
             together: components["schemas"]["PairOut"][];
         };
+        /** SectorOut */
+        SectorOut: {
+            /** Key */
+            key: ("technology" | "healthcare" | "financial_services" | "consumer_cyclical" | "consumer_defensive" | "communication_services" | "industrials" | "energy" | "utilities" | "real_estate" | "basic_materials") | ("fund" | "unclassified");
+            /**
+             * Label
+             * @description Hebrew
+             */
+            label: string;
+        };
         /** SectorShareOut */
         SectorShareOut: {
             /**
@@ -1867,6 +1985,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentInfo"][];
+                };
+            };
+        };
+    };
+    list_classifications_api_v1_classifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificationsOut"];
                 };
             };
         };
@@ -2432,6 +2570,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SymbolOverview"][];
+                };
+            };
+        };
+    };
+    save_classification_api_v1_symbols__symbol__classification_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ticker, e.g. AAPL or BRK.B */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificationOut"];
+                };
+            };
+            /** @description Not on the watchlist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The body is over 4 KB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The correction can't be saved */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description The database refused the write */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    remove_classification_api_v1_symbols__symbol__classification_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ticker, e.g. AAPL or BRK.B */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not on the watchlist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database refused the write */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

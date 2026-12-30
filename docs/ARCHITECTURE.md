@@ -348,6 +348,11 @@ erDiagram
         string page PK
         json blocks
     }
+    symbol_classifications {
+        string symbol PK
+        string sector
+        string niche
+    }
     claims {
         string id PK
         string symbol
@@ -384,6 +389,7 @@ erDiagram
 | `sector_targets` | יעד אחוז לכל סקטור | `sector` | API portfolio | לצמיתות | `0011` |
 | `claims` | הנחה אחת שאפשר לבדוק מאחורי תוצאה. נכתבת פעם אחת ומוכרעת פעם אחת | `uq_claim_symbol_agent_type_date` | `AgentRunner` אחרי שמירת התוצאה (`ClaimRepository.add`), והכרעה ב-`resolve` (T-46) | לצמיתות | `0012` |
 | `page_layouts` | סדר הבלוקים של הדף הרגיל (T-43). אין שורה: ברירת המחדל מהקוד (`domain/inventory/layout.py`) | `page` | API layouts (upsert, הכתיבה האחרונה קובעת) | עד `DELETE` | `0013` |
+| `symbol_classifications` | תיקוני סקטור ונישה של המשתמש, לתצוגה בלבד: אף סוכן, ספק או חישוב שווי לא קורא אותם (T-63). אין שורה: תווית הספק. מניה שיצאה מהרשימה שומרת את התיקון | `symbol` | API classifications (upsert, הכתיבה האחרונה קובעת) | עד `DELETE` | `0014` |
 
 ב-Postgres, triggers מהמיגרציה `0012` חוסמים כל מחיקה, `TRUNCATE` וכל עדכון ב-`claims`, חוץ ממעבר אחד מ-`open` לסטטוס סופי שנוגע רק בעמודות ההכרעה. טבלאות שנבנות ב-`create_all` (בדיקות) הן בלי ה-triggers. כללי הכתיבה נמצאים ב-[ADR-0001](adr/0001-information-site-data.md) סעיף 1.
 
@@ -413,6 +419,7 @@ erDiagram
 | `daily_closes`, `provider_calls`, `job_runs`, `llm_replies` | עקיף בלבד (`/health`, חישובי פורטפוליו) | אין |
 | `claims` | אין עדיין (T-46) | אין |
 | `page_layouts` | `GET /layouts/stock`, `/symbols/{s}/inventory` | `PUT`, `DELETE /layouts/stock` |
+| `symbol_classifications` | `GET /classifications` | `PUT`, `DELETE /symbols/{s}/classification` |
 
 ### 7.4 טבלאות מתוכננות (עוד לא קיימות)
 
@@ -420,7 +427,6 @@ erDiagram
 
 | טבלה | מטרה | מפתח / ייחודיות | נכתבת על ידי | קריאה ב-API | כתיבה ב-API | משימה |
 |---|---|---|---|---|---|---|
-| `symbol_classifications` | תיקוני סקטור ונישה של המשתמש, לתצוגה בלבד | `symbol` | API | `GET /classifications` | `PUT`, `DELETE /symbols/{s}/classification` | T-45 |
 | `experiments` | רישום ניסוי מראש ותוצאת התקופה השמורה, שנפתחת פעם אחת (trigger ב-Postgres) | `id` | פקודת CLI | מספר הקריאות בלבד עד הפתיחה | אין | T-47 |
 
 כללי הגישה זהים לשאר הטבלאות: כל נתיב דורש `X-API-Key`, ואין RLS (סעיף 7.3).
@@ -441,7 +447,7 @@ erDiagram
 - **מועד הדוח הבא:** מתרענן כשתוצאת `earnings` ממוחזרת, מנתונים שכבר נמצאים במטמון (T-74).
 - **ראיות הערכת השווי:** נוספים מטבע הדוחות ומטבע שווי השוק (T-72), תווית הסקטור, הענף והמכפיל (T-75). כשהמטבעות שונים, לא נשמר שום שווי שחושב מהדוחות.
 
-הטבלה `symbol_classifications` (סעיף 7.4) נוספת במיגרציה `0014`. תיקון של מניה שיצאה מרשימת המעקב נשאר שמור, ומוחל שוב כשהיא חוזרת.
+הטבלה `symbol_classifications` (סעיף 7.2) נוספה במיגרציה `0014`. תיקון של מניה שיצאה מרשימת המעקב נשאר שמור, ומוחל שוב כשהיא חוזרת.
 
 ---
 
@@ -461,6 +467,9 @@ erDiagram
 | `GET /layouts/stock` | | `LayoutOut {blocks, is_default}` | | `endpoints/layouts.py`, `domain/inventory/layout.py` |
 | `PUT /layouts/stock` | `{blocks}`: עד 100 מזהים, כל אחד פעם אחת, גוף עד 16KB | `LayoutOut` | 413, 422 | `endpoints/layouts.py` |
 | `DELETE /layouts/stock` | | 204 | | `endpoints/layouts.py` |
+| `GET /classifications` | | `ClassificationsOut {sectors, stocks}`: כל מניה ברשימה עם הסקטור בפועל, התיקון ותווית הספק (T-63) | | `endpoints/classifications.py`, `domain/classification.py` |
+| `PUT /symbols/{symbol}/classification` | `{sector?, niche?}`, לפחות אחד; נישה עד 40 תווים בשורה אחת; גוף עד 4KB | `ClassificationOut` | 404 לא ברשימה, 413, 422, 503 | `endpoints/classifications.py` |
+| `DELETE /symbols/{symbol}/classification` | | 204 | 404, 503 | `endpoints/classifications.py` |
 | `GET /symbols/{symbol}/prices` | `range=1M\|3M\|6M\|1Y` | `PriceHistory` | 502 ספק לא זמין | `endpoints/symbols.py:87-107` |
 | `GET /symbols/{symbol}/outcomes` | | `SymbolTrackRecord` | | `endpoints/symbols.py:110` |
 | `GET /runs` | `symbol, run_date, status, pipeline_run_id, hide_skipped, limit≤1000` | `AgentRunOut[]` | 422 | `endpoints/runs.py:24-49` |

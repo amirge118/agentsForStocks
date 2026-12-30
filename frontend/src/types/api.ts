@@ -150,6 +150,40 @@ export const LayoutSchema = z.object({
   is_default: z.boolean(),
 })
 
+// Where each watched stock belongs (/classifications): the effective sector, the user's
+// correction and the provider's label beside it. `niche` is the user's free text
+export const SectorKeySchema = z.enum([
+  "technology",
+  "healthcare",
+  "financial_services",
+  "consumer_cyclical",
+  "consumer_defensive",
+  "communication_services",
+  "industrials",
+  "energy",
+  "utilities",
+  "real_estate",
+  "basic_materials",
+])
+
+export const EffectiveSectorSchema = z.enum([...SectorKeySchema.options, "fund", "unclassified"])
+
+export const ClassificationSchema = z.object({
+  symbol: z.string(),
+  sector: EffectiveSectorSchema,
+  sector_label: z.string(),
+  user_sector: SectorKeySchema.nullable(),
+  niche: z.string().nullable(),
+  provider_sector: z.string().nullable(),
+  provider_industry: z.string().nullable(),
+  corrected: z.boolean(),
+})
+
+export const ClassificationsSchema = z.object({
+  sectors: z.array(z.object({ key: EffectiveSectorSchema, label: z.string() })),
+  stocks: z.array(ClassificationSchema),
+})
+
 export const RecommendationSchema = z.object({
   symbol: z.string().min(1).max(10),
   run_date: z.string(),
@@ -521,6 +555,11 @@ export type InventoryBlock = z.infer<typeof InventoryBlockSchema>
 export type Inventory = z.infer<typeof InventorySchema>
 export type Layout = z.infer<typeof LayoutSchema>
 export type LayoutUpdate = Schemas["LayoutUpdate"]
+export type SectorKey = z.infer<typeof SectorKeySchema>
+export type EffectiveSector = z.infer<typeof EffectiveSectorSchema>
+export type Classification = z.infer<typeof ClassificationSchema>
+export type Classifications = z.infer<typeof ClassificationsSchema>
+export type ClassificationUpdate = Schemas["ClassificationUpdate"]
 export type AgentInfo = z.infer<typeof AgentInfoSchema>
 export type AgentResult = z.infer<typeof AgentResultSchema>
 export type AgentRun = z.infer<typeof AgentRunSchema>
@@ -572,6 +611,8 @@ export type ContractChecks = [
   Assert<Exact<InventoryBlock, Schemas["InventoryBlockOut"]>>,
   Assert<Exact<Inventory, Schemas["InventoryOut"]>>,
   Assert<Exact<Layout, Schemas["LayoutOut"]>>,
+  Assert<Exact<Classification, Schemas["ClassificationOut"]>>,
+  Assert<Exact<Classifications, Schemas["ClassificationsOut"]>>,
   Assert<Exact<AgentInfo, Schemas["AgentInfo"]>>,
   Assert<Exact<AgentResult, Schemas["AgentResultOut"]>>,
   Assert<Exact<AgentRun, Schemas["AgentRunOut"]>>,

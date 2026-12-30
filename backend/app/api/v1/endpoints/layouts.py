@@ -6,16 +6,11 @@ Saved layout of the regular stock page (ADR-0001 §2), the same for every symbol
 """
 
 import logging
-from collections.abc import Callable, Coroutine
-from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.requests import ClientDisconnect
 
+from app.api.bounded import bounded_route
 from app.api.deps import get_session
 from app.domain.inventory.layout import STOCK_PAGE, Layout, read_layout, write_error
 from app.repositories.page_layouts import PageLayoutRepository
@@ -28,36 +23,9 @@ MAX_BODY_BYTES = 16 * 1024
 _BAD_BODY = "Expected {blocks: [...]}: at most 100 block ids of at most 64 characters"
 
 
-class _BoundedRoute(APIRoute):
-    """Stops reading a body over the limit, and answers a bad one without echoing it."""
-
-    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        handler = super().get_route_handler()
-
-        async def bounded(request: Request) -> Response:
-            body = bytearray()
-            try:
-                async for chunk in request.stream():
-                    body += chunk
-                    if len(body) > MAX_BODY_BYTES:
-                        return JSONResponse(
-                            {"detail": "The request body is too large"},
-                            status.HTTP_413_CONTENT_TOO_LARGE,
-                        )
-            except ClientDisconnect:  # gone mid-body: not an error of ours
-                return JSONResponse(
-                    {"detail": "The request body didn't arrive"}, status.HTTP_400_BAD_REQUEST
-                )
-            request._body = bytes(body)  # the stream is read once: keep it for the handler
-            try:
-                return await handler(request)
-            except RequestValidationError:
-                return JSONResponse({"detail": _BAD_BODY}, status.HTTP_422_UNPROCESSABLE_CONTENT)
-
-        return bounded
-
-
-router = APIRouter(prefix="/layouts", tags=["layouts"], route_class=_BoundedRoute)
+router = APIRouter(
+    prefix="/layouts", tags=["layouts"], route_class=bounded_route(MAX_BODY_BYTES, _BAD_BODY)
+)
 
 
 async def stock_layout(session: AsyncSession) -> Layout:

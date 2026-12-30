@@ -424,6 +424,203 @@
         "title": "CallExplanation",
         "type": "object"
       },
+      "ClassificationOut": {
+        "description": "Where one stock belongs: the user's correction beside the provider's label.",
+        "properties": {
+          "corrected": {
+            "description": "The user has a correction for this stock",
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "niche": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's free text; show it as plain text",
+            "title": "Niche"
+          },
+          "provider_industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider text; None when it gave none",
+            "title": "Provider Industry"
+          },
+          "provider_sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider text; None when it gave none",
+            "title": "Provider Sector"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "enum": [
+                  "technology",
+                  "healthcare",
+                  "financial_services",
+                  "consumer_cyclical",
+                  "consumer_defensive",
+                  "communication_services",
+                  "industrials",
+                  "energy",
+                  "utilities",
+                  "real_estate",
+                  "basic_materials"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "fund",
+                  "unclassified"
+                ],
+                "type": "string"
+              }
+            ],
+            "description": "The one the site uses: fund, the user's, the provider's, unclassified",
+            "title": "Sector"
+          },
+          "sector_label": {
+            "description": "Hebrew",
+            "title": "Sector Label",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "user_sector": {
+            "anyOf": [
+              {
+                "enum": [
+                  "technology",
+                  "healthcare",
+                  "financial_services",
+                  "consumer_cyclical",
+                  "consumer_defensive",
+                  "communication_services",
+                  "industrials",
+                  "energy",
+                  "utilities",
+                  "real_estate",
+                  "basic_materials"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the user set no sector",
+            "title": "User Sector"
+          }
+        },
+        "required": [
+          "symbol",
+          "sector",
+          "sector_label",
+          "user_sector",
+          "niche",
+          "provider_sector",
+          "provider_industry",
+          "corrected"
+        ],
+        "title": "ClassificationOut",
+        "type": "object"
+      },
+      "ClassificationUpdate": {
+        "additionalProperties": false,
+        "description": "The whole correction: a field left out or null is removed. Give at least one.",
+        "properties": {
+          "niche": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One line, at most 40 characters after trimming",
+            "examples": [
+              "Streaming"
+            ],
+            "title": "Niche"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "enum": [
+                  "technology",
+                  "healthcare",
+                  "financial_services",
+                  "consumer_cyclical",
+                  "consumer_defensive",
+                  "communication_services",
+                  "industrials",
+                  "energy",
+                  "utilities",
+                  "real_estate",
+                  "basic_materials"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "communication_services"
+            ],
+            "title": "Sector"
+          }
+        },
+        "title": "ClassificationUpdate",
+        "type": "object"
+      },
+      "ClassificationsOut": {
+        "properties": {
+          "sectors": {
+            "description": "All 13, in the site's order",
+            "items": {
+              "$ref": "#/components/schemas/SectorOut"
+            },
+            "title": "Sectors",
+            "type": "array"
+          },
+          "stocks": {
+            "description": "Watched stocks, in the list's order",
+            "items": {
+              "$ref": "#/components/schemas/ClassificationOut"
+            },
+            "title": "Stocks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sectors",
+          "stocks"
+        ],
+        "title": "ClassificationsOut",
+        "type": "object"
+      },
       "ComplianceFindingView": {
         "properties": {
           "phrase": {
@@ -2621,6 +2818,49 @@
         "title": "RiskOut",
         "type": "object"
       },
+      "SectorOut": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "enum": [
+                  "technology",
+                  "healthcare",
+                  "financial_services",
+                  "consumer_cyclical",
+                  "consumer_defensive",
+                  "communication_services",
+                  "industrials",
+                  "energy",
+                  "utilities",
+                  "real_estate",
+                  "basic_materials"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "fund",
+                  "unclassified"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "description": "Hebrew",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "SectorOut",
+        "type": "object"
+      },
       "SectorShareOut": {
         "properties": {
           "drift": {
@@ -3452,6 +3692,32 @@
         "summary": "List Agents",
         "tags": [
           "agents"
+        ]
+      }
+    },
+    "/api/v1/classifications": {
+      "get": {
+        "operationId": "list_classifications_api_v1_classifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "List Classifications",
+        "tags": [
+          "classifications"
         ]
       }
     },
@@ -4396,6 +4662,155 @@
         "summary": "List Symbols",
         "tags": [
           "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/{symbol}/classification": {
+      "delete": {
+        "operationId": "remove_classification_api_v1_symbols__symbol__classification_delete",
+        "parameters": [
+          {
+            "description": "Ticker, e.g. AAPL or BRK.B",
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "description": "Ticker, e.g. AAPL or BRK.B",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not on the watchlist"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The database refused the write"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Remove Classification",
+        "tags": [
+          "classifications"
+        ]
+      },
+      "put": {
+        "operationId": "save_classification_api_v1_symbols__symbol__classification_put",
+        "parameters": [
+          {
+            "description": "Ticker, e.g. AAPL or BRK.B",
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "description": "Ticker, e.g. AAPL or BRK.B",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClassificationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not on the watchlist"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The body is over 4 KB"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The correction can't be saved"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The database refused the write"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Save Classification",
+        "tags": [
+          "classifications"
         ]
       }
     },

@@ -15,6 +15,7 @@ from pydantic import (
 from app.agents.recommendation import ComplianceView, ContributionView, RecommendationResult
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
+from app.domain.classification import EffectiveSector, SectorKey
 from app.domain.explanations.call import CallExplanation, ReasonCode, explain_call
 from app.domain.explanations.sentence import Sentence, number
 from app.domain.explanations.stock import ReportMissing, StockState
@@ -243,6 +244,46 @@ class LayoutUpdate(BaseModel):
 
     blocks: list[Annotated[str, StringConstraints(max_length=MAX_ID_LENGTH)]] = Field(
         max_length=MAX_BLOCKS, examples=[["moat.gross_margin", "earnings.reaction"]]
+    )
+
+
+class SectorOut(BaseModel):
+    key: EffectiveSector
+    label: str = Field(description="Hebrew")
+
+
+class ClassificationOut(BaseModel):
+    """Where one stock belongs: the user's correction beside the provider's label."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    symbol: str
+    sector: EffectiveSector = Field(
+        description="The one the site uses: fund, the user's, the provider's, unclassified"
+    )
+    sector_label: str = Field(description="Hebrew")
+    user_sector: SectorKey | None = Field(description="None: the user set no sector")
+    niche: str | None = Field(description="The user's free text; show it as plain text")
+    provider_sector: str | None = Field(description="Provider text; None when it gave none")
+    provider_industry: str | None = Field(description="Provider text; None when it gave none")
+    corrected: bool = Field(description="The user has a correction for this stock")
+
+
+class ClassificationsOut(BaseModel):
+    sectors: list[SectorOut] = Field(description="All 13, in the site's order")
+    stocks: list[ClassificationOut] = Field(description="Watched stocks, in the list's order")
+
+
+class ClassificationUpdate(BaseModel):
+    """The whole correction: a field left out or null is removed. Give at least one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sector: SectorKey | None = Field(default=None, examples=["communication_services"])
+    niche: str | None = Field(
+        default=None,
+        description="One line, at most 40 characters after trimming",
+        examples=["Streaming"],
     )
 
 

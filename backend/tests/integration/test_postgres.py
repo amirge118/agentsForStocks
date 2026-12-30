@@ -21,6 +21,7 @@ from app.repositories.agent_results import AgentResultRepository
 from app.repositories.llm_calls import LLMCallRepository
 from app.repositories.page_layouts import PageLayoutRepository
 from app.repositories.provider_calls import ProviderCallRepository
+from app.repositories.symbol_classifications import SymbolClassificationRepository
 from app.repositories.watchlist import WatchlistRepository
 from tests.ci_guard import POSTGRES_SKIP_REASON
 
@@ -34,7 +35,7 @@ pytestmark = [
 D1, D2 = date(2026, 10, 22), date(2026, 10, 23)
 
 
-def _alembic(direction: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def _alembic(direction: str, monkeypatch: pytest.MonkeyPatch, target: str = "base") -> None:
     from app.core import config as config_module
 
     monkeypatch.setattr(config_module.settings, "database_url", POSTGRES_URL)
@@ -46,7 +47,7 @@ def _alembic(direction: str, monkeypatch: pytest.MonkeyPatch) -> None:
     if direction == "upgrade":
         command.upgrade(cfg, "head")
     else:
-        command.downgrade(cfg, "base")
+        command.downgrade(cfg, target)
 
 
 @pytest.fixture
@@ -77,11 +78,12 @@ async def test_migrations_create_the_expected_schema(pg_session_factory) -> None
             "sector_targets",
             "claims",
             "page_layouts",
+            "symbol_classifications",
             "alembic_version",
         }
         assert expected <= set(tables)
         version = (await session.execute(text("select version_num from alembic_version"))).scalar()
-        assert version == "0013"
+        assert version == "0014"
         columns = await conn.run_sync(lambda c: inspect(c).get_columns("llm_calls"))
         assert "provider" in {col["name"] for col in columns}
 
@@ -246,3 +248,33 @@ async def test_latest_for_symbols_on_postgres(pg_session_factory) -> None:
             )
         await session.commit()
         assert await repo.latest_for_symbols(["AAPL", "JPM"]) == {"AAPL": {"moat": (D2, {"n": 2})}}
+
+
+async def test_a_correction_is_replaced_and_removed_on_postgres(pg_session_factory) -> None:
+    for sector, niche in (("energy", "x" * 40), (None, "ענן ותוכנה")):
+        async with pg_session_factory() as session:
+            await SymbolClassificationRepository(session).save("AAPL", sector, niche)
+            await session.commit()
+    async with pg_session_factory() as session:
+        repo = SymbolClassificationRepository(session)
+        row = (await repo.all(["AAPL"]))["AAPL"]
+        assert (row.sector, row.niche) == (None, "ענן ותוכנה")
+        await repo.delete("AAPL")
+        await session.commit()
+    async with pg_session_factory() as session:
+        assert await SymbolClassificationRepository(session).all(["AAPL"]) == {}
+
+
+async def test_revision_0014_goes_down_alone_and_up_again(pg_session_factory, monkeypatch) -> None:
+    """The rollback of this release: 0014 -> 0013 drops its table and nothing else."""
+
+    async def tables() -> set[str]:
+        async with pg_session_factory() as session:
+            conn = await session.connection()
+            return set(await conn.run_sync(lambda c: inspect(c).get_table_names()))
+
+    before = await tables()
+    await asyncio.to_thread(_alembic, "downgrade", monkeypatch, "0013")
+    assert before - await tables() == {"symbol_classifications"}
+    await asyncio.to_thread(_alembic, "upgrade", monkeypatch)
+    assert await tables() == before

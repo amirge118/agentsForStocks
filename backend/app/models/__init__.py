@@ -13,6 +13,7 @@ from app.models.page_layout import PageLayout
 from app.models.portfolio_transaction import PortfolioTransaction
 from app.models.provider_call import ProviderCall
 from app.models.sector_target import SectorTarget
+from app.models.symbol_classification import SymbolClassification
 from app.models.watchlist import WatchlistItem
 
 __all__ = [
@@ -29,5 +30,6 @@ __all__ = [
     "PortfolioTransaction",
     "ProviderCall",
     "SectorTarget",
+    "SymbolClassification",
     "WatchlistItem",
 ]

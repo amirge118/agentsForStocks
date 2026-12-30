@@ -189,3 +189,30 @@ def test_uvicorn_logs_go_through_our_handler() -> None:
         for h in [h for h in root.handlers if getattr(h, "_agents_for_stocks_handler", False)]:
             root.removeHandler(h)
         root.setLevel(saved)
+
+
+@pytest.mark.unit
+def test_the_access_log_drops_the_symbol_of_a_correction() -> None:
+    """A correction is the user's own: which stock has one stays out of the logs."""
+    configure_logging()
+    access = logging.getLogger("uvicorn.access")
+    lines: list[str] = []
+
+    class Keep(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            lines.append(record.getMessage())
+
+    handler, level = Keep(), access.level
+    access.addHandler(handler)
+    access.setLevel(logging.INFO)
+    try:
+        for path in ("/api/v1/symbols/JPM/classification?x=1", "/api/v1/symbols/JPM/prices"):
+            access.info('%s - "%s %s HTTP/%s" %d', "1.2.3.4:5", "PUT", path, "1.1", 200)
+    finally:
+        access.removeHandler(handler)
+        access.setLevel(level)
+
+    assert lines == [
+        '1.2.3.4:5 - "PUT /api/v1/symbols/{symbol}/classification?x=1 HTTP/1.1" 200',
+        '1.2.3.4:5 - "PUT /api/v1/symbols/JPM/prices HTTP/1.1" 200',
+    ]

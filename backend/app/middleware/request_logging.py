@@ -2,7 +2,8 @@
 Request/response logging middleware.
 Logs method, path, status, and duration for every request.
 Request bodies are never logged, so secrets (password, token, secret, api_key,
-authorization) cannot leak; query strings are logged with those keys redacted.
+authorization) cannot leak; query strings are logged with those keys redacted. The
+symbol in a classification path is masked (app/core/logging.py).
 Log level: INFO for 2xx/3xx, WARNING for 4xx, ERROR for 5xx.
 """
 
@@ -13,6 +14,8 @@ from collections.abc import Awaitable, Callable
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
+
+from app.core.logging import loggable_path
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +34,10 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         duration_ms = (time.perf_counter() - start) * 1000
 
+        path = loggable_path(request.url.path)
         context = {
             "method": request.method,
-            "path": request.url.path,
+            "path": path,
             "query": redact_query(dict(request.query_params)),
             "status": response.status_code,
             "duration_ms": round(duration_ms, 1),
@@ -48,7 +52,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             level,
             "HTTP %s %s %d (%.1fms)",
             request.method,
-            request.url.path,
+            path,
             response.status_code,
             duration_ms,
             extra=context,
