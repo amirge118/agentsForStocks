@@ -117,7 +117,11 @@ async def test_statement_sources_that_disagree_keep_no_cash_flow(session_factory
     assert (evidence.cash_flow, evidence.statement_currency) == (None, None)
     assert (evidence.market_currency, evidence.currencies_differ) == ("USD", True)
     assert evidence.cash_flow_source == "owner earnings"
-    assert result.avg_intrinsic_value == 0.0 and llm.calls == []
+    assert result.dcf == {"bear": 0.0, "base": 0.0, "bull": 0.0}
+    assert (result.avg_intrinsic_value, result.margin_of_safety) == (0.0, None)
+    assert (result.ev_ebitda_value, result.earnings_power_value) == (None, None)
+    assert (result.implied_growth, result.signal, result.confidence) == (None, "neutral", 0.0)
+    assert llm.calls == [] and await _claims(session_factory) == []
     assert "different currencies (EUR, USD)" in result.reasoning
 
 
