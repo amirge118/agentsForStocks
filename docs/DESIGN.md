@@ -109,9 +109,9 @@ The mock shows each one at both widths.
 |---|---|---|
 | Normal | Code `rule` | As above |
 | Missing data | A figure is `null`, or a sentence has tone `no_data` | The sentence says "אין נתון" and why. The figure keeps its label and shows "אין נתון" in the sans face. A failed agent: its question says so in one sentence, and the other six render |
-| Valuation doesn't fit | `valuationFit()` is `unfit` | Question 4 says so. The figure reads "המודל לא מתאים". The raw figures sit in a closed disclosure, without gain/loss colour |
+| Valuation doesn't fit | `valuationFit()` is `unfit`, or the reports are in another currency than the market cap (`price.model_unfit` while `valuationFit()` is `no-value`, T-72) | Question 4 says so. The figure reads "המודל לא מתאים". With `unfit`, the raw figures sit in a closed disclosure, without gain/loss colour; for another currency there are none |
 | Valuation, weak fit | `weak-fit` | Figures without colour, plus the weak-fit sentence |
-| Valuation, no value | `no-value` | "אין נתון": no estimate could be calculated. No figure |
+| Valuation, no value | `no-value`, unless the reports are in another currency (above) | "אין נתון": no estimate could be calculated. No figure |
 | Call differs from the rule | Codes `risk_cap`, `model` | Same place, same weight as a normal reason. `model` adds its English reasoning. Question 7 first says that the model, or the risk cap, decided |
 | Too little evidence | Code `thin_evidence` | The reason says so. Question 7 shows no distance |
 | No analysis yet | `/explanations` is 404 | Symbol only, no price. An explanation and the page's one amber button, "הרצת ניתוח". The chart stays. No questions |

@@ -213,6 +213,27 @@ def test_fmp_fields_carry_both_currencies(
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "named", ["latest", "previous", "balance", "cash_flow", "ratios", "metrics"]
+)
+def test_any_used_row_alone_names_the_statement_currency(named: str) -> None:
+    from app.providers.fmp import to_info_fields
+
+    def row(name: str) -> dict:
+        return {"reportedCurrency": "EUR"} if name == named else {}
+
+    info = to_info_fields(
+        profile={"currency": "USD"},
+        ratios=[row("ratios")],
+        metrics=[row("metrics")],
+        income=[row("latest"), row("previous")],
+        balance=[row("balance")],
+        cash_flow=[row("cash_flow")],
+    )
+    assert info["financialCurrency"] == "EUR"
+
+
+@pytest.mark.unit
 async def test_info_fields_fetch_the_six_endpoints_once(make_http) -> None:
     seen: list[str] = []
 

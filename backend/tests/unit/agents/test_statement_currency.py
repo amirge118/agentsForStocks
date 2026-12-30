@@ -126,6 +126,18 @@ async def test_statement_sources_that_disagree_keep_no_cash_flow(session_factory
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(("name", "row"), [("cash_flow", 0), ("income", 0), ("income", -1)])
+async def test_one_used_row_alone_names_the_currency(session_factory, name, row) -> None:
+    fmp = _fmp(None)
+    fmp.data[name] = [dict(r) for r in fmp.data[name]]
+    fmp.data[name][row]["reportedCurrency"] = "EUR"
+    llm = FakeLLM()
+    result = await _run(session_factory, {**INFO, "currency": "USD"}, fmp, llm)
+    assert (result.evidence.statement_currency, result.avg_intrinsic_value) == ("EUR", 0.0)
+    assert llm.calls == []
+
+
+@pytest.mark.unit
 async def test_a_dollar_filer_is_valued_and_prompted_as_before(session_factory) -> None:
     usd = {**INFO, "currency": "USD", "financialCurrency": "USD"}
     with_currency, without = FakeLLM(), FakeLLM()
