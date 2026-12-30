@@ -10,6 +10,7 @@ import {
   AgentRunSchema,
   ExplanationsSchema,
   InventorySchema,
+  LayoutSchema,
   LLMCallSchema,
   LLMProviderSchema,
   LLMUsageReportSchema,
@@ -26,6 +27,8 @@ import {
   type AgentRun,
   type Explanations,
   type Inventory,
+  type Layout,
+  type LayoutUpdate,
   type LLMCall,
   type LLMProvider,
   type LLMUsageReport,
@@ -66,6 +69,13 @@ export interface WatchlistRepository {
   add(symbol: string): Promise<WatchlistItem>
   remove(symbol: string): Promise<void>
   reorder(symbols: string[]): Promise<WatchlistItem[]>
+}
+
+/** The saved layout of the regular stock page, one for every symbol. */
+export interface LayoutRepository {
+  get(): Promise<Layout>
+  save(blocks: string[]): Promise<Layout>
+  reset(): Promise<void>
 }
 
 export interface AgentRepository {
@@ -121,6 +131,12 @@ export const watchlistRepository: WatchlistRepository = {
   add: (symbol) => post("/watchlist", WatchlistItemSchema, { symbol }),
   remove: (symbol) => del(`/watchlist/${encodeURIComponent(symbol)}`, z.undefined()),
   reorder: (symbols) => put("/watchlist/order", z.array(WatchlistItemSchema), { symbols }),
+}
+
+export const layoutRepository: LayoutRepository = {
+  get: () => get("/layouts/stock", LayoutSchema),
+  save: (blocks) => put("/layouts/stock", LayoutSchema, { blocks } satisfies LayoutUpdate),
+  reset: () => del("/layouts/stock", z.undefined()),
 }
 
 export const agentRepository: AgentRepository = {

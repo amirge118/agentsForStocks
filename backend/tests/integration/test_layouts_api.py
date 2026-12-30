@@ -202,7 +202,7 @@ async def test_the_inventory_follows_the_saved_layout(api, session_factory) -> N
     assert await blocks(api) == default
 
 
-@pytest.mark.parametrize("code", ["413", "422"])
+@pytest.mark.parametrize("code", ["400", "413", "422"])
 def test_the_contract_declares_the_errors_as_sent(code) -> None:
     declared = app.openapi()["paths"][URL]["put"]["responses"][code]
     assert declared["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorOut")

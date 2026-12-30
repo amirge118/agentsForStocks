@@ -58,6 +58,7 @@ export async function mockApi(page: Page): Promise<string[]> {
   await page.route(`${API}/symbols/MSFT/inventory`, (route) => json(route, { detail: "No analysis for MSFT yet" }, 404))
   await page.route(`${API}/symbols/MSFT/results**`, (route) => json(route, []))
   await page.route(`${API}/agents`, (route) => json(route, []))
+  await page.route(`${API}/layouts/stock`, (route) => json(route, { blocks: [], is_default: true }))
   // Registered after /runs** so it takes precedence for a run's LLM calls
   await page.route(`${API}/runs/*/llm-calls`, (route) => json(route, llmCalls))
   await page.route(`${API}/llm/usage**`, (route) => json(route, llmUsage))

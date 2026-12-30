@@ -2,15 +2,28 @@
  * The extended page's states, from the backend's own contract file: inventory-contract.json
  * holds invented results and the status the backend gives each block for them.
  */
-import { AgentResultSchema, InventorySchema, type AgentResult, type Inventory, type InventoryBlock } from "@/types/api"
+import {
+  AgentResultSchema,
+  ExplanationsSchema,
+  InventorySchema,
+  type AgentResult,
+  type Explanations,
+  type Inventory,
+  type InventoryBlock,
+} from "@/types/api"
 
 import contract from "./inventory-contract.json"
 
 export type ExtendedState = keyof typeof contract
 export const STATES = Object.keys(contract) as ExtendedState[]
 
-export function inventoryFixture(state: ExtendedState): { inventory: Inventory; results: AgentResult[] } {
+export function inventoryFixture(state: ExtendedState): {
+  inventory: Inventory
+  results: AgentResult[]
+  explanations: Explanations
+} {
   return {
+    explanations: ExplanationsSchema.parse(contract[state].explanations),
     inventory: InventorySchema.parse(contract[state].inventory),
     results: contract[state].results.map((row) => AgentResultSchema.parse(row)),
   }

@@ -143,6 +143,7 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Hebrew shell follow-ups (T-36): in the story, text fading in on scroll is below WCAG contrast until it settles (the axe check runs with reduced motion); at 390px a negative value in the contribution chart sits on the zero line; DESIGN.md section 7 terms beyond the required ten have no English beside them [LOW]
 - [ ] Saved page layout (T-43): a block that later gets its own sentence or drawing joins the default layout, but not a layout already saved, so its sentence stays hidden there until added or reset [PRIORITY: MED]
 - [ ] A layout per stock or per asset kind (T-43: one layout serves every symbol) [PRIORITY: LOW]
+- [ ] The regular page reads the inventory on every visit; with the default layout only arranging needs it, so it could be read when arranging starts (T-43) [PRIORITY: LOW]
 - [ ] Parallel worktrees collide on the e2e port 3100 (hard-coded in `frontend/playwright.config.ts`); read it from an `E2E_PORT` env variable [LOW]
 
 ## 6. Parked — new capabilities (not now)

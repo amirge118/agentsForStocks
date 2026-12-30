@@ -459,7 +459,7 @@ erDiagram
 | `GET /symbols/{symbol}/results` | | `AgentResultOut[]` | 422 | `endpoints/symbols.py:70` |
 | `GET /symbols/{symbol}/inventory` | | `InventoryOut`: כל בלוק מידע עם סטטוס, סיבה ותאריך (T-40) | 404, 422 | `endpoints/symbols.py`, `domain/inventory/` |
 | `GET /layouts/stock` | | `LayoutOut {blocks, is_default}` | | `endpoints/layouts.py`, `domain/inventory/layout.py` |
-| `PUT /layouts/stock` | `{blocks}`: עד 100 מזהים, כל אחד פעם אחת, גוף עד 16KB | `LayoutOut` | 413, 422 | `endpoints/layouts.py` |
+| `PUT /layouts/stock` | `{blocks}`: עד 100 מזהים, כל אחד פעם אחת, גוף עד 16KB | `LayoutOut` | 400, 413, 422 | `endpoints/layouts.py` |
 | `DELETE /layouts/stock` | | 204 | | `endpoints/layouts.py` |
 | `GET /symbols/{symbol}/prices` | `range=1M\|3M\|6M\|1Y` | `PriceHistory` | 502 ספק לא זמין | `endpoints/symbols.py:87-107` |
 | `GET /symbols/{symbol}/outcomes` | | `SymbolTrackRecord` | | `endpoints/symbols.py:110` |

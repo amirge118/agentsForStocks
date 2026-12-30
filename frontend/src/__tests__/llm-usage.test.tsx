@@ -104,6 +104,12 @@ describe("ProviderQuotas", () => {
 })
 
 describe("LLMCallsList", () => {
+  it("drops hidden direction characters from a provider's error", async () => {
+    const failed = { ...llmCall, status: "error" as const, error: "over \u202Equota\u202C" }
+    renderWithProviders(<LLMCallsList runId="r1" />, { llm: llm({ getRunCalls: jest.fn(async () => [failed]) }) })
+    expect((await screen.findByText(/over/)).textContent).toBe("over quota")
+  })
+
   it("shows the prompts sent and the reply", async () => {
     const repo = llm()
     renderWithProviders(<LLMCallsList runId="r1" />, { llm: repo })

@@ -190,7 +190,7 @@ One layout serves every stock. Its source is `GET /api/v1/layouts/stock` (the li
 **Never removed:** sentences no block owns (`price.model_unfit`, `*_not_run`, the distance and analyst sentences of "what would change our mind"), the closed raw figures of a valuation that doesn't fit, the English reasoning under a call the model decided, the list of agents with a negative signal, the seven titles, the chart, the correctness line and the filing news.
 
 **Order within a question**
-- Listed sentence blocks go in list order. Listed cards come under the sentences, full width, in list order among themselves.
+- Listed sentence blocks go in list order. Listed cards come under the sentences, full width, in list order among themselves; in the DOM and on screen they are the question's last part, after "מי אמר את זה".
 - A sentence that no listed block of this question owns (no block, a fixed one, or a block of another question) stays next to the sentence it follows in the API's order: right after the nearest earlier block of this question that is still on the page, or first if there is none.
 - The description, the lesson and the agent rows have fixed places (agent rows are sorted by weight).
 - With the default layout the page looks exactly as it did before T-43.
@@ -201,11 +201,15 @@ One layout serves every stock. Its source is `GET /api/v1/layouts/stock` (the li
 
 **A section** with only cards is still drawn.
 
-**Arranging (regular page):** one button, "סידור הדף", turns arranging on and off (`aria-pressed`). While it is on, each question starts with a list of its listed blocks, each once, under the question the inventory gives it (an agent's row too, although the page draws it under several). The page itself carries no buttons beside its sentences. A line has the block's title and its buttons:
+**Arranging (regular page):** one button, "סידור הדף", turns arranging on and off (`aria-pressed`). While it is on, each question starts with a list of its listed blocks, each once, under the question the inventory gives it (an agent's row too, although the page draws it under several). The lines are in layout order. The page itself carries no buttons beside its sentences. A line has the block's title and its buttons:
 - "הסר" on every line.
 - "הזזה למעלה" and "הזזה למטה" on sentence blocks and on cards. A move swaps the block with its neighbour of the same kind in this question, so every press changes the order. At an end the button is disabled. The description, the lesson and the agent rows have fixed places and get no move buttons.
-- A block that draws nothing for this stock is in the list too, with the note "לא מציג כלום במנייה הזאת".
+- A block that draws nothing for this stock is in the list too, with the note "לא מציג כלום במניה הזאת".
 - "חזרה לברירת המחדל" is beside "סידור הדף" while arranging is on and a layout is saved.
+
+**An unknown layout:** when the saved layout can't be read, or hasn't arrived after 5 seconds, the page draws the default, says so, and offers no way to save.
+
+**After a reset** focus goes to "סידור הדף"; when the new layout can't be read back, to that message. **With a status filter on**, a card just added or removed on the extended page stays in the filtered list until the filter changes, so its button keeps the focus.
 
 **Focus:** it stays on the button pressed while that button is still there: "הוסף" and "הסר" on the extended page are one button whose text changes, and a move button moves with its line. When the button goes, focus goes to "הסר" on the next line, else on the previous one, else to the question's heading; on the extended page, to the block's title. When a move button becomes disabled, focus goes to the opposite one.
 
@@ -395,7 +399,7 @@ Checked in the mock: seven states at 1280 and 390px, closed and open disclosures
 | T-38 Regular page | 2, 8, the mock | Figures come from the API's `figures` |
 | T-39 What would change our mind | 2.3 question 7, 2.4 (differs, too little evidence) | Exactly ±15 is HOLD |
 | T-40 Inventory | 3.1 statuses, 2.3 agent names | |
-| T-41 Extended page | 3.1, 8 | Cards keep their own height |
+| T-41 Extended page | 3.1, 8 | Cards in a row share its height |
 | T-42 Evidence | 3.1, 4 (charts, tables) | Gaps, not zeros; the link rules |
 | T-43 Choosing blocks | 3.1, 3.1.1, `ConfirmDialog` | Works by keyboard; the buttons follow 3.1.1 |
 | T-44 Home | 3.2, `StockRow` | No sign of what is held |

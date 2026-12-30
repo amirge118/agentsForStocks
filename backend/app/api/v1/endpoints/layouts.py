@@ -76,6 +76,7 @@ async def get_stock_layout(session: AsyncSession = Depends(get_session)) -> Layo
     "/stock",
     response_model=LayoutOut,
     responses={
+        400: {"model": ErrorOut, "description": "The body didn't arrive, or isn't readable"},
         413: {"model": ErrorOut, "description": "The body is over 16 KB"},
         422: {"model": ErrorOut, "description": "The layout can't be saved"},
     },
