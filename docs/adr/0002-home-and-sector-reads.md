@@ -160,9 +160,9 @@ It stays, as the stored analyses of that stock do, and applies again when the st
 
 - `GET /classifications` returns watched stocks only. `PUT` and `DELETE` for a stock that isn't watched are a 404, so nobody edits what the
   site doesn't show.
-- **Table `symbol_classifications`:** as in ADR-0001 section 3, in **migration `0014`** (`down_revision` = `0013`, the `page_layouts` table
-  of PR #157). It only creates the table. The downgrade drops it, and the corrections with it: back up first, as "Rolling back a
-  release" says (added to `docs/deploy.md` by that PR).
+- **Table `symbol_classifications`:** as in ADR-0001 section 3, in **migration `0014`** (`down_revision` = `0013`, the `page_layouts` table,
+  on main since #157). It only creates the table. The downgrade drops it, and the corrections with it: back up first, as "Rolling back a
+  release" in `docs/deploy.md` says.
 
 **Rejected:** deleting it together with the stock (removing by mistake would lose the user's work, and the watchlist endpoint would have to
 know about classifications). **Reopen when:** the user wants to clear old corrections; a list of unwatched ones is then a small addition.
@@ -206,13 +206,30 @@ conversion rates were assumed, to show the size only.)
 - A pure function in `domain/valuation.py` compares every known statement currency (`financialCurrency`, and `reportedCurrency` of the rows
   used) with the currency of the market cap (`currency` of `info`, else of the profile). The match is exact, so pence (`GBp`) and pounds
   (`GBP`) also differ.
-- **They differ:** the result takes the shape of "no intrinsic value" that exists today (no margin, no implied growth, neutral at the
-  no-data confidence), with its own reason and without a model call. `price.model_unfit` says that the reports are in another currency.
-- **Unknown isn't different:** with either side missing, the valuation runs as today and the evidence holds null. Otherwise a missing field
-  would silence every stock.
+- **They differ:** no value computed from statements is stored, in the shape an empty valuation has today. A lone scenario in another
+  currency beside a dollar market cap misleads as much as their average does.
+
+| Field | Stored |
+|---|---|
+| `dcf` (bear, base, bull), `avg_intrinsic_value` | 0.0, which every reader already takes as "no value" |
+| `ev_ebitda_value`, `earnings_power_value`, `margin_of_safety`, `implied_growth` | null |
+| `signal` and `confidence`, `rule_signal` and `rule_confidence` | neutral, 0. The reasoning names both currencies; no model call, no claim |
+| `market_cap`, `growth_rate`, `discount_rate`, `cash_flow_dcf_fits` | As today: one is in its own currency, the others have none |
+| `evidence.cash_flow` and its source | Kept: one known currency, named by `statement_currency` beside it |
+
+- **Statement sources that disagree** (Yahoo names one currency, FMP's row another) count as different, and then `cash_flow` and
+  `statement_currency` are null too, since no single currency describes them.
+- **On the page:** `price.model_unfit` says that the reports are in another currency. The extended page needs no change: with T-42 (#160)
+  its statement and valuation figures carry no sign and read "במטבע הדוחות של החברה", and an empty value reads "אין נתון".
+- **Unknown isn't different:** with either side missing, the valuation runs as today, the evidence holds null for that side, and a warning
+  in the log says which one. Otherwise a missing field would silence every stock.
+- **Known gap: the Yahoo fallback.** Its statement rows carry no currency (`providers/yahoo_statements.py`), so `financialCurrency` of `info`
+  stands for them. When `info` came back with a quote only, that is missing too: the currency is unknown, and a foreign filer outside FMP's
+  plan can still get a wrong valuation. The warning and the null evidence show it. Refusing a value there would also silence every dollar
+  filer in that state.
 - Evidence: `statement_currency` and `market_currency`, optional, no migration.
 - `domain/fundamentals.py` treats P/B and P/S as missing on the same check. `to_info_fields` carries both currencies, so the FMP fill is
-  checked too.
+  checked too. P/B and P/S then stay out of the vote, the prompt and the stored result.
 - **No eval report:** the change is code, not a prompt, and a dollar filer's figures and prompts are the same byte for byte. The calibration
   tests (AAPL, MSFT) and the prompt snapshots prove it. A stock that is affected can get another call, which is the point.
 

@@ -880,14 +880,14 @@ No backend code reads the currency a company reports in, so the valuation of one
 - type: story
 - status: todo
 - owner: agent-frontend
-- area: frontend
+- area: frontend, backend, infra
 - priority: P1
 - points: 5
 - milestone: M4
 - parent: T-44
 - blocked by: T-55
 - blocks: T-58, T-59, T-60, T-71
-- security-relevant: provider text shown in the page (company name)
+- security-relevant: provider text shown in the page (company name); an edit of the CI workflow (`.github/workflows/ci.yml`); an authentication test moves to another route
 - design: `docs/DESIGN.md` 3.2 and `StockRow` in section 8
 - goal: the user sees every watched stock in one line and opens the one that needs attention
 - acceptance:
@@ -896,10 +896,14 @@ No backend code reads the currency a company reports in, so the valuation of one
   - [ ] Order "דורש תשומת לב": first a daily move of 5.0% or more in either direction; then a call that differs from the score rule; then the rest; inside each group the user's own order. The rule is written in a disclosure. T-58 adds changed calls as the first group. A stock without a usable valuation isn't raised, since that rarely changes from day to day; T-60 lists it. `docs/DESIGN.md` 3.2 is updated in the same PR
   - [ ] A fund says that it has no call and why; a new stock says "עוד לא נותחה" with a button that runs it alone
   - [ ] Adding, removing and reordering stay possible, by keyboard too, behind one button, "עריכת הרשימה"; while editing, the list is in the user's own order
-  - [ ] The page makes one data request for the list, `GET /home`. `GET /symbols` has no user left and is removed with its schema and frontend types. Today's score line costs one more request per stock and is dropped (DESIGN 3.2)
+  - [ ] The page makes one data request for the list, `GET /home`. Today's score line costs one more request per stock and is dropped (DESIGN 3.2)
+  - [ ] `GET /symbols` has no user left and is removed with its schema, its generated types and its row in `docs/ARCHITECTURE.md` section 8. What still calls it moves to `GET /home` in the same PR:
+    - the smoke test in `.github/workflows/ci.yml` (line 166 at 003b96d), which looks for `"AAPL"` through the proxy. No other line of the workflow changes
+    - `frontend/e2e/dashboard.spec.ts`, including the check that the proxy refuses a visitor who isn't signed in, and the mocks in `routes.ts`, `call-explanation.spec.ts`, `hebrew-shell.spec.ts` and `watchlist-phone.spec.ts`
+    - `backend/tests/integration/test_auth.py` and `test_api.py`: the authentication checks move, and none is dropped
   - [ ] The rows appear within 2 seconds with 50 stocks on the local stack
 - failure case: the read fails → "הטעינה נכשלה" with a retry, and a refetch that fails keeps the rows on screen; an empty list → how to add the first stock
-- out of scope: changes and reports → T-58; order by sector → T-71; a 60-day price line → `FUTURE_IMPROVEMENTS.md`
+- out of scope: changes, the change in call on a row, and reports → T-58; order by sector → T-71; a 60-day price line → `FUTURE_IMPROVEMENTS.md`
 - verify by: component tests per state and for the order; E2E with mocks at 1280px and 390px: open a stock, add, reorder by keyboard, remove; a test that counts requests; axe
 
 ### T-57 · What changed since the previous run, and why
@@ -946,11 +950,12 @@ No backend code reads the currency a company reports in, so the valuation of one
   - [ ] "מה השתנה": changed calls first, then changes of score or confidence. Each shows before and after, both dates and the reason sentences, and links to the stock
   - [ ] "דוחות ב-14 הימים הקרובים": calendar days from today through day 14, nearest first, with the date, the days left and the day the date was read
   - [ ] Stocks whose report date is unknown or has passed are named in one line under that list; funds are left out
+  - [ ] Each row of the list also shows the change in call (DESIGN 3.2, item 4), between the score and the next report: the call before and after in words when it changed, "ללא שינוי" when it didn't, and nothing for a fund, a first analysis or a stock that can't be compared or wasn't updated. At 390px it stacks in the same place
   - [ ] Changed calls become the first group of the order "דורש תשומת לב"
   - [ ] No "stronger" or "weaker" verdict and no gain or loss colour on a changed call
 - failure case: the newest results are more than one trading session old → the title gives their date and doesn't claim that today is without change; only first analyses → "עוד אין ריצה קודמת להשוות אליה"
 - out of scope: assumptions → T-61; sector summary → T-71 and M5
-- verify by: component tests: a changed call, only a score move, no change, first run, old results, a report today, on day 14 and on day 15, an unknown date; E2E with mocks at both widths; axe
+- verify by: component tests: a changed call, in its section and in its row, an unchanged row and a row that can't be compared, only a score move, no change, first run, old results, a report today, on day 14 and on day 15, an unknown date; E2E with mocks at both widths; axe
 
 ### T-59 · Say when the last run failed, was partial or is old
 - type: story
@@ -969,7 +974,7 @@ No backend code reads the currency a company reports in, so the valuation of one
   - [ ] One state for the whole list, first match wins:
     1. `never`: no watched stock has a result
     2. `failed`: every agent run on the newest run date failed; or one of these happened, and no agent run ended as completed or reused since that run started or was due: the scheduler is on and the latest due daily run failed or never started; the latest manual run failed or was interrupted (its row says `running` for over 4 hours)
-    3. `old`: the newest result of any watched stock is more than one trading session old
+    3. `old`: the newest result across all watched stocks is more than one trading session old
     4. `partial`: on the newest run date the last run of at least one agent on one watched stock failed. A failure that a retry repaired doesn't count. Or the latest recorded run, daily or manual, ended as failed or interrupted after some of its agents finished
     5. `ok`: anything else
   - [ ] Any state but `ok` shows a `Notice` as the first thing on the page: what happened, the date of the data shown, and for `partial` how many stocks are affected, when that is known
@@ -988,7 +993,7 @@ No backend code reads the currency a company reports in, so the valuation of one
 - points: 3
 - milestone: M4
 - parent: T-44
-- blocked by: T-56
+- blocked by: T-56, T-72
 - security-relevant: no
 - design: `docs/adr/0002-home-and-sector-reads.md` section 1 (`weak`)
 - goal: the user knows which calls to trust less, and why
@@ -1059,25 +1064,31 @@ No backend code reads the currency a company reports in, so the valuation of one
 - milestone: M4
 - parent: T-44
 - blocked by: none
-- blocks: T-75
+- blocks: T-60, T-75
 - security-relevant: no
 - design: `docs/adr/0002-home-and-sector-reads.md` section 7
 - evidence: `summarize` in `backend/app/domain/valuation.py` compares a value built from statements with the market cap, and no backend code reads `financialCurrency` or `reportedCurrency`. Checked on 2026-12-29: for a company listed in dollars that reports in euros the margin came out -20.6% and bearish, about -7% and neutral after a rough conversion, and nothing flags it
 - goal: a company that reports in another currency never gets a valuation that looks normal and is wrong
 - acceptance:
-  - [ ] Given a statement currency (`financialCurrency`, or `reportedCurrency` of an FMP row that was used) that differs from the currency of the market cap (`currency` of `info`, else of FMP's profile), then the valuation stores no intrinsic value, margin or implied growth, is neutral at the confidence of a result without data, gives the currencies as its reason, and calls no model
+  - [ ] The check compares the currency of the statements (`financialCurrency` of `info`, and `reportedCurrency` of each FMP row that was used) with the currency of the market cap (`currency` of `info`, else of FMP's profile)
+  - [ ] Given that they differ, then no value computed from statements is stored, in the shape an empty valuation has today: `dcf` bear, base and bull 0.0, `avg_intrinsic_value` 0.0, and `ev_ebitda_value`, `earnings_power_value`, `margin_of_safety` and `implied_growth` null. The signal and the rule's signal are neutral at 0%, the reasoning names both currencies, no model is called and no claim is written
+  - [ ] What stays: `market_cap`, in its own currency; the growth and discount rates, which have no currency; and `evidence.cash_flow` with its source, which is in the one currency that `statement_currency` names
+  - [ ] Given statement sources that name two different currencies, then `cash_flow` and `statement_currency` are null too
   - [ ] "האם היא יקרה?" then says with `price.model_unfit` that the company's reports are in another currency than its market cap. No figure and no wording of a bargain
-  - [ ] The `fundamentals` agent treats P/B and P/S of such a company as missing, in its vote and in its prompt
-  - [ ] Given a currency that isn't known on one side, then the valuation is as today, the evidence holds null, and a log line says so
+  - [ ] The `fundamentals` agent treats P/B and P/S of such a company as missing, in its vote, its prompt and its stored result
+  - [ ] Given a currency that isn't known on one side, then the valuation runs as today, the evidence holds null for that side, and a warning in the log says which side is missing
+  - [ ] Given statements from the Yahoo fallback, whose rows carry no currency, then `financialCurrency` of `info` stands for them; when `info` has none either (it came back with a quote only), the statement currency isn't known and the line above holds. A foreign filer can still get a wrong valuation there: a known gap, visible in the log and in the null evidence
   - [ ] Given AAPL, MSFT and JPM, which report in dollars, then every figure, signal and prompt is unchanged: the calibration tests and the prompt snapshots pass without an update
-  - [ ] `ValuationEvidence` holds `statement_currency` and `market_currency`, both optional, and the inventory lists them
+  - [ ] `ValuationEvidence` holds `statement_currency` and `market_currency`, both optional, and the inventory accounts for them
   - [ ] FMP's fill of missing fundamentals (`to_info_fields`) carries both currencies
+  - [ ] The extended page needs no change: with T-42 (#160) its statement and valuation figures carry no sign and the card says "במטבע הדוחות של החברה", which stays true, and an empty value shows as "אין נתון". The line in `docs/DESIGN.md` 3.1 that the backend stores no reporting currency is updated
   - [ ] No added request to a provider
 - failure case: a currency that isn't text, or is empty → not known; pence and pounds (`GBp`, `GBP`) → different
-- out of scope: converting → `FUTURE_IMPROVEMENTS.md`, needs the owner's approval of a source of rates; showing a statement in its own currency on the extended page → `FUTURE_IMPROVEMENTS.md`; correcting stored results → the next run replaces them
-- verify by: table tests of the check: same, different, each side missing, each source; an agent test with an invented EUR filer that asserts no model call; the sentence tests
+- out of scope: converting → `FUTURE_IMPROVEMENTS.md`, needs the owner's approval of a source of rates; naming the currency on the extended page → `FUTURE_IMPROVEMENTS.md`; correcting stored results → the next run replaces them
+- verify by: table tests of the check: same, different, each side missing, each source, two statement sources that disagree; an agent test with an invented EUR filer that asserts every field of the stored result and its evidence, those that are empty and those that stay, and that no model was called; the same filer with statements from the Yahoo fallback, with and without `financialCurrency`, asserting the warning; tests of the fundamentals result and of the sentence
 - log:
   - 2026-12-29 agent-architect: created. Whether a watched stock is such a company isn't known, since production wasn't read. No eval report: no prompt changes and dollar filers keep their figures
+  - 2026-12-30 agent-architect: after QA of #161: every value computed from statements is emptied, not only the average and the margin; the Yahoo fallback without a currency is spelled out
 
 ### T-73 · Record manual pipeline runs, also the ones that crash
 - type: tech
@@ -1177,13 +1188,13 @@ The rules under T-44 hold here too.
 - points: 5
 - milestone: M5
 - parent: T-45
-- blocked by: T-43 (its migration `0013` comes first)
+- blocked by: none (migration `0013` is on main, #157)
 - blocks: T-64, T-66, T-68, T-71
 - security-relevant: a new write endpoint, and free text that is stored and shown
 - design: `docs/adr/0001-information-site-data.md` section 3 (table, endpoints, privacy); `docs/adr/0002-home-and-sector-reads.md` section 5 (migration, leaving the list)
 - goal: every stock has one place in the site's order, and a wrong label can be put right for good
 - acceptance:
-  - [ ] The table and the endpoints of ADR-0001 section 3 exist, with an additive migration that also downgrades: `0014`, after `0013` of T-43
+  - [ ] The table and the endpoints of ADR-0001 section 3 exist, with an additive migration that also downgrades: `0014`, after `0013`
   - [ ] The effective sector, first match wins: `fund` when the stock is stored as a fund; the user's sector; the provider's, when it is one of the 11 names below without regard to case; `unclassified`
   - [ ] The provider's sector and industry are always returned as they came, beside the correction and a flag that says whether there is one. A name outside the 11 is `unclassified` and stays visible
   - [ ] Given a correction, when the agents run again, also with `--force`, then the correction holds and the provider's label is the new one
@@ -1354,6 +1365,7 @@ The rules under T-44 hold here too.
 - acceptance:
   - [ ] `/sectors/[sector]`, reached from the list; above the table the calls in words, the reports due, the medians and who stands out, each with the number of companies behind it
   - [ ] A table with the seven questions as rows and the companies as columns: tone icon, the figure with its label, and the cell's sentence in a disclosure. The header row and the question column stay visible while scrolling, inside the table's own region
+  - [ ] `docs/DESIGN.md` 3.3 is updated in the same PR: the sentence stands in a disclosure (the design has the text in the cell), and the list form starts below 1024px, which closes its open point
   - [ ] Below 1024px the table becomes a list per question with one line per company, without sideways scroll
   - [ ] The niche is a filter. The medians stay those of the whole sector, and the page says so
   - [ ] The sector's data can be of different days: each company shows its data date
