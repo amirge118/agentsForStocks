@@ -24,6 +24,7 @@ from typing import Any, Protocol
 
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
+from app.domain.valuation import currency_code
 from app.observability import metrics
 from app.providers.errors import ProviderError, QuotaExceededError
 from app.providers.http import HttpClient
@@ -289,8 +290,18 @@ def to_info_fields(
         "depreciation": cf.get("depreciationAndAmortization"),
         "capitalExpenditures": cf.get("capitalExpenditure"),
         "quoteType": _quote_type(profile),
+        "currency": currency_code(profile.get("currency")),
+        "financialCurrency": _reported_currency(
+            (latest, previous, b, cf, r, m), currency_code(profile.get("currency"))
+        ),
     }
     return {k: v for k, v in fields.items() if v is not None}
+
+
+def _reported_currency(rows: tuple[dict, ...], market: str | None) -> str | None:
+    """The used rows' currency; one that differs from the market's wins, so it is noticed."""
+    named = [code for row in rows if (code := currency_code(row.get("reportedCurrency")))]
+    return next((code for code in named if code != market), named[0] if named else None)
 
 
 def _quote_type(profile: dict) -> str | None:

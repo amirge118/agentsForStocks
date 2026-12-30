@@ -1,6 +1,7 @@
 """ValuationAgent — DCF on the company's own growth and risk, EV/EBITDA and a reverse DCF."""
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from datetime import date
 
@@ -14,12 +15,16 @@ from app.agents.registry import register_agent
 from app.domain.claims import ClaimDraft, Consensus, NoClaim, annual_claim, number
 from app.domain.valuation import (
     MARGIN_OF_SAFETY_THRESHOLD,
+    Currencies,
     ValuationSummary,
     cash_flow_dcf_fits,
+    read_currencies,
     summarize,
     with_fmp_fallbacks,
 )
 from app.schemas.signals import LLMSignal
+
+logger = logging.getLogger(__name__)
 
 IMPLAUSIBLE_MARGIN_OF_SAFETY = 1.0
 UNRELIABLE_MODEL_MAX_CONFIDENCE = 50.0
@@ -28,10 +33,13 @@ _GROWTH_SHORTFALL_ALLOWED = 0.05
 
 
 class ValuationEvidence(BaseModel):
-    cash_flow: Figure = None  # the yearly cash the DCF starts from, USD
+    cash_flow: Figure = None  # the yearly cash the DCF starts from, in statement_currency
     cash_flow_source: Label = None  # "owner earnings", "free cash flow", ..., "none"
     rule_signal: Label = None  # the margin-of-safety rule's own call
     rule_confidence: Figure = None
+    statement_currency: Label = None  # None: unknown, or the sources name more than one
+    market_currency: Label = None
+    currencies_differ: bool | None = None  # True: no value was calculated
 
 
 class ValuationResult(AnalysisResult):
@@ -154,13 +162,23 @@ class ValuationAgent(Agent[ValuationData, ValuationResult]):
         )
 
     async def analyze(self, symbol: str, data: ValuationData, memory: list[str]) -> ValuationResult:
+        # The rows whose figures are used: every year of revenue, and the latest cash flow
+        currencies = read_currencies(
+            data.info, [*data.fmp_income, *data.fmp_cash_flow[:1]], data.fmp_profile
+        )
+        _warn_of_unknown_currency(currencies)
         v = summarize(
             with_fmp_fallbacks(data.info, data.fmp_cash_flow, data.fmp_profile),
             revenues=[row.get("revenue") for row in data.fmp_income],
+            currencies=currencies,
         )
-        if v.margin_of_safety is None and v.avg_intrinsic_value > 0:
-            # No market cap: nothing to hold the estimate against, so nothing to judge
+        if currencies.differ:
             judgement: Judgement = LLMSignal(
+                signal="neutral", confidence=0.0, reasoning=_different_currencies(currencies)
+            )
+        elif v.margin_of_safety is None and v.avg_intrinsic_value > 0:
+            # No market cap: nothing to hold the estimate against, so nothing to judge
+            judgement = LLMSignal(
                 signal="neutral",
                 confidence=0.0,
                 reasoning="No market cap to compare the intrinsic value with, so no signal.",
@@ -201,8 +219,31 @@ class ValuationAgent(Agent[ValuationData, ValuationResult]):
                 cash_flow_source=v.cash_flow_source,
                 rule_signal=v.signal,
                 rule_confidence=v.confidence,
+                statement_currency=currencies.statement,
+                market_currency=currencies.market,
+                currencies_differ=currencies.differ or None,
             ),
         )
+
+
+def _warn_of_unknown_currency(currencies: Currencies) -> None:
+    """Unknown isn't different: the valuation runs, and the log says what couldn't be checked."""
+    unknown = [
+        side
+        for side, known in (("statement", currencies.statements), ("market", currencies.market))
+        if not known
+    ]
+    if unknown:
+        logger.warning("Valuation: %s currency unknown, not checked", " and ".join(unknown))
+
+
+def _different_currencies(currencies: Currencies) -> str:
+    market = currencies.market or "an unknown currency"
+    if currencies.statement:
+        found = f"The statements are in {currencies.statement}"
+    else:
+        found = f"The statements name different currencies ({', '.join(currencies.statements)})"
+    return f"{found} and the market cap is in {market}, so no value is calculated and no signal."
 
 
 def _prompt(symbol: str, v: ValuationSummary, memory: list[str]) -> str:
