@@ -799,6 +799,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: API tests for unknown and duplicate ids and for a missing API key; E2E: add, reload, move by keyboard, reset
 - log:
   - 2026-12-28 agent-backend: PR #157, the backend part, is in review; the frontend part comes after T-41
+  - 2026-12-30 agent-frontend: frontend part on `feat/T-43-arrange-page`, not pushed yet: the regular page follows the saved layout (`features/stock-page/arrange.ts`), add and remove on the extended page, arranging and reset on the regular page, optimistic saving (`lib/hooks/layout.ts`). Points left open by review are recorded in `docs/DESIGN.md` 3.1.1. Not checked with a screen reader
 
 ## M4 to M7 — epics, detailed when their milestone starts
 

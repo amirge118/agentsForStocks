@@ -109,8 +109,11 @@ test("only the price chart calls a provider, and the call is quick", async ({ pa
   await page.waitForLoadState("networkidle")
   expect([...new Set(requested)].sort()).toEqual([
     "/agents",
+    // The saved layout and the inventory it is applied with: the database only (T-43)
+    "/layouts/stock",
     "/symbols/AAPL/explanations",
     "/symbols/AAPL/filing-news",
+    "/symbols/AAPL/inventory",
     "/symbols/AAPL/outcomes",
     "/symbols/AAPL/prices",
     "/symbols/AAPL/recommendation",

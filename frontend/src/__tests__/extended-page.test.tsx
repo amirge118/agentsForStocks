@@ -197,8 +197,10 @@ describe("the extended page", () => {
     show()
     await loaded()
     for (const id of ["broad_analysis.name", "moat.intangibles", "recommendation.call"]) {
-      expect(card(id).lastElementChild).toHaveTextContent(/^[^%]+תאריך הנתונים: 24\.12\.2026$/)
-      expect(card(id).lastElementChild).not.toHaveTextContent(/חיובי|ניטרלי|שלילי|ביטחון/)
+      // The last line of text; only the add or remove button comes after it (T-43)
+      const meta = [...card(id).children].filter((e) => e.tagName !== "BUTTON").at(-1)
+      expect(meta).toHaveTextContent(/^[^%]+תאריך הנתונים: 24\.12\.2026$/)
+      expect(meta).not.toHaveTextContent(/חיובי|ניטרלי|שלילי|ביטחון/)
     }
   })
 
@@ -492,7 +494,7 @@ describe("the status filter", () => {
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
     show("company", { inventory: (i) => withMissing(i, ["risk.beta", "moat.intangibles"]) })
     await loaded()
-    await user.click(screen.getByRole("button", { name: /חסר/ }))
+    await user.click(screen.getByRole("button", { name: /^חסר/ }))
     expect([...document.querySelectorAll("[data-block]")].map((e) => e.getAttribute("data-block"))).toEqual([
       "moat.intangibles",
       "risk.beta",

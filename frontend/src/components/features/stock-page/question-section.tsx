@@ -1,10 +1,13 @@
 import { UnfitFigures } from "@/components/features/stocks/agent-panels/variants"
 import { Ltr, Original } from "@/components/ui/bidi"
+import type { ReactNode } from "react"
+
 import { formatConfidence } from "@/lib/format"
 import { he } from "@/lib/i18n/he"
 import { BaseAgentResultSchema, type AgentInfo, type AgentResult, type Question } from "@/types/api"
 
 import { AgentDisclosure, byWeight, FUND_AGENTS, META, QUESTION_AGENTS, weightOf, WeightText } from "./agent-disclosure"
+import { asIs, type Drawn } from "./arrange"
 import { QuestionFigures } from "./question-figures"
 import { ToneSentence } from "./tone-sentence"
 
@@ -17,17 +20,32 @@ interface Props {
   /** outcome_review's newest lesson; only "what would change our mind" shows it */
   lesson?: string | null
   fund?: boolean
+  /** What the saved layout leaves of the question (arrange.ts); absent: all of it */
+  drawn?: Drawn
+  /** The added cards, drawn under the question */
+  cards?: ReactNode
+  /** The arranging list; present while arranging is on */
+  list?: ReactNode
 }
 
-export function QuestionSection({ question, results, resultsKnown, agents, lesson, fund = false }: Props) {
-  const { id, sentences } = question
+export function QuestionSection({
+  question,
+  results,
+  resultsKnown,
+  agents,
+  lesson,
+  fund = false,
+  drawn = asIs(question),
+  cards,
+  list,
+}: Props) {
+  const { id } = question
+  const { sentences } = drawn
   const heading = `question-${id}`
-  // Nothing to say and no lesson: no empty section
-  if (id === "change_mind" && sentences.length === 0 && !lesson) return null
+  // Nothing to say and no lesson: no empty section. Judged before the layout, which keeps titles
+  if (id === "change_mind" && question.sentences.length === 0 && !lesson && !cards && !list) return null
   // A fund runs only some of the agents. A company agent's row on one is an old one: leave it out
-  const names = QUESTION_AGENTS[id].filter((name) =>
-    fund ? FUND_AGENTS.has(name) && results.has(name) : resultsKnown,
-  )
+  const names = rowNames(id, results, resultsKnown, fund).filter(drawn.view)
 
   return (
     <section
@@ -35,9 +53,11 @@ export function QuestionSection({ question, results, resultsKnown, agents, lesso
       className="grid min-w-0 gap-4 border-t border-rule py-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-12 lg:gap-y-1"
     >
       <div className="min-w-0 space-y-3">
-        <h2 id={heading} className="text-xl">
+        {/* Focusable while arranging: where focus goes when a question's last line goes */}
+        <h2 id={heading} tabIndex={list ? -1 : undefined} className="text-xl">
           {he.stockPage.questions[id]}
         </h2>
+        {list}
         {sentences.length > 0 && (
           <ul className="space-y-2">
             {sentences.map((sentence) => (
@@ -45,10 +65,10 @@ export function QuestionSection({ question, results, resultsKnown, agents, lesso
             ))}
           </ul>
         )}
-        {id === "company" && resultsKnown && <Description row={results.get("broad_analysis")} />}
+        {id === "company" && resultsKnown && drawn.description && <Description row={results.get("broad_analysis")} />}
         {id === "price" && <UnfitFigures result={results.get("valuation")?.result} />}
         {id === "risk" && resultsKnown && <Bearish results={results} agents={agents} />}
-        {id === "change_mind" && lesson && (
+        {id === "change_mind" && lesson && drawn.lesson && (
           <div className="space-y-2">
             <h3 className="text-sm">{he.stockPage.lesson}</h3>
             <Original by="model">
@@ -57,10 +77,17 @@ export function QuestionSection({ question, results, resultsKnown, agents, lesso
           </div>
         )}
       </div>
-      <QuestionFigures question={question} onlyKnown={fund} />
+      <QuestionFigures question={question} onlyKnown={fund} has={drawn.has} />
       <AgentDisclosure names={names} results={results} agents={agents} />
+      {cards}
     </section>
   )
+}
+
+/** The agents with a row under a question, before the layout. */
+export function rowNames(id: Question["id"], results: Map<string, AgentResult>, resultsKnown: boolean, fund: boolean) {
+  // A fund runs only some of the agents. A company agent's row on one is an old one: leave it out
+  return QUESTION_AGENTS[id].filter((name) => (fund ? FUND_AGENTS.has(name) && results.has(name) : resultsKnown))
 }
 
 /** The provider's own words about the company: untrusted, so a text node, marked as English. */

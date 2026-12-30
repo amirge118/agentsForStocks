@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react"
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react"
 
 import { AgentErrorBoundary } from "@/components/features/agents/agent-error-boundary"
 import { AgentRunsTable } from "@/components/features/agents/agent-runs-table"
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiError } from "@/lib/api/client"
+import { useLayoutChanges, useStockLayout } from "@/lib/hooks/layout"
 import { useAgentResults, useAgents, useInventory, useLessonsResult } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
 import { cn } from "@/lib/utils"
@@ -58,8 +59,22 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
   // Page state only, never the address. A filter has its own, so clearing it brings the reader's back
   const [chosen, setChosen] = useState<Open>(defaultOpen)
   const [filtered, setFiltered] = useState<Open | null>(null)
+  const layout = useStockLayout()
+  const { change, saving } = useLayoutChanges()
+  // A card just added or removed stays in a filtered list, so its button keeps the focus
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set())
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
+  const [said, setSaid] = useState("")
+  const pressed = useRef<string | null>(null)
   const { data, error, isPending } = inventory
   const path = `/symbols/${encodeURIComponent(symbol)}`
+  // A button can go with the next render: focus falls to the body, and goes to the card's title
+  useLayoutEffect(() => {
+    const id = pressed.current
+    if (!id || document.activeElement !== document.body) return
+    const card = page.current?.querySelector(`[data-block="${id}"]`)
+    if (card && !card.querySelector("[data-act]")) card.querySelector("h3")?.focus()
+  })
   const never = error instanceof ApiError && error.status === 404
   const back = (
     <Link href={path} className={LINK}>
@@ -69,7 +84,7 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
 
   const frame = (children: ReactNode) => (
     // 44px for every control here, including the shared ones drawn smaller elsewhere (DESIGN 8)
-    <div ref={page} tabIndex={-1} className="space-y-4 outline-none md:px-2 [&_button]:min-h-11 [&_[tabindex='0']]:min-h-11 [&_td_a]:inline-flex [&_td_a]:min-h-11 [&_td_a]:items-center">
+    <div ref={page} tabIndex={-1} className="space-y-4 md:px-2 [&_button]:min-h-11 [&_[tabindex='0']]:min-h-11 [&_td_a]:inline-flex [&_td_a]:min-h-11 [&_td_a]:items-center">
       <StockHeader symbol={symbol} results={results.data} analysed={!isPending && !never} />
       <ViewTabs symbol={symbol} current="extended" />
       {children}
@@ -123,7 +138,40 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
   // The lessons are read from the same rows, so one state covers both
   const state = results.data ? "ready" : results.isError ? "failed" : "loading"
   const context: BlockContext = { symbol, state, results: results.data, agents: agents.data, lessons: lessons.data }
-  const shown = filter ? data.blocks.filter((b) => b.status === filter) : data.blocks
+  const shown = filter ? data.blocks.filter((b) => b.status === filter || kept.has(b.id)) : data.blocks
+  // The statuses are the server's: until they are read again, a removed block still reads "shown"
+  const stale = saving || inventory.isFetching || inventory.isRefetchError
+  const press = (block: InventoryBlock, listed: boolean) => {
+    pressed.current = block.id
+    setKept((now) => new Set(now).add(block.id))
+    if (listed) setRemoved((now) => new Set(now).add(block.id))
+    change((current) => {
+      const rest = current.filter((id) => id !== block.id)
+      setSaid(listed ? he.arrange.removed(block.title) : he.arrange.added(block.title))
+      return listed ? rest : [...rest, block.id]
+    })
+  }
+  /** "Remove" on every listed block; "add" on a stored one that isn't listed (DESIGN 3.1.1). */
+  const action = (block: InventoryBlock) => {
+    if (!layout.data || block.drawing === "fixed" || block.drawing === "none") return null
+    const listed = layout.data.blocks.includes(block.id)
+    const canAdd =
+      block.status === "stored_not_shown" || (block.status === "shown" && stale && removed.has(block.id))
+    if (!listed && !canAdd) return null
+    const label = listed ? he.arrange.remove : he.arrange.add
+    return (
+      <Button
+        variant="outline"
+        size="lg"
+        data-act="layout"
+        className="self-start"
+        aria-label={`${label}: ${block.title}`}
+        onClick={() => press(block, listed)}
+      >
+        {label}
+      </Button>
+    )
+  }
   const open = filtered ?? chosen
   const setOpen = (id: Question["id"], value: boolean) =>
     filtered
@@ -131,6 +179,7 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
       : setChosen((now) => ({ ...now, [id]: value }))
   const choose = (status: Status | null) => {
     setFilter(status)
+    setKept(new Set())
     setFiltered(
       status && openState((id) => data.blocks.some((b) => b.question === id && b.status === status)),
     )
@@ -156,6 +205,10 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
         {back}
       </div>
       <StaleNotice runDate={data.run_date} />
+      {layout.isError && !layout.data && <p className="text-sm text-ink-2">{he.arrange.unknown}</p>}
+      <p role="status" className="sr-only">
+        {said}
+      </p>
       {results.isError && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-bad">
@@ -192,6 +245,7 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
             blocks={shown.filter((b) => b.question === id)}
             filter={filter}
             context={context}
+            action={action}
             open={open[id]}
             onToggle={(value) => setOpen(id, value)}
           />
@@ -275,6 +329,7 @@ function QuestionBlocks({
   blocks,
   filter,
   context,
+  action,
   open,
   onToggle,
 }: {
@@ -282,6 +337,7 @@ function QuestionBlocks({
   blocks: InventoryBlock[]
   filter: Status | null
   context: BlockContext
+  action: (block: InventoryBlock) => ReactNode
   open: boolean
   onToggle: (open: boolean) => void
 }) {
@@ -297,7 +353,13 @@ function QuestionBlocks({
       // Cards of a row share its height, so no hole opens under the shorter one
       <div className="grid gap-3 lg:grid-cols-2">
         {list.map((block) => (
-          <BlockCard key={block.id} block={block} context={context} fullRow={full.has(block.id)} />
+          <BlockCard
+            key={block.id}
+            block={block}
+            context={context}
+            fullRow={full.has(block.id)}
+            action={action(block)}
+          />
         ))}
       </div>
     )

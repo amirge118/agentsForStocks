@@ -57,10 +57,13 @@ export function BlockCard({
   block,
   context,
   fullRow = false,
+  action,
 }: {
   block: InventoryBlock
   context: BlockContext
   fullRow?: boolean
+  /** The extended page's add or remove button, at the foot; the card names itself by `heading` */
+  action?: ReactNode
 }) {
   const heading = useId()
   const stored = hasData(block)
@@ -78,7 +81,8 @@ export function BlockCard({
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
-        <h3 id={heading} className="min-w-0 text-base font-semibold">
+        {/* Focusable: where focus goes when the card's button goes */}
+        <h3 id={heading} tabIndex={action === undefined ? undefined : -1} className="min-w-0 text-base font-semibold">
           {block.title}
         </h3>
         <StatusTag status={block.status} />
@@ -93,6 +97,7 @@ export function BlockCard({
       )}
       {stored && <Stored block={block} row={row} context={context} />}
       <Meta block={block} />
+      {action}
     </article>
   )
 }

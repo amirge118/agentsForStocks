@@ -4,12 +4,14 @@ import { createContext, useContext, type ReactNode } from "react"
 
 import {
   agentRepository,
+  layoutRepository,
   llmRepository,
   outcomeRepository,
   runRepository,
   symbolRepository,
   watchlistRepository,
   type AgentRepository,
+  type LayoutRepository,
   type LLMRepository,
   type OutcomeRepository,
   type RunRepository,
@@ -24,6 +26,7 @@ export interface Repositories {
   llm: LLMRepository
   watchlist: WatchlistRepository
   outcomes: OutcomeRepository
+  layouts: LayoutRepository
 }
 
 const defaultRepositories: Repositories = {
@@ -33,6 +36,7 @@ const defaultRepositories: Repositories = {
   llm: llmRepository,
   watchlist: watchlistRepository,
   outcomes: outcomeRepository,
+  layouts: layoutRepository,
 }
 
 const RepositoryContext = createContext<Repositories>(defaultRepositories)

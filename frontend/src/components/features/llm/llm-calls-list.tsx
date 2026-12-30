@@ -6,6 +6,7 @@ import { English, Ltr, OriginalMark } from "@/components/ui/bidi"
 import { formatCost, formatDateTime, formatTokens } from "@/lib/format"
 import { useRunLLMCalls } from "@/lib/hooks/queries"
 import { he } from "@/lib/i18n/he"
+import { clean } from "@/lib/text"
 import type { LLMCall } from "@/types/api"
 
 /** Every request one agent run sent to the model — what was asked, and what came back. */
@@ -55,7 +56,7 @@ function CallCard({ call }: { call: LLMCall }) {
       </dl>
       {call.error && (
         <p lang="en" dir="ltr" className="mt-2 w-fit max-w-full text-bad">
-          {call.error}
+          {clean(call.error)}
         </p>
       )}
       <Text label={he.llm.system} text={call.system_prompt} />

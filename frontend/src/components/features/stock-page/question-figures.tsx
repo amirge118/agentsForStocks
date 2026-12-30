@@ -55,11 +55,13 @@ interface Shown {
   missing: string
 }
 
-function shownFigures(question: Question, onlyKnown: boolean): Shown[] {
+function shownFigures(question: Question, onlyKnown: boolean, has: (sentenceId: string) => boolean): Shown[] {
   const unfit = question.sentences.some((s) => s.id === "price.model_unfit")
   // A model that doesn't fit has one thing to say in this column
   const slots = unfit ? SLOTS[question.id].slice(0, 1) : SLOTS[question.id]
-  const shown = slots.map((sources): Shown => {
+  // A removed block takes its figure with it; a slot two blocks feed stays while either does
+  const listed = slots.map((sources) => sources.filter((s) => has(s.sentence))).filter((s) => s.length > 0)
+  const shown = listed.map((sources): Shown => {
     for (const source of sources) {
       const figures = question.sentences.find((s) => s.id === source.sentence)?.figures
       const figure = figures?.find((f) => f.key === source.key)
@@ -73,8 +75,16 @@ function shownFigures(question: Question, onlyKnown: boolean): Shown[] {
 }
 
 /** The question's figures, repeated from its sentences so the two can't disagree. */
-export function QuestionFigures({ question, onlyKnown = false }: { question: Question; onlyKnown?: boolean }) {
-  const shown = shownFigures(question, onlyKnown)
+export function QuestionFigures({
+  question,
+  onlyKnown = false,
+  has = () => true,
+}: {
+  question: Question
+  onlyKnown?: boolean
+  has?: (sentenceId: string) => boolean
+}) {
+  const shown = shownFigures(question, onlyKnown, has)
   if (shown.length === 0) return null
   return (
     <dl className="grid content-start gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">

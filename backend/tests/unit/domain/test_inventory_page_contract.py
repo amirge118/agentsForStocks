@@ -17,6 +17,7 @@ import pytest
 from app.agents.catalog import load_agents
 from app.domain.explanations.page import Explanations, explain_symbol
 from app.domain.inventory.catalog import BLOCKS
+from app.domain.inventory.layout import DEFAULT_LAYOUT
 from app.domain.inventory.status import stock_inventory
 from app.schemas.api import AgentResultOut, ExplanationsOut, InventoryOut
 from tests.unit.domain.explanation_cases import RUN, TODAY
@@ -29,6 +30,7 @@ from tests.unit.domain.test_inventory import (
 )
 
 CONTRACT = Path(__file__).parents[4] / "frontend/src/test/inventory-contract.json"
+DEFAULT = CONTRACT.with_name("default-layout.json")
 
 
 def _said(ids: tuple[str, ...], explanations: Explanations) -> bool:
@@ -92,3 +94,10 @@ def test_the_page_contract_is_up_to_date() -> None:
     assert (
         CONTRACT.read_text(encoding="utf-8") == rendered
     ), f"{CONTRACT.name} is stale — run: UPDATE_SNAPSHOTS=1 pytest {__file__}"
+
+
+@pytest.mark.unit
+def test_the_frontend_default_layout_is_up_to_date() -> None:
+    """The frontend's copy, which proves the default layout draws the page as before."""
+    stored = json.loads(DEFAULT.read_text(encoding="utf-8"))
+    assert stored == list(DEFAULT_LAYOUT), f"{DEFAULT.name} is stale: copy DEFAULT_LAYOUT"

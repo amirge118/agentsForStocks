@@ -3,7 +3,7 @@ import { render, type RenderResult } from "@testing-library/react"
 import type { ReactElement } from "react"
 
 import { Toaster } from "@/components/ui/toaster"
-import type { SymbolRepository } from "@/lib/api/repositories"
+import type { LayoutRepository, SymbolRepository } from "@/lib/api/repositories"
 import { RepositoryProvider, type Repositories } from "@/lib/api/repository-context"
 
 /** Render with a fresh QueryClient (no retries) and in-memory repositories. */
@@ -16,7 +16,7 @@ export function renderWithProviders(
   })
   const result = render(
     <QueryClientProvider client={queryClient}>
-      <RepositoryProvider repositories={repositories}>
+      <RepositoryProvider repositories={{ layouts: fakeLayoutRepository(), ...repositories }}>
         {ui}
         <Toaster />
       </RepositoryProvider>
@@ -36,6 +36,16 @@ export function fakeSymbolRepository(overrides: Partial<SymbolRepository> = {}):
     getPrices: jest.fn(),
     getOutcomes: jest.fn(),
     getFilingNews: jest.fn(),
+    ...overrides,
+  }
+}
+
+/** The default layout, unsaved: the page as it is without arranging. */
+export function fakeLayoutRepository(overrides: Partial<LayoutRepository> = {}): LayoutRepository {
+  return {
+    get: async () => ({ blocks: [], is_default: true }),
+    save: jest.fn(),
+    reset: jest.fn(),
     ...overrides,
   }
 }

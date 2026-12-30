@@ -3235,6 +3235,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The body didn't arrive, or isn't readable"
+          },
           "413": {
             "content": {
               "application/json": {

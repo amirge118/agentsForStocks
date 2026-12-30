@@ -14,8 +14,9 @@ async function call(
   body?: string,
   headers: Record<string, string> = body ? { "content-type": "application/json" } : {},
 ) {
-  const { DELETE, GET, POST } = await import("@/app/api/backend/[...path]/route")
-  const handler = method === "GET" ? GET : method === "DELETE" ? DELETE : POST
+  const { DELETE, GET, POST, PUT } = await import("@/app/api/backend/[...path]/route")
+  const handlers: Record<string, typeof POST> = { GET, DELETE, POST, PUT }
+  const handler = handlers[method]!
   const request = new NextRequest(url, { method, body, headers })
   return handler(request, { params: Promise.resolve({ path }) })
 }
@@ -50,6 +51,33 @@ describe("backend proxy", () => {
     expect(init.body).toBe('{"force":true}')
     expect(init.headers.get("X-API-Key")).toBe(KEY)
     expect(init.headers.get("Content-Type")).toBe("application/json")
+  })
+
+  it("forwards the saving of the page layout as a PUT, and refuses one from another origin", async () => {
+    const fetchMock = jest.fn().mockResolvedValue(
+      new Response('{"blocks":[],"is_default":false}', { headers: { "content-type": "application/json" } }),
+    )
+    global.fetch = fetchMock
+    const url = "http://dash/api/backend/layouts/stock"
+    const json = { "content-type": "application/json", host: "dash" }
+
+    const saved = await call("PUT", url, ["layouts", "stock"], '{"blocks":["risk.beta"]}', {
+      ...json,
+      origin: "http://dash",
+    })
+    expect(saved.status).toBe(200)
+    const [target, init] = fetchMock.mock.calls[0]
+    expect(String(target)).toBe("http://backend:8000/api/v1/layouts/stock")
+    expect(init.method).toBe("PUT")
+    expect(init.body).toBe('{"blocks":["risk.beta"]}')
+    expect(init.headers.get("X-API-Key")).toBe(KEY)
+
+    const other = await call("PUT", url, ["layouts", "stock"], '{"blocks":[]}', {
+      ...json,
+      origin: "http://elsewhere",
+    })
+    expect(other.status).toBe(403)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it("passes backend errors through unchanged", async () => {
