@@ -115,8 +115,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Track record over time: hit rate per month per agent on `/track-record`, to see whether a change helped — needs a few months of settled calls [PRIORITY: LOW]
 
 ## 5. Operations hygiene
--- [ ] `Figure.value` is typed `float | str | None`, but `whole()` stores an int, so serialising some sentences (/explanations, /home) logs a Pydantic `UserWarning`; widen the type and regenerate the contract [LOW]
- [x] `TTLCache` never dropped an expired entry and had no size cap: now it drops expired entries, then the soonest to expire, past `max_entries` (5,000)
+- [ ] `Figure.value` is typed `float | str | None`, but `whole()` stores an int, so serialising some sentences (/explanations, /home) logs a Pydantic `UserWarning`; widen the type and regenerate the contract [LOW]
+- [x] `TTLCache` never dropped an expired entry and had no size cap: now it drops expired entries, then the soonest to expire, past `max_entries` (5,000)
 - [x] Every provider result was cached for 6 hours: a call can now ask for its own TTL; portfolio quotes live 60 s while the market is open, 30 min while it is closed
 - [ ] `yf.download` prints a failed symbol to stdout instead of logging it ("1 Failed download"): harmless, but noise in the API's output. Silence it, or log it through `logging` [PRIORITY: LOW]
 - [ ] A run delayed past `misfire_grace_time` (1 hour, `app/agents/scheduler.py`) is lost: on a laptop that sleeps, make it a setting and allow ~6 hours (still the same New York market date). On 2026-11-09 and 11-11 the machine woke 1.5–2 hours late, so both nights would have run. Not critical: the next run sees the missed day's prices [PRIORITY: LOW]
