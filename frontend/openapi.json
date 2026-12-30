@@ -554,6 +554,19 @@
         "title": "ContributionView",
         "type": "object"
       },
+      "ErrorOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorOut",
+        "type": "object"
+      },
       "ExplanationsOut": {
         "description": "Hebrew sentences over the stored results, built when read (ADR-0001). A sentence's\n`text` has one `{key}` slot per figure; show each `display` left to right. A figure\nshown on its own takes its Hebrew `unit` after it.",
         "properties": {
@@ -751,6 +764,17 @@
             "description": "Of the run that produced the data (for a reused result, the original); None when missing",
             "title": "Data Date"
           },
+          "drawing": {
+            "description": "How the regular page draws it. fixed: always there; native: its own form, part of the default layout; card: once added; none: never stored, can't be added",
+            "enum": [
+              "fixed",
+              "native",
+              "card",
+              "none"
+            ],
+            "title": "Drawing",
+            "type": "string"
+          },
           "figures": {
             "description": "Its fields in the agent's stored result (dot paths)",
             "items": {
@@ -801,6 +825,14 @@
             "description": "The reason in Hebrew",
             "title": "Reason Text"
           },
+          "sentences": {
+            "description": "The /explanations sentence ids that are this block",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sentences",
+            "type": "array"
+          },
           "status": {
             "enum": [
               "shown",
@@ -825,7 +857,9 @@
           "status",
           "reason",
           "reason_text",
-          "data_date"
+          "data_date",
+          "drawing",
+          "sentences"
         ],
         "title": "InventoryBlockOut",
         "type": "object"
@@ -1276,6 +1310,54 @@
           "avg_latency_ms"
         ],
         "title": "LLMUsageRow",
+        "type": "object"
+      },
+      "LayoutOut": {
+        "description": "The blocks on the regular stock page, in order. Fixed blocks aren't listed.",
+        "properties": {
+          "blocks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "blocks",
+          "is_default"
+        ],
+        "title": "LayoutOut",
+        "type": "object"
+      },
+      "LayoutUpdate": {
+        "additionalProperties": false,
+        "description": "The whole new list; each id at most once.",
+        "properties": {
+          "blocks": {
+            "examples": [
+              [
+                "moat.gross_margin",
+                "earnings.reaction"
+              ]
+            ],
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Blocks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocks"
+        ],
+        "title": "LayoutUpdate",
         "type": "object"
       },
       "MoverOut": {
@@ -3085,6 +3167,103 @@
         "summary": "List Agents",
         "tags": [
           "agents"
+        ]
+      }
+    },
+    "/api/v1/layouts/stock": {
+      "delete": {
+        "operationId": "reset_stock_layout_api_v1_layouts_stock_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Reset Stock Layout",
+        "tags": [
+          "layouts"
+        ]
+      },
+      "get": {
+        "operationId": "get_stock_layout_api_v1_layouts_stock_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Get Stock Layout",
+        "tags": [
+          "layouts"
+        ]
+      },
+      "put": {
+        "operationId": "save_stock_layout_api_v1_layouts_stock_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The body is over 16 KB"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "The layout can't be saved"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Save Stock Layout",
+        "tags": [
+          "layouts"
         ]
       }
     },

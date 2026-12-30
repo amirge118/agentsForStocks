@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_container, get_session, symbol_param
+from app.api.v1.endpoints.layouts import stock_layout
 from app.api.v1.endpoints.outcomes import horizon_param
 from app.container import Container
 from app.core.clock import market_today
@@ -123,6 +124,7 @@ async def get_inventory(
         company_only=container.registry.company_only(),
         # FMP's free plan stops `earnings` at 5 rows; a paid plan raises the limit
         free_plan=container.settings.fmp_earnings_limit <= FREE_PLAN_MAX_LIMIT,
+        layout=(await stock_layout(session)).blocks,
     )
     return InventoryOut.model_validate(inventory)
 

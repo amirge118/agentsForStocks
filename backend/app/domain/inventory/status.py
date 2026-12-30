@@ -3,7 +3,7 @@ One status per inventory block for one stock, from its stored results. Pure, and
 defensively: a stored value of the wrong type or an impossible size gives a status.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import date
@@ -13,6 +13,7 @@ from app.domain.explanations.page import explain_symbol
 from app.domain.explanations.questions import UNFIT_MARGIN_ABOVE, Results, StoredResult
 from app.domain.explanations.sentence import Sentence, number
 from app.domain.inventory.catalog import AGENT_INPUTS, BLOCKS, Block, Field
+from app.domain.inventory.layout import DEFAULT_LAYOUT, Drawing, drawing
 from app.domain.signals import SignalLabel
 
 Status = Literal["shown", "stored_not_shown", "fetched_not_stored", "missing"]
@@ -48,6 +49,8 @@ class BlockStatus:
     reason: Reason | None
     reason_text: str | None
     data_date: date | None  # of the run that produced it; None: there is no data
+    drawing: Drawing  # how the regular page draws it (layout.py)
+    sentences: list[str]  # the /explanations sentences that are this block
 
 
 @dataclass(frozen=True)
@@ -65,15 +68,18 @@ def stock_inventory(
     *,
     company_only: AbstractSet[str],
     free_plan: bool,
+    layout: Sequence[str] = DEFAULT_LAYOUT,
 ) -> Inventory:
     """
     `results`: each agent's latest stored result (what /explanations reads).
     `page_results`: the latest per agent among the rows the page itself loads, and for
     outcome_review the newest of them with a lesson, as the page picks it.
+    `layout`: the block ids on the regular page (layout.py).
     """
     explanations = explain_symbol(symbol, results, today)
     fund = explanations.call.id == "call.fund"
     said = {s.id: s for question in explanations.questions for s in question.sentences}
+    said[explanations.call.id] = explanations.call
     blocks = []
     for block in BLOCKS:
         stored = results.get(block.agent)
@@ -91,7 +97,7 @@ def stock_inventory(
             status, reason = "missing", _why_nothing(block, stored.result, free_plan)
         elif not (_present(block, symbol, stored.result) or _stated(block, said)):
             status, reason = "missing", _why_missing(block, stored.result, free_plan)
-        elif _shown(block, said, page_results, fund):
+        elif _shown(block, said, page_results, fund, layout):
             status = "shown"
         else:
             status = "stored_not_shown"
@@ -106,6 +112,8 @@ def stock_inventory(
                 reason=reason,
                 reason_text=REASON_TEXTS[reason] if reason else None,
                 data_date=stored.data_date if stored and status != "missing" else None,
+                drawing=drawing(block),
+                sentences=list(block.sentences),
             )
         )
     return Inventory(symbol, explanations.run_date, blocks)
@@ -273,14 +281,29 @@ def _said_unknown(value: object) -> bool:
     return isinstance(value, str) and value.strip().lower() == "unknown"
 
 
-def _shown(block: Block, said: Mapping[str, Sentence], page_results: Results, fund: bool) -> bool:
+def _shown(
+    block: Block,
+    said: Mapping[str, Sentence],
+    page_results: Results,
+    fund: bool,
+    layout: Sequence[str],
+) -> bool:
+    # The unfit figures belong to the price question's notice: drawn whatever the layout says
+    if block.unfit_raw and not fund and _in_raw_figures(block, page_results.get(block.agent)):
+        return True
+    # For the model's own call, the fixed call panel draws the recommendation's reasoning
+    if block.id == "recommendation.view" and "call.model" in said:
+        return True
+    kind = drawing(block)
+    if kind != "fixed" and block.id not in layout:
+        return False
+    if kind == "card":  # it draws the agent's row from the page's window
+        return block.agent in page_results
     for sentence_id in block.sentences:
         sentence = said.get(sentence_id)
         # "אין נתון" shows nothing; "too few reports" still shows how many there are
         if sentence and (sentence.tone != "no_data" or sentence.figures):
             return True
-    if block.unfit_raw and not fund and _in_raw_figures(block, page_results.get(block.agent)):
-        return True
     if block.element is None:
         return False
     stored = page_results.get(block.agent)
