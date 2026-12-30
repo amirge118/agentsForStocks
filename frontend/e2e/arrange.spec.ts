@@ -2,9 +2,9 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import DEFAULT from "../src/test/default-layout.json"
-import { filingNews, symbolTrackRecord } from "../src/test/fixtures"
+import { filingNews, recommendation, symbolTrackRecord } from "../src/test/fixtures"
 import { inventoryFixture } from "../src/test/inventory-fixtures"
-import { stockAgents, stockFixture } from "../src/test/stock-fixtures"
+import { stockAgents } from "../src/test/stock-fixtures"
 import { sidewaysOverflow, violations } from "./checks"
 import { API, json, mockApi } from "./routes"
 
@@ -20,8 +20,9 @@ async function shot(page: Page, name: string, fullPage = true) {
 }
 
 async function serve(page: Page) {
-  const { explanations, results, recommendation } = stockFixture("normal")
-  const { inventory } = inventoryFixture("company")
+  // Sentences, rows and statuses from one set of results, the backend's contract file
+  const { explanations, results, inventory } = inventoryFixture("company")
+  const stored = results.find((r) => r.agent_type === "recommendation")!.result
   const server = { saved: null as string[] | null, fail: false }
   const layout = () => ({ blocks: server.saved ?? DEFAULT, is_default: server.saved === null })
   await page.clock.setFixedTime(new Date("2026-12-25T12:00:00Z"))
@@ -30,7 +31,16 @@ async function serve(page: Page) {
   await page.route(`${API}/agents`, (route) => json(route, stockAgents))
   await page.route(`${at}/explanations`, (route) => json(route, explanations))
   await page.route(`${at}/results**`, (route) => json(route, results))
-  await page.route(`${at}/recommendation`, (route) => json(route, recommendation))
+  await page.route(`${at}/recommendation`, (route) =>
+    json(route, {
+      ...recommendation,
+      ...stored,
+      run_date: explanations.run_date,
+      needs_review: [],
+      compliance: { status: "pass", findings: [], original_reasoning: null },
+      explanation: null,
+    }),
+  )
   await page.route(`${at}/outcomes**`, (route) => json(route, symbolTrackRecord))
   await page.route(`${at}/filing-news`, (route) => json(route, { ...filingNews, status: "off", lines: [] }))
   // The statuses follow the layout, as the backend's do
@@ -100,6 +110,9 @@ for (const viewport of WIDTHS) {
     // It is on the regular page, and after a reload too
     await page.goto("/symbols/AAPL")
     await expect(risk(page).locator('[data-block="risk.short_ratio"]')).toBeVisible()
+    await expect(page.getByRole("region", { name: "הקריאה" })).toContainText("למה הקריאה הזאת")
+    // The status and the value come from the same results
+    await expect(risk(page).locator('[data-block="risk.short_ratio"]')).not.toContainText("אין נתון")
     await page.reload()
     await expect(risk(page).locator('[data-block="risk.short_ratio"]')).toBeVisible()
     await checks(page)
@@ -189,6 +202,41 @@ for (const viewport of WIDTHS) {
     await shot(page, "layout-unknown", false)
   })
 }
+
+test("Escape pressed twice during a reset doesn't close the dialog", async ({ page }) => {
+  const server = await serve(page)
+  server.saved = DEFAULT.filter((id) => id !== "risk.debt")
+  let answer: ((status: number) => void) | undefined
+  await page.route(`${API}/layouts/stock`, async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback()
+    const status = await new Promise<number>((resolve) => (answer = resolve))
+    if (status !== 204) return json(route, { detail: "Database is down" }, status)
+    server.saved = null
+    return route.fulfill({ status })
+  })
+  await page.goto("/symbols/AAPL")
+  await page.getByRole("button", { name: "סידור הדף" }).click()
+  await page.getByRole("button", { name: "חזרה לברירת המחדל" }).click()
+  const dialog = page.getByRole("dialog", { name: "לחזור לברירת המחדל?" })
+  const confirm = dialog.getByRole("button", { name: "כן, לחזור" })
+  await confirm.focus()
+  await page.keyboard.press("Enter")
+  await expect(confirm).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await expect.poll(() => answer).toBeDefined()
+  await expect(dialog).toBeVisible()
+  answer!(500)
+  answer = undefined
+  await expect(dialog.getByRole("alert")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "ביטול" })).toBeFocused()
+  // And the retry works
+  await confirm.click()
+  await expect.poll(() => answer).toBeDefined()
+  answer!(204)
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => server.saved).toBeNull()
+})
 
 test("after a retry of the inventory the focused element is outlined", async ({ page }) => {
   await serve(page)

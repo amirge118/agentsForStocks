@@ -162,7 +162,11 @@ export function StockPage({ symbol }: { symbol: string }) {
     <>
       {actions(!fund, canArrange && arranging.buttons)}
       {arranging.extras}
-      {layout.data === undefined && <p className="text-sm text-ink-2">{he.arrange.unknown}</p>}
+      {layout.data === undefined && (
+        <p data-layout-unknown tabIndex={-1} className="text-sm text-ink-2">
+          {he.arrange.unknown}
+        </p>
+      )}
       {saved && !inventory.data && <p className="text-sm text-ink-2">{he.arrange.notApplied}</p>}
       {results.isError && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">

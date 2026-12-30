@@ -158,6 +158,22 @@ describe("backend proxy", () => {
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ["a foreign Origin", { "content-type": "application/json", origin: "http://elsewhere" }, 403],
+    ["no JSON content type", { origin: "http://dash" }, 415],
+  ])("refuses a reset of the page layout with %s", async (_, headers, status) => {
+    const fetchMock = jest.fn()
+    global.fetch = fetchMock
+
+    const resp = await call("DELETE", "http://dash/api/backend/layouts/stock", ["layouts", "stock"], undefined, {
+      host: "dash",
+      ...headers,
+    })
+
+    expect(resp.status).toBe(status)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it("forwards a JSON DELETE and passes a 204 through without a body", async () => {
     const fetchMock = jest.fn().mockResolvedValue(new Response(null, { status: 204 }))
     global.fetch = fetchMock

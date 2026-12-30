@@ -207,7 +207,9 @@ One layout serves every stock. Its source is `GET /api/v1/layouts/stock` (the li
 - A block that draws nothing for this stock is in the list too, with the note "לא מציג כלום במניה הזאת".
 - "חזרה לברירת המחדל" is beside "סידור הדף" while arranging is on and a layout is saved.
 
-**After a reset** focus goes to "סידור הדף". **With a status filter on**, a card just added or removed on the extended page stays in the filtered list until the filter changes, so its button keeps the focus.
+**An unknown layout:** when the saved layout can't be read, or hasn't arrived after 5 seconds, the page draws the default, says so, and offers no way to save.
+
+**After a reset** focus goes to "סידור הדף"; when the new layout can't be read back, to that message. **With a status filter on**, a card just added or removed on the extended page stays in the filtered list until the filter changes, so its button keeps the focus.
 
 **Focus:** it stays on the button pressed while that button is still there: "הוסף" and "הסר" on the extended page are one button whose text changes, and a move button moves with its line. When the button goes, focus goes to "הסר" on the next line, else on the previous one, else to the question's heading; on the extended page, to the block's title. When a move button becomes disabled, focus goes to the opposite one.
 

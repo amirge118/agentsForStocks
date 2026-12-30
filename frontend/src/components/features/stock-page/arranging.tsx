@@ -20,13 +20,15 @@ interface Pressed {
   after: (string | undefined)[]
   /** Not yet followed by focus: the list hasn't changed since the press */
   fresh: boolean
+  /** The list as focus last saw it */
+  seen: string | undefined
 }
 
 export function useArranging(layout: Layout | undefined, blocks: InventoryBlock[]) {
-  const { change, reset } = useLayoutChanges()
   const [on, setOn] = useState(false)
   const [asking, setAsking] = useState(false)
   const [said, setSaid] = useState("")
+  const { change, reset, saving } = useLayoutChanges(() => setSaid(he.arrange.notSaved))
   const root = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const pressed = useRef<Pressed | null>(null)
@@ -38,9 +40,15 @@ export function useArranging(layout: Layout | undefined, blocks: InventoryBlock[
     const press = pressed.current
     const at = root.current
     if (!press || !at || !on) return
+    const changed = press.seen !== order
+    press.seen = order
     const active = document.activeElement
     const lost = active === document.body || (active instanceof HTMLButtonElement && active.disabled)
-    if (!press.fresh && !lost) return
+    // A press is over once the list has followed it and the save has settled
+    const over = () => {
+      if (!press.fresh && !saving) pressed.current = null
+    }
+    if (!changed || (!press.fresh && !lost)) return over()
     press.fresh = false
     const button = (id: string | undefined, act: Act) =>
       at.querySelector<HTMLButtonElement>(`[data-line="${id}"] [data-act="${act}"]:not(:disabled)`)
@@ -51,19 +59,21 @@ export function useArranging(layout: Layout | undefined, blocks: InventoryBlock[
       press.after.map((id) => button(id, "remove")).find(Boolean) ??
       at.querySelector<HTMLElement>(`#question-${press.question}`)
     target?.focus()
-  }, [order, on])
+    over()
+  }, [order, on, saving])
 
   useLayoutEffect(() => {
     if (asking || !afterReset.current) return
     afterReset.current = false
-    toggle.current?.focus()
+    // No button after a reset that couldn't be read back: the message says why
+    ;(toggle.current ?? root.current?.querySelector<HTMLElement>("[data-layout-unknown]"))?.focus()
   }, [asking])
 
   const press = (question: Question["id"], line: Line, act: Act) => {
     const { id, title } = line.block
     const ids = lines(question, layout?.blocks ?? [], blocks).map((l) => l.block.id)
     const at = ids.indexOf(id)
-    pressed.current = { id, act, question, after: [ids[at + 1], ids[at - 1]], fresh: true }
+    pressed.current = { id, act, question, after: [ids[at + 1], ids[at - 1]], fresh: true, seen: order }
     // Worked out on the list as it is when applied, so a second quick press builds on the first
     change((current) => {
       if (act === "remove") {

@@ -40,7 +40,12 @@ export function ConfirmDialog({ title, body, confirm, cancel, busy = false, fail
     }
   }, [])
 
-  // The buttons were disabled while busy, which drops focus: bring it back into the dialog
+  // Disabled buttons drop focus to the body. Keys would then miss the dialog, and Chromium
+  // closes it on a second Escape whatever `cancel` said: keep focus on the dialog itself
+  useLayoutEffect(() => {
+    if (busy) dialog.current?.focus()
+  }, [busy])
+
   useLayoutEffect(() => {
     if (failed) first.current?.focus()
   }, [failed])
@@ -48,6 +53,7 @@ export function ConfirmDialog({ title, body, confirm, cancel, busy = false, fail
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       aria-labelledby={heading}
       aria-describedby={text}
       // Escape: the owner unmounts the dialog, so the browser doesn't close it on its own

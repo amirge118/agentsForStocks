@@ -60,20 +60,30 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
   const [chosen, setChosen] = useState<Open>(defaultOpen)
   const [filtered, setFiltered] = useState<Open | null>(null)
   const layout = useStockLayout()
-  const { change, saving } = useLayoutChanges()
   // A card just added or removed stays in a filtered list, so its button keeps the focus
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set())
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
   const [said, setSaid] = useState("")
-  const pressed = useRef<string | null>(null)
+  const { change, saving } = useLayoutChanges(() => setSaid(he.arrange.notSaved))
+  // The block whose button was pressed, until the press is over
+  const pressed = useRef<{ id: string; listed: boolean; applied: boolean } | null>(null)
   const { data, error, isPending } = inventory
   const path = `/symbols/${encodeURIComponent(symbol)}`
   // A button can go with the next render: focus falls to the body, and goes to the card's title
   useLayoutEffect(() => {
-    const id = pressed.current
-    if (!id || document.activeElement !== document.body) return
-    const card = page.current?.querySelector(`[data-block="${id}"]`)
-    if (card && !card.querySelector("[data-act]")) card.querySelector("h3")?.focus()
+    const press = pressed.current
+    if (!press) return
+    const card = page.current?.querySelector(`[data-block="${press.id}"]`)
+    const active = document.activeElement
+    if (active === document.body && card && !card.querySelector("[data-act]")) {
+      card.querySelector("h3")?.focus()
+      pressed.current = null
+      return
+    }
+    press.applied ||= layout.data?.blocks.includes(press.id) !== press.listed
+    // Over when the reader has moved on, or the save and the statuses have settled
+    const movedOn = active !== document.body && !card?.contains(active)
+    if (movedOn || (press.applied && !saving && !inventory.isFetching)) pressed.current = null
   })
   const never = error instanceof ApiError && error.status === 404
   const back = (
@@ -142,7 +152,7 @@ export function ExtendedPage({ symbol }: { symbol: string }) {
   // The statuses are the server's: until they are read again, a removed block still reads "shown"
   const stale = saving || inventory.isFetching || inventory.isRefetchError
   const press = (block: InventoryBlock, listed: boolean) => {
-    pressed.current = block.id
+    pressed.current = { id: block.id, listed, applied: false }
     setKept((now) => new Set(now).add(block.id))
     if (listed) setRemoved((now) => new Set(now).add(block.id))
     change((current) => {

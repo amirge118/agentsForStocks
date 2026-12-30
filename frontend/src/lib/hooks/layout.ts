@@ -15,6 +15,17 @@ import type { Layout } from "@/types/api"
 export const layoutKey = ["layouts", "stock"] as const
 const SAVE = ["layouts", "stock", "save"] as const
 const SCOPE = { id: "stock-layout" }
+/** The page waits for the layout before it draws; past this it is unknown */
+const READ_LIMIT_MS = 5_000
+
+class ReadTimeout extends Error {}
+
+function bounded<T>(read: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new ReadTimeout("The layout read timed out")), READ_LIMIT_MS)
+    void read.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
 
 /** What the server last confirmed, while saves are under way: where a refusal returns to. */
 const confirmed = new WeakMap<QueryClient, Layout>()
@@ -29,14 +40,17 @@ export function useStockLayout() {
   return useQuery({
     queryKey: layoutKey,
     queryFn: async () => {
-      const read = await layouts.get()
+      const read = await bounded(layouts.get())
       // While saves are under way the server is behind: a read must not undo what was pressed
       return confirmed.has(client) ? (client.getQueryData<Layout>(layoutKey) ?? read) : read
     },
+    // A read that hung once isn't waited for twice
+    retry: (failures, error) => !(error instanceof ReadTimeout) && failures < 1,
   })
 }
 
-export function useLayoutChanges() {
+/** `onRefused`: a save was refused and the page is back at what was last confirmed. */
+export function useLayoutChanges(onRefused: () => void) {
   const { layouts } = useRepositories()
   const client = useQueryClient()
   const read = () => client.getQueryData<Layout>(layoutKey)
@@ -62,13 +76,16 @@ export function useLayoutChanges() {
     onError: () => {
       const saved = confirmed.get(client)
       if (saved) client.setQueryData(layoutKey, saved)
+      onRefused()
       toast({ variant: "destructive", title: he.arrange.saveFailed, description: he.arrange.saveFailedDetail })
     },
-    onSettled: async () => {
+    // The reads aren't awaited: the next press would wait for them, unsent
+    onSettled: () => {
       // More presses are waiting: the last of them refreshes
       if (client.isMutating({ mutationKey: SAVE }) > 1) return
       confirmed.delete(client)
-      await Promise.all([client.invalidateQueries({ queryKey: layoutKey }), inventories(client)])
+      void client.invalidateQueries({ queryKey: layoutKey })
+      void inventories(client)
     },
   })
 
@@ -79,13 +96,15 @@ export function useLayoutChanges() {
       await client.cancelQueries({ queryKey: layoutKey })
       await layouts.reset()
       try {
-        client.setQueryData(layoutKey, await layouts.get())
+        client.setQueryData(layoutKey, await bounded(layouts.get()))
       } catch {
         // The old list is gone and the new one unread: unknown, so nothing can be saved over it
         await client.resetQueries({ queryKey: layoutKey })
       }
     },
-    onSuccess: () => inventories(client),
+    onSuccess: () => {
+      void inventories(client)
+    },
   })
 
   return { change: save.mutate, reset, saving: useIsMutating({ mutationKey: SAVE }) > 0 }

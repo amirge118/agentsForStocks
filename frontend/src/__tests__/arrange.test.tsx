@@ -1,9 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { ExtendedPage } from "@/components/features/extended/extended-page"
 import { arrange, asIs, lines, neighbour, swap } from "@/components/features/stock-page/arrange"
 import { StockPage } from "@/components/features/stock-page/stock-page"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { ApiError } from "@/lib/api/client"
 import type { LayoutRepository, SymbolRepository } from "@/lib/api/repositories"
 import { filingNews, symbolTrackRecord } from "@/test/fixtures"
@@ -460,6 +461,78 @@ describe("saving", () => {
     expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("נכשלה")
   })
 
+  it("shows the default after a few seconds when the read hangs, and offers no saving", async () => {
+    const layouts = server()
+    layouts.get.mockReturnValue(new Promise<Layout>(() => undefined))
+    const set = repositories({ layouts: layouts.repository })
+    renderWithProviders(<StockPage symbol={set.symbol} />, set.all)
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4_000)
+    })
+    expect(screen.queryByRole("region", { name: "מה קורה עכשיו?" })).not.toBeInTheDocument()
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2_000)
+    })
+    expect(screen.getByText(/הסידור השמור לא נטען/)).toBeInTheDocument()
+    expect(text("מה יכול להשתבש?")).toContain(start("risk.debt"))
+    expect(screen.queryByRole("button", { name: "סידור הדף" })).not.toBeInTheDocument()
+  })
+
+  it("sends the next press while the inventory read after a save is still out", async () => {
+    const layouts = server()
+    const stored = inventoryFixture("company").inventory
+    let reads = 0
+    await regular({
+      layouts: layouts.repository,
+      symbols: { getInventory: () => (reads++ ? new Promise<Inventory>(() => undefined) : Promise.resolve(stored)) },
+    })
+    const by = await startArranging()
+    await by.click(press("risk.debt", "הסר"))
+    await waitFor(() => expect(reads).toBe(2))
+    await by.click(press("risk.beta", "הסר"))
+    await waitFor(() => expect(layouts.stored()).toEqual(without("risk.debt", "risk.beta")))
+  })
+
+  it("says what really happened when a save is refused, and says the same press again", async () => {
+    const layouts = server(null, true)
+    await regular({ layouts: layouts.repository })
+    const by = await startArranging()
+    const region = () => screen.getAllByRole("status").find((e) => e.matches("p.sr-only"))!
+    for (const attempt of [0, 1]) {
+      await by.click(press("risk.debt", "הסר"))
+      await waitFor(() => expect(region()).toHaveTextContent("״חוב מול הון״ הוסר מהדף הרגיל."))
+      await act(async () => layouts.waiting[attempt]!.release(true))
+      await waitFor(() => expect(region()).toHaveTextContent("השינוי לא נשמר"))
+      expect(region()).not.toHaveTextContent("הוסר")
+      await waitFor(() => expect(line("risk.debt")).toBeInTheDocument())
+    }
+  })
+
+  it("leaves focus alone once a press has been dealt with", async () => {
+    const layouts = server()
+    const { queryClient } = await regular({ layouts: layouts.repository })
+    const by = await startArranging()
+    await by.click(press("risk.debt", "הסר"))
+    await waitFor(() => expect(press("risk.current_ratio", "הסר")).toHaveFocus())
+    await act(async () => {})
+    act(() => (document.activeElement as HTMLElement).blur())
+    // A later change of the list, as from another tab
+    await act(async () => queryClient.setQueryData(["layouts", "stock"], { blocks: without("risk.beta"), is_default: false }))
+    await waitFor(() => expect(line("risk.beta")).toBeNull())
+    expect(document.body).toHaveFocus()
+  })
+
+  it("puts focus on the message when the layout can't be read after a reset", async () => {
+    const layouts = server(without("risk.debt"))
+    await regular({ layouts: layouts.repository })
+    const by = await startArranging()
+    layouts.get.mockRejectedValue(new ApiError("down", 502))
+    await by.click(screen.getByRole("button", { name: "חזרה לברירת המחדל" }))
+    await by.click(screen.getByRole("button", { name: "כן, לחזור" }))
+    // The read is tried once more, a second later
+    await waitFor(() => expect(screen.getByText(/הסידור השמור לא נטען/)).toHaveFocus(), { timeout: 3000 })
+  })
+
   it("treats a layout unread after a reset as unknown", async () => {
     const layouts = server(without("risk.debt"))
     await regular({ layouts: layouts.repository })
@@ -467,9 +540,36 @@ describe("saving", () => {
     layouts.get.mockRejectedValue(new ApiError("down", 502))
     await by.click(screen.getByRole("button", { name: "חזרה לברירת המחדל" }))
     await by.click(screen.getByRole("button", { name: "כן, לחזור" }))
-    expect(await screen.findByText(/הסידור השמור לא נטען/)).toBeInTheDocument()
+    expect(await screen.findByText(/הסידור השמור לא נטען/, {}, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "סידור הדף" })).not.toBeInTheDocument()
     expect(layouts.save).not.toHaveBeenCalled()
+  })
+})
+
+describe("the confirmation dialog while its action runs", () => {
+  const dialog = (props: { busy?: boolean; failed?: string }, onCancel: () => void) => (
+    <ConfirmDialog title="t" body="b" confirm="yes" cancel="no" onConfirm={jest.fn()} onCancel={onCancel} {...props} />
+  )
+
+  it("holds both buttons, keeps focus and ignores Escape", () => {
+    const onCancel = jest.fn()
+    const view = render(dialog({}, onCancel))
+    view.rerender(dialog({ busy: true }, onCancel))
+    expect(screen.getByRole("button", { name: "yes" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "no" })).toBeDisabled()
+    expect(screen.getByRole("dialog")).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    expect(onCancel).not.toHaveBeenCalled()
+    // Escape as the browser reports it
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }))
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it("puts focus back on cancel when the action fails", () => {
+    const view = render(dialog({}, jest.fn()))
+    view.rerender(dialog({ busy: true }, jest.fn()))
+    view.rerender(dialog({ failed: "no luck" }, jest.fn()))
+    expect(screen.getByRole("button", { name: "no" })).toHaveFocus()
   })
 })
 
@@ -532,6 +632,24 @@ describe("adding and removing on the extended page", () => {
     expect(within(card("recommendation.view")!).getByRole("heading", { level: 3 })).toHaveFocus()
   })
 
+  it("leaves focus alone on a later render, once the card's title has had it", async () => {
+    const layouts = server()
+    const set = repositories({ layouts: layouts.repository })
+    const { queryClient } = renderWithProviders(<ExtendedPage symbol={set.symbol} />, set.all)
+    await screen.findByRole("group", { name: "סינון לפי סטטוס" })
+    await waitFor(() => expect(button("recommendation.view")).not.toBeNull())
+    button("recommendation.view")!.focus()
+    await user().keyboard("{Enter}")
+    const title = () => within(card("recommendation.view")!).getByRole("heading", { level: 3 })
+    await waitFor(() => expect(title()).toHaveFocus())
+    await act(async () => {})
+    act(() => title().blur())
+    const later = without("recommendation.view", "risk.beta")
+    await act(async () => queryClient.setQueryData(["layouts", "stock"], { blocks: later, is_default: false }))
+    await waitFor(() => expect(button("risk.beta")).toBeNull())
+    expect(document.body).toHaveFocus()
+  })
+
   it("never offers to add back a card that has no data, even while the removal is saving", async () => {
     const layouts = server([...DEFAULT, "risk.short_ratio"], true)
     await extended(layouts.repository, (i) => withMissing(i, ["risk.short_ratio"]))
@@ -562,7 +680,7 @@ describe("adding and removing on the extended page", () => {
     const layouts = server()
     layouts.get.mockRejectedValue(new ApiError("down", 502))
     await extended(layouts.repository)
-    expect(await screen.findByText(/הסידור השמור לא נטען/)).toBeInTheDocument()
+    expect(await screen.findByText(/הסידור השמור לא נטען/, {}, { timeout: 3000 })).toBeInTheDocument()
     expect(document.querySelector("[data-act]")).toBeNull()
   })
 })
