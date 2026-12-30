@@ -714,7 +714,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 
 ### T-40 · Data inventory with a visible status
 - type: story
-- status: in-review
+- status: done
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -733,10 +733,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: unit tests per status and reason; the coverage test above
 - log:
   - 2026-12-28 team-lead: PR #153
+  - 2026-12-28 team-lead: merged as #153
 
 ### T-41 · The extended stock page
 - type: story
-- status: in-progress
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -755,10 +756,11 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: component tests per status; E2E with mocks at 1280px and 390px; axe
 - log:
   - 2026-12-28 team-lead: branch feat/T-41-extended-page
+  - 2026-12-29 team-lead: merged as #154. It replaces the page at `/details`, which now redirects to it
 
 ### T-42 · Show the stored evidence on the extended page
 - type: story
-- status: todo
+- status: done
 - owner: agent-frontend
 - area: frontend
 - priority: P1
@@ -777,6 +779,7 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - verify by: component tests with full, partial, empty and old results; a headline with HTML and a `javascript:` link renders as harmless text
 - log:
   - 2026-12-27 team-lead: from the security review of T-50, required here: evidence is untrusted text, so render text nodes only; link only http/https, with `rel="noopener noreferrer"` and the host name visible; isolate it with `<bdi>`; show who said it; null means "not stored", never "none"; lists hold only the latest 10
+  - 2026-12-30 team-lead: merged, PR #160 (c734647), QA and security approved. The reworded failure case is accepted
 
 ### T-43 · "Add to the regular page"
 - type: story
@@ -800,16 +803,348 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - log:
   - 2026-12-28 agent-backend: PR #157, the backend part, is in review; the frontend part comes after T-41
 
-## M4 to M7 — epics, detailed when their milestone starts
+## M4 — a home page that says what changed
 
 ### T-44 · M4: a home page that says what changed
 - type: epic
 - status: todo
 - owner: agent-pm
 - area: frontend, backend
-- priority: P2
+- priority: P1
 - milestone: M4
 - goal: in one minute in the morning the user knows which stocks to open. The page shows calls that changed since the previous run with the reason, reports due in the next 14 days, stocks with weak or missing data, and one Hebrew line per watched stock with its call, score and daily percent move. A day without change says so, and a failed, partial or old run is marked at the top. No amounts and no mark of which stocks are held.
+- items, in build order: T-55, T-62, T-72, T-73, T-74 → T-56, T-57 → T-58, T-59, T-60 → T-61. Items between two arrows can run in parallel
+- log:
+  - 2026-12-29 agent-pm: split into T-55 to T-62, 35 points; priority P1, since M4 is next after M3
+  - 2026-12-29 agent-architect: the three questions are decided in ADR-0002. T-72, T-73 and T-74 added; 42 points
+
+**What exists today** (read in the code at 3327ff0; nothing was run against real data)
+
+| The page needs | Stored? | In the API? | Missing |
+|---|---|---|---|
+| Call, score, confidence, reason code | `recommendation` results, one per symbol and market date | `GET /symbols`, the latest for the whole list | One malformed stored row fails the whole list (`FUTURE_IMPROVEMENTS.md`, T-30 QA) |
+| The previous call | The same table | Only per symbol: `GET /symbols/{symbol}/results?agent=recommendation&limit=2`. `/portfolio/exposure` compares calls, but for holdings, so it must not be used | A list-wide comparison and its reason |
+| A run repeated on the same day | No: the second result replaces the first | No | "Previous" can only mean the previous market date with a result |
+| Company name, next report, daily move | `broad_analysis.company_name`, `earnings.next_earnings`, `market_scanner.metrics.change_pct` | Only per symbol, in `/results` | A list-wide read |
+| Whether a stock is a fund | `market_scanner.evidence.quote_type`, only in results stored since T-50 | Per symbol: `call.fund` in `/explanations`. `GET /symbols` returns `null` for a fund and for a new stock alike | A state per stock in the list |
+| How the last run went | `job_runs` (scheduled jobs only), `agent_runs` (every agent run) | `/health` has the state without a date, outside `/api/v1`. `GET /runs` lists agent runs, at most 1,000, with no summary | A run summary. A manual run that crashes leaves no record of its own (T-73) |
+| Weak or missing data | `agents_missing`, `agent_breakdown`, `data_gaps` | Per symbol: `/inventory`. `needs_review` is English text for a developer | A list-wide read with Hebrew reasons |
+| Assumptions | `claims` table (T-34) | None: `ClaimRepository` only adds and resolves | A read. Production has no rows until F1 is deployed |
+
+The next report date is read only when the `earnings` agent really runs, so a reused result can keep a moved or unknown date for up to 90 days. T-74 changes that. The page always says when the date was read.
+
+No backend code reads the currency a company reports in, so the valuation of one that doesn't report in dollars compares two currencies (T-72).
+
+**Rules for every item in M4 and M5**
+- No amounts held, no share counts, no word or mark that a stock is held, and no request to `/portfolio/*`.
+- New analysis sentences are built in the backend as `Sentence` (ADR-0001 section 6) and pass the forbidden-words test of T-37 (`test_explanation_page.py`). Nothing tells the user to buy or sell, or promises a result. A page that shows a call shows the disclaimer once.
+- No model call, no prompt change and no provider call while a page loads.
+- Provider text is untrusted: plain text, sanitised, in `<bdi>`. Internal error text (`agent_runs.error`, `job_runs.detail`) never reaches a page.
+- Right to left, no sideways page scroll at 390px, no serious or critical axe violation, meaning never by colour alone. Screenshots at 1280px and 390px in the PR.
+- Tests, fixtures and screenshots use only AAPL, MSFT, JPM and SPY, with invented figures.
+
+**Decided** in [ADR-0002](adr/0002-home-and-sector-reads.md), which also holds the contracts
+1. The home page's data is one new read, `GET /api/v1/home`. `GET /symbols` stays as it is until T-56 stops using it, and T-56 removes it (section 1).
+2. A manual run gets a row in the existing `job_runs`, also when it crashes; no new table (section 2, T-73).
+3. The next report date is refreshed whenever the `earnings` result is reused, from rows the runner already holds; no added call (section 3, T-74).
+
+### T-55 · One read with the state of every watched stock
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- points: 5
+- milestone: M4
+- parent: T-44
+- blocked by: none
+- blocks: T-56, T-57, T-67
+- security-relevant: outside text (company name) leaves through a new read
+- design: `docs/adr/0002-home-and-sector-reads.md` section 1 (contract, isolation, queries)
+- goal: the home page gets everything a row shows in one request, so it is quick and every row follows the same rules
+- acceptance:
+  - [ ] `GET /api/v1/home` exists with the contract of ADR-0002; a part that a later card adds isn't in it yet
+  - [ ] For each watched stock, in the list's order: symbol, company name (null when it equals the symbol), state, call, score, confidence, reason code, data date, trading sessions since then, one Hebrew line, next report (date, days left, the day it was read), daily percent move with its date
+  - [ ] State, first match wins: `no_analysis` (no stored result), `fund` (as `/explanations` decides it), `no_call` (results, but no recommendation), `company`
+  - [ ] The line, first match wins: `no_analysis` → that it wasn't analysed yet; `fund` and `no_call` → the `call` sentence of `/explanations`; code `thin_evidence` or `risk_cap` → its `call` sentence; code `model` → what the score alone says and that the model chose otherwise, without the closing colon that expects the English reasoning; otherwise → the analyst that adds most to the score and the one that takes most off it, each only from 1.0 point; neither → that no analyst pulls clearly either way
+  - [ ] Sessions since the data date come from the NYSE calendar (`domain/market_calendar.py`)
+  - [ ] A report date that has passed or is `"Unknown"` is null with a reason; the day it was read is `next_earnings_read_on` when stored (T-74), otherwise the result's data date; a daily move the scan didn't store is null, never 0
+  - [ ] The number of database queries is the same for 5 and for 50 stocks. The query, the state rule and the next report are shared code, since T-67 uses them
+  - [ ] The pull request states the response time and the Postgres query plan with 50 stocks; an index is added only if the plan needs one
+  - [ ] `GET /symbols` is unchanged
+  - [ ] The response carries the Hebrew disclaimer; the OpenAPI contract and the frontend types are updated
+- failure case: one stock has a malformed stored result → its row says that its data can't be read, and every other row is complete; one part of the response fails → it is null and the rest is returned; an empty list → an empty list, not an error
+- out of scope: what changed → T-57; the state of the run → T-59; weak data → T-60
+- verify by: API tests with AAPL (company), JPM (call differs from the rule), SPY (fund), a symbol with no result, and one malformed row; a query-count test at 5 and 50 stocks; a table test of the line's rules
+
+### T-56 · The list of stocks on the home page
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend, backend, infra
+- priority: P1
+- points: 5
+- milestone: M4
+- parent: T-44
+- blocked by: T-55
+- blocks: T-58, T-59, T-60, T-71
+- security-relevant: provider text shown in the page (company name); an edit of the CI workflow (`.github/workflows/ci.yml`); an authentication test moves to another route
+- design: `docs/DESIGN.md` 3.2 and `StockRow` in section 8
+- goal: the user sees every watched stock in one line and opens the one that needs attention
+- acceptance:
+  - [ ] Each row shows name and symbol, the Hebrew line, call, score, next report and daily move, in that order; the name's link covers the row and is its only link; at 390px the row stacks in the same order
+  - [ ] The call follows DESIGN decision 5: a word, an arrow and the English action, without gain or loss colour
+  - [ ] Order "דורש תשומת לב": first a daily move of 5.0% or more in either direction; then a call that differs from the score rule; then the rest; inside each group the user's own order. The rule is written in a disclosure. T-58 adds changed calls as the first group. A stock without a usable valuation isn't raised, since that rarely changes from day to day; T-60 lists it. `docs/DESIGN.md` 3.2 is updated in the same PR
+  - [ ] A fund says that it has no call and why; a new stock says "עוד לא נותחה" with a button that runs it alone
+  - [ ] Adding, removing and reordering stay possible, by keyboard too, behind one button, "עריכת הרשימה"; while editing, the list is in the user's own order
+  - [ ] The page makes one data request for the list, `GET /home`. Today's score line costs one more request per stock and is dropped (DESIGN 3.2)
+  - [ ] `GET /symbols` has no user left and is removed with its schema, its generated types and its row in `docs/ARCHITECTURE.md` section 8. What still calls it moves to `GET /home` in the same PR:
+    - the smoke test in `.github/workflows/ci.yml` (line 166 at 003b96d), which looks for `"AAPL"` through the proxy. No other line of the workflow changes
+    - `frontend/e2e/dashboard.spec.ts`, including the check that the proxy refuses a visitor who isn't signed in, and the mocks in `routes.ts`, `call-explanation.spec.ts`, `hebrew-shell.spec.ts` and `watchlist-phone.spec.ts`
+    - `backend/tests/integration/test_auth.py` and `test_api.py`: the authentication checks move, and none is dropped
+  - [ ] The rows appear within 2 seconds with 50 stocks on the local stack
+- failure case: the read fails → "הטעינה נכשלה" with a retry, and a refetch that fails keeps the rows on screen; an empty list → how to add the first stock
+- out of scope: changes, the change in call on a row, and reports → T-58; order by sector → T-71; a 60-day price line → `FUTURE_IMPROVEMENTS.md`
+- verify by: component tests per state and for the order; E2E with mocks at 1280px and 390px: open a stock, add, reorder by keyboard, remove; a test that counts requests; axe
+
+### T-57 · What changed since the previous run, and why
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- points: 5
+- milestone: M4
+- parent: T-44
+- blocked by: T-55
+- blocks: T-58
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 1 (`change`, `changes`)
+- goal: the user reads what moved and what moved it, instead of comparing two days himself
+- acceptance:
+  - [ ] For each stock the latest recommendation is compared with the one of the previous market date that has one, and both dates are returned
+  - [ ] A stock counts as changed when its call differs, or its score moved by 5.0 points or more, or its confidence by 10 points or more, measured on the figures as shown (one decimal, whole percent). Below that it is "no change". The limits sit beside the other wording limits and change no call
+  - [ ] Only a stock whose latest recommendation is at most one trading session old can be changed; an older one is "not updated"
+  - [ ] The reason is built from the two stored breakdowns, as sentences in this order: analysts with a weight that reported in only one of the two runs; up to three analysts whose part of the score moved by 1.0 point or more, largest first, with their signal before and after; who decided, when the new reason code isn't `rule` or isn't the previous one
+  - [ ] The two results of every stock are read in one query
+  - [ ] None of these holds → "הסוכנים כמעט לא השתנו", and for a changed call also that the model chose differently this time
+  - [ ] The response also counts: calls changed, other changes, unchanged, not updated, first analysis, no comparison possible, and funds (they have no call). A stock without a call and one whose data can't be read count as no comparison possible. The counts add up to the list
+- failure case: one of the two results has no score, no known call or a breakdown that doesn't add up to its score → the change shows without a reason and says that the detail is missing; a first analysis → "ניתוח ראשון", never "changed"
+- out of scope: a comparison inside one day (the first result isn't kept) → not planned; assumptions → T-61; an alert → `FUTURE_IMPROVEMENTS.md`; changing weights or limits → T-47
+- verify by: table tests: a changed call; 4.9 and 5.0 points; 9 and 10 points of confidence; an analyst missing in one run; a call that changed by the model alone; a gap of several days; a holiday between the runs; two runs on one day; a fund
+
+### T-58 · The home page opens with what changed and what is due
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P1
+- points: 5
+- milestone: M4
+- parent: T-44
+- blocked by: T-56, T-57
+- blocks: T-61
+- security-relevant: provider text shown in the page (company name)
+- goal: in one minute the user knows whether anything needs him today
+- acceptance:
+  - [ ] The title says how many calls changed since the previous run. With none: "מאז הריצה הקודמת אף קריאה לא השתנתה", and nothing on the page suggests that something is missing
+  - [ ] "מה השתנה": changed calls first, then changes of score or confidence. Each shows before and after, both dates and the reason sentences, and links to the stock
+  - [ ] "דוחות ב-14 הימים הקרובים": calendar days from today through day 14, nearest first, with the date, the days left and the day the date was read
+  - [ ] Stocks whose report date is unknown or has passed are named in one line under that list; funds are left out
+  - [ ] Each row of the list also shows the change in call (DESIGN 3.2, item 4), between the score and the next report: the call before and after in words when it changed, "ללא שינוי" when it didn't, and nothing for a fund, a first analysis or a stock that can't be compared or wasn't updated. At 390px it stacks in the same place
+  - [ ] Changed calls become the first group of the order "דורש תשומת לב"
+  - [ ] No "stronger" or "weaker" verdict and no gain or loss colour on a changed call
+- failure case: the newest results are more than one trading session old → the title gives their date and doesn't claim that today is without change; only first analyses → "עוד אין ריצה קודמת להשוות אליה"
+- out of scope: assumptions → T-61; sector summary → T-71 and M5
+- verify by: component tests: a changed call, in its section and in its row, an unchanged row and a row that can't be compared, only a score move, no change, first run, old results, a report today, on day 14 and on day 15, an unknown date; E2E with mocks at both widths; axe
+
+### T-59 · Say when the last run failed, was partial or is old
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend, frontend
+- priority: P1
+- points: 5
+- milestone: M4
+- parent: T-44
+- blocked by: T-56, T-62, T-73
+- security-relevant: internal error text must not reach the page
+- design: `docs/adr/0002-home-and-sector-reads.md` sections 1 (`run`) and 2
+- goal: the user never takes yesterday's picture for today's
+- acceptance:
+  - [ ] One state for the whole list, first match wins:
+    1. `never`: no watched stock has a result
+    2. `failed`: every agent run on the newest run date failed; or one of these happened, and no agent run ended as completed or reused since that run started or was due: the scheduler is on and the latest due daily run failed or never started; the latest manual run failed or was interrupted (its row says `running` for over 4 hours)
+    3. `old`: the newest result across all watched stocks is more than one trading session old
+    4. `partial`: on the newest run date the last run of at least one agent on one watched stock failed. A failure that a retry repaired doesn't count. Or the latest recorded run, daily or manual, ended as failed or interrupted after some of its agents finished
+    5. `ok`: anything else
+  - [ ] Any state but `ok` shows a `Notice` as the first thing on the page: what happened, the date of the data shown, and for `partial` how many stocks are affected, when that is known
+  - [ ] `ok` shows nothing at the top
+  - [ ] `old` and `failed` offer the "הרצת ניתוח" button; a run already in progress (409) says so
+- failure case: the state can't be read → the page says that the state of the last run is unknown, and the list still shows; the scheduler is off → only results and agent runs decide, and nothing says that a run was missed
+- out of scope: which agent failed on which stock → T-60; showing a run in progress → `FUTURE_IMPROVEMENTS.md`; alerts → `FUTURE_IMPROVEMENTS.md`
+- verify by: backend tests per state and for the order between them: a daily failure followed by a good manual run, a manual run that crashed before and after its first agent, a run that is still going, a repaired retry, a holiday, a weekend, a scheduler that is off; a test that no internal error text is in the response; component tests per state
+
+### T-60 · Name the stocks with weak or missing data
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend, frontend
+- priority: P1
+- points: 3
+- milestone: M4
+- parent: T-44
+- blocked by: T-56, T-72
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 1 (`weak`)
+- goal: the user knows which calls to trust less, and why
+- acceptance:
+  - [ ] A stock is listed for each of these that holds, with a Hebrew reason, in this order: never analysed; no company call although it isn't a fund; an agent's last run on the stock's newest run date failed (agents named); fewer than 4 analysts reported; analysts without a result or with nothing to judge hold 20% or more of the weight (named; the limit the recommendation already uses); the model was unavailable for an analyst with a weight (named); no usable valuation (no value could be calculated, no market cap, a margin above +100%, or reports in another currency than the market cap, T-72); its data is more than one trading session old while other stocks are newer
+  - [ ] Each entry links to the stock's extended page, where every block has its status (T-40, T-41)
+  - [ ] A gap that is so by design is no reason on its own: a source outside the data plan, a company agent on a fund, or a weak valuation fit of a lender such as JPM
+  - [ ] The section comes after the list; without any stock it says that no stock has weak data
+- failure case: the check fails for one stock → that stock is listed as "לא ניתן לבדוק את הנתונים", and the others are unaffected
+- out of scope: a count of missing blocks per stock (the inventory reads one stock at a time) → not planned; new sources → `docs/plans/agent-data-quality.md`
+- verify by: a table test per reason and per exclusion, with 19% and 20% of the weight; component tests with none, one and several reasons
+
+### T-61 · Show the assumptions the last run recorded
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend, frontend
+- priority: P2
+- points: 5
+- milestone: M4
+- parent: T-44
+- blocked by: T-58
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 1 (`new_claims`, `claims_due`); `docs/adr/0001-information-site-data.md` section 1
+- goal: the user sees what the system expects from the next report before it comes out
+- acceptance:
+  - [ ] "הנחות חדשות" lists the claims recorded on a stock's newest run date, when that is at most one trading session ago: one Hebrew sentence per claim with the metric, the threshold, the direction and which report decides it. All six claim types and the three directions of T-34 have a sentence
+  - [ ] When an earlier open claim of the same stock, agent and type had another threshold or direction, the sentence also gives the earlier one
+  - [ ] In the list of reports due, a stock shows how many of its open claims its next quarterly report decides
+  - [ ] The wording is "המערכת מניחה", never that it will happen, and a claim isn't called right or wrong here
+  - [ ] Claims are only read: nothing on this path writes or resolves one
+  - [ ] No new claim on a day → the section is left out
+- failure case: the claims can't be read → a line says so and the rest of the page is complete; a claim past its date and still open → "עוד לא נבדקה"
+- out of scope: checking a claim and showing how it ended → T-46
+- verify by: a test per claim type and direction; first claim, changed claim, same claim not repeated; a component test; the write-once tests of T-34 unchanged
+- log:
+  - 2026-12-29 agent-pm: production has no claims until F1 is deployed and the agents have really run
+
+### T-62 · Count trading days the same way on every page
+- type: bug
+- status: todo
+- owner: agent-backend
+- area: backend, frontend
+- priority: P1
+- points: 2
+- milestone: M4
+- parent: T-44
+- blocked by: none
+- blocks: T-59
+- security-relevant: no
+- evidence: `isStale` and `marketDaysBetween` in `frontend/src/lib/charts.ts` skip weekends only; the backend knows the exchange's holidays (`domain/market_calendar.py`)
+- goal: the stock page and the home page never disagree on whether data is old
+- acceptance:
+  - [ ] `/explanations` returns the trading sessions since its run date, from the NYSE calendar; more than one is old, as today
+  - [ ] Given data of 2026-12-24 opened on Monday 2026-12-28, then no page calls it old (one session: the 25th is a holiday); on 2026-12-29 before that day's run every page does (two sessions)
+  - [ ] Every use of the weekday count is replaced, and the frontend's own count is removed
+- failure case: the field is missing in the response → no old-data notice and no crash; a date in the future counts as 0
+- out of scope: one-off closures and early closes → `FUTURE_IMPROVEMENTS.md`
+- verify by: unit tests over a weekend, Christmas and New Year's Day; component tests at 1 and 2 sessions
+
+### T-72 · Don't value a company whose reports are in another currency
+- type: bug
+- status: todo
+- owner: agent-backend
+- area: backend, agents
+- priority: P1
+- points: 3
+- milestone: M4
+- parent: T-44
+- blocked by: none
+- blocks: T-60, T-75
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 7
+- evidence: `summarize` in `backend/app/domain/valuation.py` compares a value built from statements with the market cap, and no backend code reads `financialCurrency` or `reportedCurrency`. Checked on 2026-12-29: for a company listed in dollars that reports in euros the margin came out -20.6% and bearish, about -7% and neutral after a rough conversion, and nothing flags it
+- goal: a company that reports in another currency never gets a valuation that looks normal and is wrong
+- acceptance:
+  - [ ] The check compares the currency of the statements (`financialCurrency` of `info`, and `reportedCurrency` of each FMP row that was used) with the currency of the market cap (`currency` of `info`, else of FMP's profile)
+  - [ ] Given that they differ, then no value computed from statements is stored, in the shape an empty valuation has today: `dcf` bear, base and bull 0.0, `avg_intrinsic_value` 0.0, and `ev_ebitda_value`, `earnings_power_value`, `margin_of_safety` and `implied_growth` null. The signal and the rule's signal are neutral at 0%, the reasoning names both currencies, no model is called and no claim is written
+  - [ ] What stays: `market_cap`, in its own currency; the growth and discount rates, which have no currency; and `evidence.cash_flow` with its source, which is in the one currency that `statement_currency` names
+  - [ ] Given statement sources that name two different currencies, then `cash_flow` and `statement_currency` are null too
+  - [ ] "האם היא יקרה?" then says with `price.model_unfit` that the company's reports are in another currency than its market cap. No figure and no wording of a bargain
+  - [ ] The `fundamentals` agent treats P/B and P/S of such a company as missing, in its vote, its prompt and its stored result
+  - [ ] Given a currency that isn't known on one side, then the valuation runs as today, the evidence holds null for that side, and a warning in the log says which side is missing
+  - [ ] Given statements from the Yahoo fallback, whose rows carry no currency, then `financialCurrency` of `info` stands for them; when `info` has none either (it came back with a quote only), the statement currency isn't known and the line above holds. A foreign filer can still get a wrong valuation there: a known gap, visible in the log and in the null evidence
+  - [ ] Given AAPL, MSFT and JPM, which report in dollars, then every figure, signal and prompt is unchanged: the calibration tests and the prompt snapshots pass without an update
+  - [ ] `ValuationEvidence` holds `statement_currency` and `market_currency`, both optional, and the inventory accounts for them
+  - [ ] FMP's fill of missing fundamentals (`to_info_fields`) carries both currencies
+  - [ ] The extended page needs no change: with T-42 (#160) its statement and valuation figures carry no sign and the card says "במטבע הדוחות של החברה", which stays true, and an empty value shows as "אין נתון". The line in `docs/DESIGN.md` 3.1 that the backend stores no reporting currency is updated
+  - [ ] No added request to a provider
+- failure case: a currency that isn't text, or is empty → not known; pence and pounds (`GBp`, `GBP`) → different
+- out of scope: converting → `FUTURE_IMPROVEMENTS.md`, needs the owner's approval of a source of rates; naming the currency on the extended page → `FUTURE_IMPROVEMENTS.md`; correcting stored results → the next run replaces them
+- verify by: table tests of the check: same, different, each side missing, each source, two statement sources that disagree; an agent test with an invented EUR filer that asserts every field of the stored result and its evidence, those that are empty and those that stay, and that no model was called; the same filer with statements from the Yahoo fallback, with and without `financialCurrency`, asserting the warning; tests of the fundamentals result and of the sentence
+- log:
+  - 2026-12-29 agent-architect: created. Whether a watched stock is such a company isn't known, since production wasn't read. No eval report: no prompt changes and dollar filers keep their figures
+  - 2026-12-30 agent-architect: after QA of #161: every value computed from statements is emptied, not only the average and the margin; the Yahoo fallback without a currency is spelled out
+
+### T-73 · Record manual pipeline runs, also the ones that crash
+- type: tech
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P1
+- points: 2
+- milestone: M4
+- parent: T-44
+- blocked by: none
+- blocks: T-59
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 2
+- evidence: `PipelineLauncher._finished` only logs a crash, and `scripts/run_pipeline.py` and `scripts/verify.py` record nothing; only the scheduler uses `JobRecorder`
+- goal: the system can tell a run that crashed from one that never started
+- acceptance:
+  - [ ] Given a run started with `POST /pipeline/runs`, `scripts.run_pipeline` or `scripts.verify`, then `job_runs` has a row with `job_id` `manual_pipeline`, its start and end, and `completed`, `partial` or `failed`
+  - [ ] Given a run that raises before its first agent, then its row is `failed`
+  - [ ] Given a run cancelled because the API shuts down, or stopped with Ctrl-C, then its row is `failed` and the cancellation still takes effect; the row is written before the database connections close
+  - [ ] One function says whether a row is still going, ended, or was interrupted (`running` for more than 4 hours), for T-59
+  - [ ] A run refused with 409 or 422, and a run of a past date (`--date`), add no row
+  - [ ] `/health` returns what it returned before, for scheduled jobs too
+  - [ ] No migration
+- failure case: the row can't be written → a warning in the log, and the run goes on
+- out of scope: showing it → T-59; showing a run in progress, and the pipeline lock for the command line → `FUTURE_IMPROVEMENTS.md`
+- verify by: tests of the launcher and the scripts: completed, partial, crashed, cancelled, refused, past date, and a database that fails on the first write; the scheduler and `/health` tests unchanged
+
+### T-74 · Keep the next report date fresh
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend, agents
+- priority: P1
+- points: 2
+- milestone: M4
+- parent: T-44
+- blocked by: none
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 3
+- evidence: `AgentRunner._reuse` copies the `earnings` result for up to 90 days with its old `next_earnings`, right after `_new_report_since` read the rows that hold the new date
+- goal: a report that was moved or announced shows with its right date on the next run
+- acceptance:
+  - [ ] Given a reused `earnings` result and rows with an upcoming report, then the copy holds that date, and the run date as `next_earnings_read_on`
+  - [ ] Only these two fields differ from today's copy: signal, confidence, reasoning and `reused_from` are the same, no model is called and no claim is written
+  - [ ] Given rows without an upcoming report, or a read that fails, then the date and its read day stay as they were
+  - [ ] `now.next_report` and `change_mind.report` carry the read day as their date, or the result's data date when there is none
+  - [ ] No other agent's reuse changes, and a run of a past date doesn't reach this step
+  - [ ] No added FMP request in a normal run, proved by a test that counts requests
+  - [ ] The inventory accounts for the new field
+- failure case: a row with a malformed date → the row is skipped; the step raises → the result is reused as before, with a warning in the log
+- out of scope: a calendar of all reports → not planned; refreshing between runs → not planned
+- verify by: runner tests: a moved date, a date that became known, no upcoming row, a failed read, a past-date run; sentence tests with and without a read day
+
+## M5 — sectors, niches and comparison
 
 ### T-45 · M5: sectors, niches and comparison
 - type: epic
@@ -819,7 +1154,298 @@ The repo is public: no item, test, log or screenshot names a held symbol or an a
 - priority: P2
 - milestone: M5
 - security-relevant: a new write endpoint
-- goal: the user judges a stock against its like, in a classification he controls. A sector list (the 11 standard sectors, plus funds and unclassified) with a free niche below each. The provider's label stays visible beside the user's correction, and the correction survives new runs. A sector page shows its companies by niche, the spread of calls as counts, medians of key figures from three companies up, upcoming reports, and who is strongest on each of the seven questions. Comparison puts 2 to 4 companies side by side with the same figures and explanations. The provider's sector also feeds the valuation (`_SECTOR_EV_EBITDA`, `cash_flow_dcf_fits`); the correction changes display only, since feeding it to the valuation needs an eval report.
+- goal: the user judges a stock against its like, in a classification he controls. A sector list (the 11 standard sectors, plus funds and unclassified) with a free niche below each. The provider's label stays visible beside the user's correction, and the correction survives new runs. A sector page shows its companies by niche, the spread of calls as counts, medians of key figures from three companies up, upcoming reports, and who is highest on the questions that have a comparable figure. Comparison puts 2 to 4 companies side by side with the same figures and explanations. The provider's sector also feeds the valuation (`_SECTOR_EV_EBITDA`, `cash_flow_dcf_fits`); the correction changes display only, since feeding it to the valuation needs an eval report.
+- items, in build order: T-63, T-67, T-75 → T-64, T-66, T-68 → T-65, T-69 → T-70, T-71. Items between two arrows can run in parallel
+- log:
+  - 2026-12-29 agent-pm: split into T-63 to T-71, 36 points. "Who is strongest on each of the seven questions" became "who is highest or lowest on four figures" (T-68): three of the questions have no figure on which more is better
+  - 2026-12-29 agent-architect: the three questions are decided in ADR-0002. T-75 added, T-67 is smaller because it builds on T-55; 35 points
+
+The rules under T-44 hold here too.
+
+**What exists today** (read in the code at 3327ff0)
+
+| Subject | State |
+|---|---|
+| Sector and industry of a stock | In the stored `broad_analysis` result (`sector`, `industry`): FMP's profile first, Yahoo second, `"Unknown"` when both are silent. Renewed on a new report or after 30 days. No column, no table |
+| A second label | `market_scanner.evidence.sector`, Yahoo's own, stored since T-50 |
+| What the valuation reads | `info["sector"]` and `info["industry"]` at run time, usually Yahoo's. So the label on the page can differ from the one that chose the multiple. The valuation stores `cash_flow_dcf_fits`, but not the label or the multiple (T-75) |
+| Funds | No sector is stored: `broad_analysis` doesn't run for them. The kind is in `market_scanner.evidence.quote_type` |
+| The user's correction | Doesn't exist. **It is stored in the new table `symbol_classifications`, decided in [ADR-0001 section 3](adr/0001-information-site-data.md#3-sectors-and-niches)**, with its three endpoints and the display-only rule |
+| The watchlist | Symbol, position and date only (`models/watchlist.py`). It doesn't hold a sector and doesn't get one |
+| Comparing stocks | Nothing: `/explanations` reads one stock at a time |
+| `sector_targets` | Belongs to the hidden portfolio pages. Not used here |
+
+**Decided** in [ADR-0002](adr/0002-home-and-sector-reads.md), which also holds the contracts
+1. The cells of T-67 come from `GET /api/v1/comparison?symbols=...`, for up to 50 watched stocks. The summary of T-68 is `GET /api/v1/sectors/{sector}` (section 4).
+2. A correction stays when its stock leaves the watchlist, isn't served meanwhile, and applies again when the stock returns (section 5).
+3. The valuation stores the sector label, the industry and the multiple it used, as evidence that changes no figure (section 6, T-75).
+
+### T-63 · A sector for every stock, with a correction the user owns
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P2
+- points: 5
+- milestone: M5
+- parent: T-45
+- blocked by: none (migration `0013` is on main, #157)
+- blocks: T-64, T-66, T-68, T-71
+- security-relevant: a new write endpoint, and free text that is stored and shown
+- design: `docs/adr/0001-information-site-data.md` section 3 (table, endpoints, privacy); `docs/adr/0002-home-and-sector-reads.md` section 5 (migration, leaving the list)
+- goal: every stock has one place in the site's order, and a wrong label can be put right for good
+- acceptance:
+  - [ ] The table and the endpoints of ADR-0001 section 3 exist, with an additive migration that also downgrades: `0014`, after `0013`
+  - [ ] The effective sector, first match wins: `fund` when the stock is stored as a fund; the user's sector; the provider's, when it is one of the 11 names below without regard to case; `unclassified`
+  - [ ] The provider's sector and industry are always returned as they came, beside the correction and a flag that says whether there is one. A name outside the 11 is `unclassified` and stays visible
+  - [ ] Given a correction, when the agents run again, also with `--force`, then the correction holds and the provider's label is the new one
+  - [ ] Given a correction, then `cash_flow_dcf_fits`, the multiple and every agent's result are unchanged, and a test fails if an agent, a provider or `domain/valuation.py` reads the table
+  - [ ] A correction can hold a sector, a niche or both. A fund takes a niche only. Removing it returns to the provider's label
+  - [ ] Given a corrected stock that leaves the watchlist, then its row stays, `GET /classifications` leaves it out, and the correction applies again once the stock is back
+  - [ ] No symbol, sector or niche of the user is in a migration, a seed, a log line or the repo
+- the 11 sectors (key, name from the provider, Hebrew):
+
+| Key | Provider | Hebrew |
+|---|---|---|
+| `technology` | Technology | טכנולוגיה |
+| `healthcare` | Healthcare | בריאות |
+| `financial_services` | Financial Services | שירותים פיננסיים |
+| `consumer_cyclical` | Consumer Cyclical | צריכה מחזורית |
+| `consumer_defensive` | Consumer Defensive | צריכה בסיסית |
+| `communication_services` | Communication Services | תקשורת |
+| `industrials` | Industrials | תעשייה |
+| `energy` | Energy | אנרגיה |
+| `utilities` | Utilities | חשמל, גז ומים |
+| `real_estate` | Real Estate | נדל"ן |
+| `basic_materials` | Basic Materials | חומרי גלם |
+| `fund` (derived) | | קרנות |
+| `unclassified` (derived) | | ללא סיווג |
+
+- failure case: an unknown sector, a sector for a fund, an empty correction, or a niche over 40 characters, with a line break or a control character → 422 and nothing changes; a stock that isn't watched → 404; removing a correction that doesn't exist → 204
+- out of scope: feeding the correction to the valuation → `FUTURE_IMPROVEMENTS.md` (needs an eval report); several niches for one stock → not planned
+- verify by: API tests for every rule and refusal and for a missing API key; a table test of the 11 names, `"Unknown"` and an unfamiliar name; a pipeline run with a correction in place; the Postgres migration test up and down
+
+### T-64 · The list of sectors
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P2
+- points: 3
+- milestone: M5
+- parent: T-45
+- blocked by: T-63
+- blocks: T-65, T-69
+- security-relevant: provider text and the user's free text shown in the page
+- goal: the user sees how his list is spread over sectors and niches
+- acceptance:
+  - [ ] `/sectors` is in the top bar as "סקטורים" and lists each sector that has a watched stock: Hebrew name, number of stocks, and its niches with their stocks. Order: most stocks first, then by Hebrew name; funds and unclassified come last
+  - [ ] A stock's niche is the user's when he gave one; otherwise the provider's industry, marked "לפי ספק הנתונים"; with neither, "בלי נישה". Two niches are the same when they differ only in case or in spaces
+  - [ ] Sectors without a stock are named in one line below the list
+  - [ ] A corrected stock carries a mark, in words, with the provider's label beside it
+  - [ ] Counts are of stocks, never a percent, and never a weight by money
+- failure case: the read fails → an error with a retry; an empty watchlist → an explanation and a link to the home page; a stock not analysed yet is under "ללא סיווג" with "עוד לא נותחה"
+- out of scope: correcting → T-65; the sector's own page → T-69 (until then the sector's name isn't a link)
+- verify by: component tests with one sector, several, funds, unclassified, a corrected stock and an empty list; E2E at 1280px and 390px; axe
+
+### T-65 · Correct a sector and name a niche
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P2
+- points: 5
+- milestone: M5
+- parent: T-45
+- blocked by: T-64
+- security-relevant: uses the new write endpoint; free text shown in the page
+- goal: the user puts a wrong label right in a few seconds, and always sees what the source said
+- acceptance:
+  - [ ] "תיקון סיווג" on each stock of the list opens a dialog with a sector select (the 11, or "לפי ספק הנתונים") and a niche text field of up to 40 characters that suggests the niches already in use
+  - [ ] The dialog shows the provider's sector and industry, and says that the correction changes the order on the site only, not the valuation or the call
+  - [ ] After saving, the stock moves at once and a live region says where to; it is the same after a reload, in another browser and after a new run
+  - [ ] A table of corrections under the list shows company, what the provider says, what we use, and "חזרה לסיווג המקורי"
+  - [ ] For a fund only the niche can be set
+  - [ ] All of it works by keyboard; focus returns to the button that opened the dialog, or to the stock's new place if it moved
+- failure case: saving fails → the dialog stays open with what was typed and a message, and the list doesn't change; a niche with markup shows as plain text
+- out of scope: renaming a niche for many stocks at once → not planned; correcting from the stock page → not planned (it links here, T-66)
+- verify by: component tests for save, refuse, remove and fund; E2E: correct, reload, remove, by keyboard; a niche `<b>x</b>` as text; axe with the dialog open
+
+### T-66 · The stock page names the same sector as the sector pages
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend, frontend
+- priority: P2
+- points: 3
+- milestone: M5
+- parent: T-45
+- blocked by: T-63
+- security-relevant: provider text and the user's free text shown in the page
+- design: `docs/adr/0002-home-and-sector-reads.md` section 4
+- evidence: `_profile` in `backend/app/domain/explanations/questions.py` prints the provider's English sector
+- goal: what the site says about a stock doesn't depend on the page the user is on
+- acceptance:
+  - [ ] "מה החברה עושה?" gives the effective sector by its Hebrew name, and the user's niche when there is one
+  - [ ] Given a correction, then the sentence also gives the provider's label and says that the user corrected it
+  - [ ] Given a provider's name outside the 11, then the sentence shows it as the provider wrote it and says that it isn't classified
+  - [ ] The endpoint passes the classification to the sentences; the code in `domain/explanations/` reads no table. Every read that builds these sentences passes it, so the cell of T-67 stays equal to the stock page, with one query for all stocks
+  - [ ] The extended page's profile block still shows the provider's label unchanged
+  - [ ] No prompt, stored result or inventory status changes
+- failure case: the correction can't be read → the provider's label shows and the page still loads
+- out of scope: a Hebrew name for the industry → not planned
+- verify by: table tests: no correction, a corrected sector, only a niche, an unfamiliar name, `"Unknown"`; the regular and the extended page's contract tests
+
+### T-67 · The same questions for a group of stocks
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P2
+- points: 3
+- milestone: M5
+- parent: T-45
+- blocked by: T-55 (its list-wide query, state rule and next report)
+- blocks: T-68, T-70
+- security-relevant: a new read that takes a list of symbols, and outside text (company names)
+- design: `docs/adr/0002-home-and-sector-reads.md` section 4 (contract)
+- goal: stocks can be put side by side on the same sentences and figures as their own pages
+- acceptance:
+  - [ ] `GET /api/v1/comparison?symbols=...` returns, for a list of watched stocks in the order asked, per stock: name, state (the rule of T-55), call, score, data date, next report, and one cell per question
+  - [ ] A cell is the question's lead sentence with its tone, its main figure and its data date. The lead sentences: `company.profile` (market cap), `business.gross_margin`, `growth.latest_revenue`, `price.margin` or `price.model_unfit`, `risk.debt`, `now.price_vs_average`, `change_mind.distance`
+  - [ ] Given the same stock, then a cell's sentence and figure equal those of `/explanations`; the same code builds both
+  - [ ] No stand-in: when the lead figure is missing, the cell is "אין נתון" with the reason, never another figure under the same label
+  - [ ] A fund has a cell only for "מה קורה עכשיו?"; the others say that the question doesn't apply
+  - [ ] The number of database queries is the same for 2 and for 50 stocks
+- failure case: a symbol that isn't watched or isn't valid → named in the response, and the others are returned; an empty list, more than 50, or a value over 20 characters → 422; the same symbol twice → once; one malformed stored result → that stock's cells say so
+- out of scope: sector counts and medians → T-68; new figures or a grade per question → not planned
+- verify by: a test that compares every cell with `/explanations` for AAPL, JPM and SPY; API tests for limits, unknown symbols and a missing API key; a query-count test
+- log:
+  - 2026-12-29 agent-architect: 5 → 3 points: the query and the state rule come from T-55, and a cell is picked from the sentences of `/explanations`
+
+### T-68 · A sector in numbers: calls, medians and who is highest
+- type: story
+- status: todo
+- owner: agent-backend
+- area: backend
+- priority: P2
+- points: 3
+- milestone: M5
+- parent: T-45
+- blocked by: T-63, T-67
+- blocks: T-69
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 4 (contract)
+- goal: the user knows what is usual in a sector before judging one company in it
+- acceptance:
+  - [ ] `GET /api/v1/sectors/{sector}` takes one of the 13 keys of T-63 and finds the sector's watched stocks with the same rule
+  - [ ] Calls as counts: buy, hold, sell and without a call. No percent
+  - [ ] A median, with the number of companies behind it, only from three companies that have the figure: gross margin, revenue growth in the last year, margin of safety, debt to equity, current ratio, beta. With an even number it is the mean of the middle two
+  - [ ] Left out of a figure, and named: a margin of safety when the model doesn't fit or fits weakly; a debt to equity that is negative or belongs to a lender or an insurer; every missing figure
+  - [ ] Who stands out, under the same minimum of three: the highest gross margin, the highest revenue growth (with its year), the highest margin of safety, the lowest debt to equity. The sentence names the figure ("הרווח הגולמי הגבוה בסקטור"), never "the best" or "the strongest company"; a tie names all of them
+  - [ ] The questions "מה החברה עושה?", "מה קורה עכשיו?" and "מה ישנה את דעתנו?" have no such line, since no figure there is better when it is higher
+  - [ ] Reports due, nearest first, with the days left; an unknown date comes last as "אין נתון"
+- failure case: fewer than three companies with a figure → no median and nobody stands out, and the response says how many there are; one company → that there is nothing to compare it with; a sector without stocks → empty, not an error; an unknown key → 404
+- out of scope: a sector's past results → T-46; averages against the whole market → not planned
+- verify by: table tests at 2, 3 and 4 companies; a sector of lenders (JPM and invented ones), where debt and margin of safety have no median; a tie; a company moved by a correction
+
+### T-69 · The sector page
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P2
+- points: 5
+- milestone: M5
+- parent: T-45
+- blocked by: T-64, T-68
+- blocks: T-70
+- security-relevant: provider text and the user's free text shown in the page
+- design: `docs/adr/0002-home-and-sector-reads.md` section 4. The page reads `/classifications`, then `/comparison` for the table and `/sectors/{sector}` for the summary
+- goal: the user sees a company beside its like and knows which one to open
+- acceptance:
+  - [ ] `/sectors/[sector]`, reached from the list; above the table the calls in words, the reports due, the medians and who stands out, each with the number of companies behind it
+  - [ ] A table with the seven questions as rows and the companies as columns: tone icon, the figure with its label, and the cell's sentence in a disclosure. The header row and the question column stay visible while scrolling, inside the table's own region
+  - [ ] `docs/DESIGN.md` 3.3 is updated in the same PR: the sentence stands in a disclosure (the design has the text in the cell), and the list form starts below 1024px, which closes its open point
+  - [ ] Below 1024px the table becomes a list per question with one line per company, without sideways scroll
+  - [ ] The niche is a filter. The medians stay those of the whole sector, and the page says so
+  - [ ] The sector's data can be of different days: each company shows its data date
+  - [ ] Funds have their own page with one question; unclassified has the same page as a sector
+- failure case: an unknown sector in the address → the normal 404; one company → it shows alone, with a sentence that there is nothing to compare it with; the summary fails → the table still shows, with a retry for the summary
+- out of scope: choosing companies to compare → T-70; correctness of a sector → T-46
+- verify by: component tests with 1, 2, 3 and 12 companies, a fund, a filter and a failed summary; E2E at 1280px, 1024px, 768px and 390px; axe
+
+### T-70 · Compare 2 to 4 stocks
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P2
+- points: 5
+- milestone: M5
+- parent: T-45
+- blocked by: T-67, T-69
+- security-relevant: symbols from the address, and provider text shown in the page
+- design: `docs/adr/0002-home-and-sector-reads.md` section 4 (`/comparison`)
+- goal: the user weighs a few candidates on the same questions, without opening a tab for each
+- acceptance:
+  - [ ] Checkboxes on the sector page and a "השוואה" button that is off below two and says why; after four the other boxes are off and say why
+  - [ ] `/sectors/compare?symbols=AAPL,JPM` shows them side by side, in the order of the address, from any mix of sectors, with each cell's sentence and figure. The address can be kept and opened again
+  - [ ] Each column shows the call, the score and the data date; a stock can be added from the watched ones and removed
+  - [ ] Given two stocks of different sectors, then the page says that some figures aren't comparable, and a figure that doesn't fit a company says so in its own cell
+  - [ ] No column is marked as the winner, and there is no total
+  - [ ] Below 1024px it is a list per question with one line per stock
+- failure case: an unknown symbol in the address → named in a message, and the others show; fewer than two left → an explanation and a link to the sectors; more than four → the first four and a message; the same symbol twice → once
+- out of scope: saving a comparison → not planned; stocks that aren't watched → T-49
+- verify by: component tests with 2, 3 and 4 stocks, mixed sectors, a fund, and each bad address; E2E from the checkboxes to the comparison and back, by keyboard; axe
+
+### T-71 · The home page's list by sector
+- type: story
+- status: todo
+- owner: agent-frontend
+- area: frontend
+- priority: P2
+- points: 2
+- milestone: M5
+- parent: T-45
+- blocked by: T-56, T-63
+- security-relevant: no
+- design: reads `GET /classifications` beside `GET /home`, only when "לפי סקטור" is chosen
+- goal: the user can read the daily list in the same order as the sectors
+- acceptance:
+  - [ ] The home page's list has two orders, "דורש תשומת לב" (default) and "לפי סקטור", as a pressed-button group
+  - [ ] "לפי סקטור" groups the rows under the sector's Hebrew name with the number of stocks, in the order of the sector list, and inside a group in the order of "דורש תשומת לב"
+  - [ ] The choice stays in the address, so back and reload keep it
+- failure case: the classification can't be read → "לפי סקטור" is off and says why; the default order works
+- out of scope: niches on the home page → not planned
+- verify by: component tests of both orders with a fund and an unclassified stock; E2E: switch, open a stock, go back; axe
+
+### T-75 · The valuation keeps the sector label and the multiple it used
+- type: tech
+- status: todo
+- owner: agent-backend
+- area: backend, agents
+- priority: P2
+- points: 1
+- milestone: M5
+- parent: T-45
+- blocked by: T-72 (both change the evidence of the valuation)
+- security-relevant: no
+- design: `docs/adr/0002-home-and-sector-reads.md` section 6
+- evidence: `ev_ebitda_value` picks the multiple by `info["sector"]` at run time, and the result keeps neither. The page may show FMP's label instead
+- goal: it can always be told which label and which multiple stood behind a stored valuation
+- acceptance:
+  - [ ] `ValuationEvidence` holds `sector` and `industry` as the agent read them, and `ev_ebitda_multiple`; all optional, null for older results
+  - [ ] The multiple is the one the calculation used, from the same code, and null when that method didn't run
+  - [ ] No figure, signal, prompt or migration changes: the calibration tests and the prompt snapshots pass without an update
+  - [ ] The inventory accounts for the new fields
+- failure case: no sector → null label, and the multiple that the calculation falls back to, if it used one
+- out of scope: telling the user that the two labels differ, and feeding the user's correction to the valuation → `FUTURE_IMPROVEMENTS.md`
+- verify by: agent tests with AAPL and JPM, an unknown sector and a missing EBITDA
+- log:
+  - 2026-12-29 agent-architect: created from question 3 of T-45. Can be done any time after T-72; every run before it is lost to this question
+
+## M6 and M7 — epics, detailed when their milestone starts
 
 ### T-46 · M6: correctness pages for stock, sector and system
 - type: epic
