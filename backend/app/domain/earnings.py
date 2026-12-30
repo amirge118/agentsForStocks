@@ -98,9 +98,14 @@ def scheduled_report(surprises: list[dict], today: date) -> str:
     actual EPS yet, dated today or later), or 'Unknown'. Used when Yahoo's
     calendar is unavailable.
     """
-    upcoming = sorted(
-        str(s["date"])[:10]
-        for s in surprises
-        if s.get("epsActual") is None and s.get("date") and str(s["date"])[:10] >= today.isoformat()
-    )
-    return upcoming[0] if upcoming else "Unknown"
+    days = (_day(s.get("date")) for s in surprises if s.get("epsActual") is None)
+    upcoming = [d for d in days if d is not None and d >= today]
+    return min(upcoming).isoformat() if upcoming else "Unknown"
+
+
+def _day(value: object) -> date | None:
+    """None for a missing or malformed date, so the row is skipped."""
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None

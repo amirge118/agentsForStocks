@@ -213,6 +213,14 @@ class Agent(ABC, Generic[DataT, ResultT]):
     async def analyze(self, symbol: str, data: DataT, memory: list[str]) -> ResultT:
         """Turn data (+ recalled knowledge) into a result."""
 
+    async def refresh_reused(self, symbol: str, result: ResultT, run_date: date) -> ResultT:
+        """
+        The copy of a stored result that is about to be written for `run_date` (see
+        app/agents/refresh.py). Override to bring up to date a fact that changes without
+        a new judgement: no model call, and the judgement itself stays as it was.
+        """
+        return result
+
     def learnings(self, symbol: str, result: ResultT) -> list[Learning]:
         """Default: remember the run summary as a case. Override to add patterns."""
         return [Learning(kind="case", content=result.summary)]
