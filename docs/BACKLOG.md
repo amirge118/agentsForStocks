@@ -850,7 +850,7 @@ No backend code reads the currency a company reports in, so the valuation of one
 
 ### T-55 · One read with the state of every watched stock
 - type: story
-- status: todo
+- status: in-review
 - owner: agent-backend
 - area: backend
 - priority: P1
@@ -876,6 +876,8 @@ No backend code reads the currency a company reports in, so the valuation of one
 - failure case: one stock has a malformed stored result → its row says that its data can't be read, and every other row is complete; one part of the response fails → it is null and the rest is returned; an empty list → an empty list, not an error
 - out of scope: what changed → T-57; the state of the run → T-59; weak data → T-60
 - verify by: API tests with AAPL (company), JPM (call differs from the rule), SPY (fund), a symbol with no result, and one malformed row; a query-count test at 5 and 50 stocks; a table test of the line's rules
+- log:
+  - 2026-12-30 agent-backend: branch feat/T-55-home-read, not pushed; 25 ms median with 50 stocks and a year of history on a throwaway Postgres, no index added
 
 ### T-56 · The list of stocks on the home page
 - type: story

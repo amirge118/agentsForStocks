@@ -80,10 +80,15 @@ def call_sentence(
     risk_override_applied: bool,
     reasoning_replaced: bool,
     data_date: date,
+    brief: bool = False,
 ) -> Sentence | None:
-    """The same explanation with its figures apart, for /explanations."""
+    """
+    The same explanation with its figures apart, for /explanations. `brief` is for a line
+    that stands without the model's stored reasoning (the home page): it differs only
+    for the "model" code, and takes another id.
+    """
     facts = _facts(action, score, analysts_reported, risk_override_applied, reasoning_replaced)
-    return None if facts is None else _sentence(facts, data_date)
+    return None if facts is None else _sentence(facts, data_date, brief)
 
 
 def _facts(
@@ -146,13 +151,16 @@ def shown_score(score: float) -> str:
     return f"{rounded:+}"
 
 
-def _sentence(facts: _Facts, data_date: date | None) -> Sentence:
-    body, extra = _SENTENCES[facts.code](facts)
+def _sentence(facts: _Facts, data_date: date | None, brief: bool = False) -> Sentence:
+    if brief and facts.code == "model":
+        finding, (body, extra) = "home.model", (_model_choice(facts), ())
+    else:
+        finding, (body, extra) = f"call.{facts.code}", _SENTENCES[facts.code](facts)
     opening = f"לפי הציון לבדו, שהוא {{score}}, הקריאה היא {ACTION_WORDS[facts.score_action]}."
     if facts.against_score:
         opening += " הקריאה בפועל הולכת נגד כיוון הציון."
     return Sentence(
-        f"call.{facts.code}",
+        finding,
         "recommendation",
         data_date,
         "neutral",  # a call is never good or bad (docs/DESIGN.md decision 5)
@@ -190,24 +198,34 @@ def _risk_cap(f: _Facts) -> _Body:
     )
 
 
-def _model(f: _Facts) -> _Body:
+def _capped_or_chosen(f: _Facts) -> bool:
     # With the cap on, a HOLD against a SELL score may be the model's own or a capped BUY;
     # the stored result can't tell them apart
-    if f.risk_override_applied and f.action == "HOLD":
+    return f.risk_override_applied and f.action == "HOLD"
+
+
+def _model_choice(f: _Facts) -> str:
+    """That the call isn't the score's, without the reason."""
+    if _capped_or_chosen(f):
+        return "הקריאה נשארה החזקה, בגלל מגבלת הסיכון או בהחלטת המודל."
+    return f"המודל בחר בקריאת {ACTION_WORDS[f.action]}."
+
+
+def _model(f: _Facts) -> _Body:
+    if _capped_or_chosen(f):
         stored = (
             "הנימוק השמור לא עבר את בדיקת התקינות, ובמקומו מופיע הטקסט הזה"
             if f.reasoning_replaced
             else "זה הנימוק השמור"
         )
-        text = "הקריאה נשארה החזקה, בגלל מגבלת הסיכון או בהחלטת המודל."
-        return f"{text} {stored}:", ()
+        return f"{_model_choice(f)} {stored}:", ()
     # A reason that failed the compliance review was replaced, so it isn't the model's
     reason = (
         "הנימוק שלו לא עבר את בדיקת התקינות, ובמקומו מופיע הטקסט הזה"
         if f.reasoning_replaced
         else "זה הנימוק שלו"
     )
-    return f"המודל בחר בקריאת {ACTION_WORDS[f.action]}. {reason}:", ()
+    return f"{_model_choice(f)} {reason}:", ()
 
 
 _SENTENCES: dict[ReasonCode, Callable[[_Facts], _Body]] = {

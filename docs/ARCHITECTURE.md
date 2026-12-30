@@ -401,7 +401,7 @@ erDiagram
 
 | טבלה | קריאה ב-API | כתיבה ב-API |
 |---|---|---|
-| `agent_results` | `GET /symbols`, `/symbols/{s}/recommendation`, `/symbols/{s}/results`, `/symbols/{s}/inventory` | אין (רק ה-pipeline) |
+| `agent_results` | `GET /home`, `GET /symbols`, `/symbols/{s}/recommendation`, `/symbols/{s}/results`, `/symbols/{s}/inventory` | אין (רק ה-pipeline) |
 | `agent_runs` | `GET /runs` | עקיף: `POST /pipeline/runs` |
 | `llm_calls` | `GET /llm/usage`, `/llm/calls`, `/runs/{id}/llm-calls`, `/llm/providers` | אין |
 | `decision_outcomes` | `GET /outcomes/track-record`, `/symbols/{s}/outcomes` | אין |
@@ -451,6 +451,7 @@ erDiagram
 |---|---|---|---|---|
 | `GET /health` (ציבורי) | | `{status, checks, jobs?}` | 503 degraded | `main.py:76-113` |
 | `GET /agents` | | `AgentInfo[]` | | `endpoints/agents.py:14` |
+| `GET /home` | | `HomeOut`: שורה לכל מניה ברשימה, מתוצאות שמורות בלבד, בלי ספק ובלי מודל (T-55, ADR-0002) | | `endpoints/home.py`, `domain/explanations/home.py` |
 | `GET /symbols` | | `SymbolOverview[]` | | `endpoints/symbols.py:41` |
 | `GET /symbols/{symbol}/recommendation` | symbol מאומת | `Recommendation` | 404, 422 | `endpoints/symbols.py:58` |
 | `GET /symbols/{symbol}/results` | | `AgentResultOut[]` | 422 | `endpoints/symbols.py:70` |
