@@ -15,8 +15,9 @@ from pydantic import (
 from app.agents.recommendation import ComplianceView, ContributionView, RecommendationResult
 from app.core.clock import market_today
 from app.core.symbols import validate_symbol
-from app.domain.explanations.call import CallExplanation, explain_call
+from app.domain.explanations.call import CallExplanation, ReasonCode, explain_call
 from app.domain.explanations.sentence import Sentence, number
+from app.domain.explanations.stock import ReportMissing, StockState
 from app.domain.inventory.layout import MAX_BLOCKS, MAX_ID_LENGTH, Drawing
 from app.domain.inventory.status import Reason, Status
 from app.domain.outcomes import AgentEvidence, Evidence, SettledCall
@@ -144,6 +145,50 @@ class ExplanationsOut(BaseModel):
     call: Sentence
     disclaimer: str
     questions: list[QuestionOut] = Field(description="Always seven, in page order")
+
+
+class NextReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    date: date | None
+    days_left: int | None
+    read_on: date | None = Field(description="The day the date was read")
+    missing: ReportMissing | None = Field(description="Why there is no date")
+
+
+class DayChangeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    pct: float = Field(description="In percent units: -0.6 is a fall of 0.6%")
+    date: date
+
+
+class HomeStockOut(BaseModel):
+    """One watched stock. With `readable` false every other field but `symbol` is null."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    symbol: str
+    name: str | None = Field(description="Provider text; None when only the symbol is known")
+    state: StockState | None
+    readable: bool = Field(description="False when the stored data can't be read")
+    action: Action | None
+    score: float | None
+    confidence: float | None
+    code: ReasonCode | None = Field(description="Why the call matches or differs from the score")
+    data_date: date | None
+    sessions_since: int | None = Field(description="NYSE sessions after data_date, through as_of")
+    line: Sentence | None = Field(description="One Hebrew sentence, shaped as in /explanations")
+    next_report: NextReportOut | None = Field(description="None for a fund")
+    day_change: DayChangeOut | None
+
+
+class HomeOut(BaseModel):
+    """The home page, read from stored rows. Later cards add fields."""
+
+    as_of: date
+    disclaimer: str
+    stocks: list[HomeStockOut] = Field(description="In the watchlist's order")
 
 
 class InventoryBlockOut(BaseModel):
