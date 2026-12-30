@@ -65,7 +65,7 @@ provider_duration = _meter.create_histogram(
 scheduled_jobs = _meter.create_counter(
     "scheduled.jobs",
     unit="{run}",
-    description="Scheduled job runs by job and status (completed, partial, failed)",
+    description="Scheduled job and manual pipeline runs by job and status",
 )
 scheduled_job_problems = _meter.create_counter(
     "scheduled.job.problems",

@@ -10,6 +10,9 @@ A past --date is a historical run: every agent sees only what was known that day
 (app/providers/point_in_time.py). Its results are stored under that date, so point
 DATABASE_URL at a separate database for backtests rather than the live one.
 
+A run is recorded in job_runs as manual_pipeline, also when it crashes or is stopped
+with Ctrl-C; a run of a past date isn't, so it never looks like today's.
+
 Run `python -m scripts.preflight` first.
 """
 
@@ -17,13 +20,17 @@ import argparse
 import asyncio
 import sys
 from datetime import date
+from functools import partial
 
 from app.container import build_container
+from app.core.clock import market_today
 from app.core.config import settings
 from app.core.logging import configure_logging
+from app.core.symbols import validate_symbol
 from app.db.session import AsyncSessionLocal
 from app.observability.telemetry import configure_telemetry
 from app.ops.manual_run import render_report
+from app.pipeline.job_runs import JobRecorder
 
 
 async def main(argv: list[str]) -> int:
@@ -36,9 +43,20 @@ async def main(argv: list[str]) -> int:
 
     container = build_container(settings, AsyncSessionLocal)
     try:
-        report = await container.orchestrator.run(
-            args.symbols, agents=args.agents, force=args.force, run_date=args.date
+        # What the orchestrator would refuse is refused here, before there is a record
+        symbols = [validate_symbol(s) for s in args.symbols]
+        container.registry.execution_levels(args.agents)
+        run = partial(
+            container.orchestrator.run,
+            symbols,
+            agents=args.agents,
+            force=args.force,
+            run_date=args.date,
         )
+        if args.date is not None and args.date < market_today():
+            report = await run()
+        else:
+            report = await JobRecorder(container.session_factory).run_manual(run)
     finally:
         await container.aclose()
     sys.stdout.write(render_report(report) + "\n")

@@ -8,6 +8,7 @@ every agent on a few symbols, then a report of the results. From backend/:
     python -m scripts.verify --json report.json   # also save the report (compare runs)
 
 Exit code: 0 PASS, 1 WARN (results need review), 2 FAIL (or not ready).
+The run is recorded in job_runs as manual_pipeline, also when it crashes or is stopped.
 With Docker: sh infra/deploy/verify.sh [same arguments].
 """
 
@@ -16,15 +17,18 @@ import asyncio
 import logging
 import sys
 import warnings
+from functools import partial
 from pathlib import Path
 
 from app.container import build_container
 from app.core.config import settings
 from app.core.logging import configure_logging
+from app.core.symbols import validate_symbol
 from app.db.session import AsyncSessionLocal
 from app.ops.preflight import ready, run_preflight
 from app.ops.preflight import render as render_preflight
 from app.ops.verify import build_report, render
+from app.pipeline.job_runs import JobRecorder
 from app.repositories.watchlist import WatchlistRepository
 
 _EXIT = {"PASS": 0, "WARN": 1, "FAIL": 2}
@@ -43,12 +47,16 @@ async def main(argv: list[str]) -> int:
         sys.stdout.write("Preflight\n" + render_preflight(checks) + "\n\n")
         if not ready(checks):
             return _EXIT["FAIL"]
-        symbols = [s.upper() for s in args.symbols]
+        symbols = [validate_symbol(s) for s in args.symbols]
         if not symbols:
             async with AsyncSessionLocal() as session:
                 symbols = await WatchlistRepository(session).symbols()
         sys.stdout.write(f"Running every agent on {', '.join(symbols)} (a few minutes)...\n\n")
-        run = await container.orchestrator.run(symbols, force=args.force)
+        pipeline = partial(container.orchestrator.run, symbols, force=args.force)
+        if symbols:
+            run = await JobRecorder(container.session_factory).run_manual(pipeline)
+        else:  # an empty watchlist: nothing runs, so there is nothing to record
+            run = await pipeline()
         report = await build_report(AsyncSessionLocal, container.registry, run, symbols)
     finally:
         await container.aclose()

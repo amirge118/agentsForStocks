@@ -1,4 +1,4 @@
-"""JobRunRepository — executions of the scheduled jobs."""
+"""JobRunRepository — executions of the scheduled jobs and of manual pipeline runs."""
 
 from datetime import datetime
 from uuid import uuid4

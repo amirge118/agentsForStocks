@@ -1,6 +1,7 @@
 """
 JobRun — one execution of a scheduled job (app/agents/scheduler.py), so a run
-that failed, or never started, shows up in /health instead of going unnoticed.
+that failed, or never started, shows up in /health instead of going unnoticed; or
+one manual pipeline run (job_id "manual_pipeline", app/pipeline/job_runs.py).
 """
 
 from datetime import datetime
