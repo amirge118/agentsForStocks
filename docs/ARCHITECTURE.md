@@ -149,6 +149,8 @@ flowchart TB
 - שום דבר לא רץ לבד עד `SCHEDULER_ENABLED=true` (`backend/app/core/config.py:112`, `backend/app/agents/scheduler.py:166-169`).
 - job שהוחמץ בזמן שהמחשב ישן רץ כשהוא מתעורר, עד 16 שעות באיחור. כמה החמצות מתאחדות לריצה אחת (`backend/app/agents/scheduler.py:49-53`, `233-237`).
 - כל ריצת job נרשמת ב-`job_runs` (`backend/app/pipeline/job_runs.py`).
+- גם ריצה ידנית (מה-API, מ-`scripts.run_pipeline` ומ-`scripts.verify`) נרשמת שם תחת `manual_pipeline`, גם כשהיא קורסת או מבוטלת. ריצה שנדחתה וריצה של תאריך עבר לא נרשמות, ו-`/health` לא שופט את הרישום הזה.
+- הפונקציה `run_progress` קובעת אם רישום עדיין רץ, הסתיים או נקטע (במצב `running` יותר מ-4 שעות).
 
 ### 5.3 ה-pipeline
 
@@ -375,7 +377,7 @@ erDiagram
 | `watchlist` | המניות ל-pipeline, לפי סדר | `symbol` | API watchlist, הוספה אוטומטית מעסקה | לצמיתות. `WATCHLIST` זורע פעם אחת | `0005` |
 | `decision_outcomes` | תשואה ו-alpha של כל החלטה, ל-5/20/60 ימי מסחר | `uq_outcome_symbol_date_horizon` | `OutcomeSettler` | לצמיתות | `0006` |
 | `provider_calls` | מונה קריאות FMP ליום | (`provider`, `day`) | `StoredCallCounter` | לצמיתות | `0007` |
-| `job_runs` | כל ריצה של job מתוזמן | `id` | `JobRecorder` | לצמיתות | `0007` |
+| `job_runs` | כל ריצה של job מתוזמן ושל pipeline ידני | `id` | `JobRecorder` | לצמיתות | `0007` |
 | `llm_replies` | תשובות מאומתות לשימוש חוזר | hash של הבקשה | `StoredReplies` | `LLM_REUSE_MAX_DAYS` (30) | `0008` |
 | `portfolio_transactions` | ספר עסקאות. מזומן, אחזקות ורווח והפסד נגזרים ממנו | `id` | API portfolio | לצמיתות | `0009` |
 | `daily_closes` | מחיר סגירה של יום שנגמר, נשמר פעם אחת | (`symbol`, `day`) | שכבת הנתונים של הפורטפוליו | לצמיתות | `0010` |
@@ -435,7 +437,7 @@ erDiagram
 
 שינויים ברשומות קיימות, בלי טבלה חדשה ובלי מיגרציה:
 
-- **ריצות ידניות:** נרשמות ב-`job_runs` תחת `manual_pipeline`, גם כשהן קורסות (T-73).
+- **ריצות ידניות:** כבר נבנה (T-73). הן נרשמות ב-`job_runs` תחת `manual_pipeline`, גם כשהן קורסות.
 - **מועד הדוח הבא:** מתרענן כשתוצאת `earnings` ממוחזרת, מנתונים שכבר נמצאים במטמון (T-74).
 - **ראיות הערכת השווי:** נוספים מטבע הדוחות ומטבע שווי השוק (T-72), תווית הסקטור, הענף והמכפיל (T-75). כשהמטבעות שונים, לא נשמר שום שווי שחושב מהדוחות.
 
