@@ -80,6 +80,36 @@ export const ExplanationsSchema = z.object({
   questions: z.array(QuestionSchema),
 })
 
+// A row for every watched stock (/home). With `readable` false the rest of the row is null
+export const HomeStockSchema = z.object({
+  symbol: z.string(),
+  name: z.string().nullable(),
+  state: z.enum(["no_analysis", "fund", "no_call", "company"]).nullable(),
+  readable: z.boolean(),
+  action: ActionSchema.nullable(),
+  score: z.number().nullable(),
+  confidence: z.number().nullable(),
+  code: ReasonCodeSchema.nullable(),
+  data_date: z.string().nullable(),
+  sessions_since: z.number().int().nullable(),
+  line: SentenceSchema.nullable(),
+  next_report: z
+    .object({
+      date: z.string().nullable(),
+      days_left: z.number().int().nullable(),
+      read_on: z.string().nullable(),
+      missing: z.enum(["unknown", "passed"]).nullable(),
+    })
+    .nullable(),
+  day_change: z.object({ pct: z.number(), date: z.string() }).nullable(),
+})
+
+export const HomeSchema = z.object({
+  as_of: z.string(),
+  disclaimer: z.string(),
+  stocks: z.array(HomeStockSchema),
+})
+
 // Every block of information about one stock and where it is (/symbols/{symbol}/inventory)
 export const InventoryStatusSchema = z.enum(["shown", "stored_not_shown", "fetched_not_stored", "missing"])
 export const MissingReasonSchema = z.enum([
@@ -485,6 +515,8 @@ export type SymbolOverview = z.infer<typeof SymbolOverviewSchema>
 export type Sentence = z.infer<typeof SentenceSchema>
 export type Question = z.infer<typeof QuestionSchema>
 export type Explanations = z.infer<typeof ExplanationsSchema>
+export type HomeStock = z.infer<typeof HomeStockSchema>
+export type Home = z.infer<typeof HomeSchema>
 export type InventoryBlock = z.infer<typeof InventoryBlockSchema>
 export type Inventory = z.infer<typeof InventorySchema>
 export type Layout = z.infer<typeof LayoutSchema>
@@ -535,6 +567,8 @@ export type ContractChecks = [
   Assert<Exact<Sentence, Schemas["Sentence"]>>,
   Assert<Exact<Question, Schemas["QuestionOut"]>>,
   Assert<Exact<Explanations, Schemas["ExplanationsOut"]>>,
+  Assert<Exact<HomeStock, Schemas["HomeStockOut"]>>,
+  Assert<Exact<Home, Schemas["HomeOut"]>>,
   Assert<Exact<InventoryBlock, Schemas["InventoryBlockOut"]>>,
   Assert<Exact<Inventory, Schemas["InventoryOut"]>>,
   Assert<Exact<Layout, Schemas["LayoutOut"]>>,

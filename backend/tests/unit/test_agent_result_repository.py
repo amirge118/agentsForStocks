@@ -73,3 +73,26 @@ async def test_latest_per_symbol_picks_newest_row_for_each_symbol(db_session) ->
 
     latest = await repo.latest_per_symbol("recommendation", ["AAPL", "MSFT", "TSLA"])
     assert {s: r.run_id for s, r in latest.items()} == {"AAPL": "a2", "MSFT": "m1"}
+
+
+@pytest.mark.unit
+async def test_latest_for_symbols_takes_each_agents_newest_row(db_session) -> None:
+    repo = AgentResultRepository(db_session)
+    for symbol, agent, day, n in (
+        ("AAPL", "moat", date(2026, 12, 1), 1),
+        ("AAPL", "moat", date(2026, 12, 3), 2),
+        ("AAPL", "risk", date(2026, 12, 2), 3),
+        ("JPM", "moat", date(2026, 12, 1), 4),
+        ("GONE", "moat", date(2026, 12, 9), 5),
+    ):
+        await repo.upsert(
+            agent_type=agent, symbol=symbol, run_date=day, run_id="r", result={"n": n}
+        )
+    assert await repo.latest_for_symbols(["AAPL", "JPM", "ZED"]) == {
+        "AAPL": {
+            "moat": (date(2026, 12, 3), {"n": 2}),
+            "risk": (date(2026, 12, 2), {"n": 3}),
+        },
+        "JPM": {"moat": (date(2026, 12, 1), {"n": 4})},
+    }
+    assert await repo.latest_for_symbols([]) == {}

@@ -149,10 +149,16 @@ def _rows(value: object) -> list[Mapping[str, Any]]:
 
 
 # 1. What does the company do?
-def _profile(a: _Agent, symbol: str) -> list[Sentence]:
-    name = provider_text("name", a.result.get("company_name"))
+def company_name(result: Mapping[str, Any], symbol: str) -> Figure | None:
+    """The provider's name, sanitised; None when there is none beyond the symbol."""
+    name = provider_text("name", result.get("company_name"))
     if name and name.display.upper() == symbol.upper():  # what's stored when there is no name
-        name = None
+        return None
+    return name
+
+
+def _profile(a: _Agent, symbol: str) -> list[Sentence]:
+    name = company_name(a.result, symbol)
     industry = provider_text("industry", a.result.get("industry"))
     sector = provider_text("sector", a.result.get("sector"))
     cap = number(a.result.get("market_cap_b"))
