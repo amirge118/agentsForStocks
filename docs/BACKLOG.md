@@ -1151,6 +1151,30 @@ No backend code reads the currency a company reports in, so the valuation of one
 - log:
   - 2026-12-30 agent-backend: branch feat/T-74-report-date, PR #166
 
+### T-76 · A scheduled job starts late by as long as the computer slept
+- type: bug
+- status: in-review
+- owner: agent-backend
+- area: backend, scheduler
+- priority: P1
+- points: 1
+- milestone: M4
+- parent: T-44
+- blocked by: none
+- security-relevant: no
+- evidence: measured on the live worker on 2026-12-30. It started at 13:38:50 UTC and registered `daily_pipeline` for 16:30 ET (21:30 UTC); at 21:52 UTC the job had not started and nothing was logged. By the wall clock the worker was 8.228 hours old, by `CLOCK_MONOTONIC` 7.758 hours: a lag of 28.2 minutes (`CLOCK_BOOTTIME` did not show the gap either). Docker Desktop's VM pauses while the Mac sleeps, and `AsyncIOScheduler` waits for the next run with one `loop.call_later`, which counts monotonic time
+- goal: a due job starts within about a minute of the wall clock reaching its time, or of the host waking
+- acceptance:
+  - [ ] Given the wall clock passes a job's time while the loop's clock stands still, then the job runs within a minute of loop time, once
+  - [ ] The same holds for a retry added while the scheduler runs, in the worker and in the API with `RUN_SCHEDULER=true`
+  - [ ] Coalescing, `max_instances=1`, the 16 hour grace and `/health` don't change; no log line per check at the default level
+  - [ ] A check that raises doesn't stop later checks; shutdown leaves no timer or task, and nothing runs with `SCHEDULER_ENABLED=false`
+- failure case: the check raises → APScheduler logs it and checks again
+- out of scope: other waits on the monotonic clock (provider cache, cooldowns, the backup loop) → `FUTURE_IMPROVEMENTS.md`
+- verify by: tests that move the wall clock and the loop's clock separately, without real waiting
+- log:
+  - 2026-12-30 agent-backend: built on `fix/T-76-scheduler-after-sleep`, ready for review; no migration
+
 ## M5 — sectors, niches and comparison
 
 ### T-45 · M5: sectors, niches and comparison

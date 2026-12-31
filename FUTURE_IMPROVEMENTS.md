@@ -19,6 +19,10 @@ current pipeline is trustworthy and measured. A new idea goes in the section it 
 - [x] Failed agent runs of the daily job are retried later the same day (`PIPELINE_RETRY_ATTEMPTS` × `PIPELINE_RETRY_DELAY_MINUTES`, default 2 × 30), with everything downstream of them forced
 - [x] A ticker is checked against Yahoo's chart when added to the watchlist: unknown (404) → 422; when Yahoo can't be asked, the well-formed symbol is accepted
 - [x] One pipeline run at a time across processes: a Postgres advisory lock (`PipelineLock`) held by the daily job, its retries and manual runs (a manual run during the daily job gets 409; the daily job waits for a manual run)
+- [ ] The provider cache expires by `time.monotonic()` (`app/providers/cache.py`), which stops while the host sleeps (T-76): a run after a night's sleep can read quotes, prices and news cached the day before as if they were less than 6 hours old. Expire by the wall clock [PRIORITY: HIGH]
+- [ ] A free provider's 429 cooldown (`app/llm/quota.py`, `cool_down`) counts monotonic time, so a long `retry-after` keeps the provider skipped for the time slept too; the minute window has the same property, harmlessly [PRIORITY: LOW]
+- [ ] `PipelineLock.acquire` counts its 2 hour wait in monotonic time, so time asleep isn't part of it; decide whether it should be [PRIORITY: LOW]
+- [ ] A retry of failed agent runs is dropped when the host wakes more than an hour after its time (`misfire_grace_time=3600` in `app/pipeline/retry.py`), and no further attempt is planned [PRIORITY: LOW]
 - [ ] A stored recommendation without `compliance` fails validation, so `GET /symbols` answers 500 for the whole watchlist; serve such a row without it, as a missing score or action is (T-30 QA) [PRIORITY: LOW]
 
 ## 2. Go live and verify on real data
@@ -119,7 +123,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [x] `TTLCache` never dropped an expired entry and had no size cap: now it drops expired entries, then the soonest to expire, past `max_entries` (5,000)
 - [x] Every provider result was cached for 6 hours: a call can now ask for its own TTL; portfolio quotes live 60 s while the market is open, 30 min while it is closed
 - [ ] `yf.download` prints a failed symbol to stdout instead of logging it ("1 Failed download"): harmless, but noise in the API's output. Silence it, or log it through `logging` [PRIORITY: LOW]
-- [ ] A run delayed past `misfire_grace_time` (1 hour, `app/agents/scheduler.py`) is lost: on a laptop that sleeps, make it a setting and allow ~6 hours (still the same New York market date). On 2026-11-09 and 11-11 the machine woke 1.5–2 hours late, so both nights would have run. Not critical: the next run sees the missed day's prices [PRIORITY: LOW]
+- [x] A run delayed past `misfire_grace_time` was lost on a laptop that sleeps: the grace is 16 hours, and since T-76 the scheduler reads the wall clock every minute, so a due job starts when the host wakes
+- [ ] The backup loop (`infra/backup/backup.sh`) waits with `sleep 86400`, which likely doesn't count time the Docker VM is paused (not measured), so backups drift to more than a day apart; compare the wall clock in shorter sleeps [PRIORITY: MED]
 - [ ] Grafana alerts: failed runs, fallbacks, daily LLM cost above a threshold, FMP budget at 80%, a free tier past 90% of its daily limit [PRIORITY: MED]
 - [ ] Give Grafana a read-only Postgres role instead of the app's credentials [PRIORITY: LOW]
 - [ ] Send the observability data to a hosted backend (Grafana Cloud / Honeycomb) for a deployed instance — only OTEL_EXPORTER_OTLP_ENDPOINT/HEADERS change [PRIORITY: LOW]
