@@ -134,6 +134,8 @@ Change a prompt, model, weight or skill only on evidence: an eval report or an o
 - [ ] Move the provider cache and the free-tier quota state to Redis — only once there are several API replicas [PRIORITY: LOW]
 - [ ] Add OpenViking connectivity to /health (only when OPENVIKING_ENABLED) [PRIORITY: LOW]
 - [ ] Re-sync the hand-written shadcn primitives in `src/components/ui` with `npx shadcn add` when the CLI is reachable [PRIORITY: LOW]
+- [ ] Running `tests/unit/domain` before `tests/unit/agents` in one pytest call fails three tests (`test_market_scanner_records_volume_spike_pattern` and the recommendation and market_scanner prompt snapshots): an order dependence the default order hides [PRIORITY: LOW]
+- [ ] `latest_report` (app/agents/refresh.py) raises on an earnings row with a malformed date, so that symbol's new-report check is skipped with a warning; skip the row instead, as `scheduled_report` does [PRIORITY: LOW]
 
 ### Dependencies to watch
 - [ ] yfinance (1.7.0) calls `DataFrame.rename(..., inplace=True)`, which pandas 3.1 deprecates — check before a pandas 4 upgrade [PRIORITY: LOW]

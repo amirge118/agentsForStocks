@@ -796,6 +796,7 @@ EXCLUDED: Mapping[tuple[str, str], str] = {
     ("*", "contract_violations"): "a check of the agent's answer; T-41 shows it beside the view",
     ("*", "compliance"): "a review of the reasoning's wording, shown as a notice with it",
     ("*", "reused_from"): "it is every block's data date",
+    ("earnings", "next_earnings_read_on"): "it is the date of the next-report sentences",
     ("valuation", "evidence.statement_currency"): "the page names no currency yet",
     ("valuation", "evidence.market_currency"): "the page names no currency yet",
     ("valuation", "evidence.currencies_differ"): "the price question says it in words",

@@ -46,6 +46,9 @@ class EarningsResult(AnalysisResult):
     avg_surprise_pct: float
     avg_1d_return: float
     next_earnings: str
+    # The day a reused result's next_earnings was read; None: on the day of the result.
+    # Left out when None, so only a refreshed copy differs from the older shape
+    next_earnings_read_on: str | None = Field(default=None, exclude_if=lambda day: day is None)
     evidence: EarningsEvidence | None = None  # None: stored before evidence was collected
 
 
@@ -133,6 +136,17 @@ Next earnings date: {upcoming}
                 quarters=_quarters(data.surprises),
                 avg_3d_return_pct=reaction.avg_3d_return_pct if reaction.reports else None,
             ),
+        )
+
+    async def refresh_reused(
+        self, symbol: str, result: EarningsResult, run_date: date
+    ) -> EarningsResult:
+        """A report announced or moved since: from the rows the new-report check just read."""
+        upcoming = scheduled_report(await self.ctx.fmp.get_earnings_surprises(symbol), run_date)
+        if upcoming == "Unknown":  # no news is not news: the date and its read day stay
+            return result
+        return result.model_copy(
+            update={"next_earnings": upcoming, "next_earnings_read_on": run_date.isoformat()}
         )
 
     def learnings(self, symbol: str, result: EarningsResult) -> list[Learning]:

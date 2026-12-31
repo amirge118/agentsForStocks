@@ -1,7 +1,8 @@
 """
 How often each agent really runs on a symbol. While its last result is still good, the
 agent doesn't run at all (no data fetched, no model call): the runner copies the stored
-result to today, so a quarterly report isn't analysed again every day.
+result to today, so a quarterly report isn't analysed again every day. An agent may bring
+a fact of the copy up to date without judging again (`Agent.refresh_reused`).
 
 A result stops being good when any of these holds:
   - it is older than max_age_days (0 = run every market day)
