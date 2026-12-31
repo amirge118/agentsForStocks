@@ -147,7 +147,7 @@ flowchart TB
 | `retry_failed_agents_<n>` | נוצר בזמן ריצה | ניסיון חוזר לריצות סוכן שנכשלו, `PIPELINE_RETRY_ATTEMPTS` פעמים בהפרש `PIPELINE_RETRY_DELAY_MINUTES` |
 
 - שום דבר לא רץ לבד עד `SCHEDULER_ENABLED=true` (`backend/app/core/config.py:112`, `backend/app/agents/scheduler.py:166-169`).
-- job שהוחמץ בזמן שהמחשב ישן רץ כשהוא מתעורר, עד 16 שעות באיחור. כמה החמצות מתאחדות לריצה אחת (`backend/app/agents/scheduler.py:49-53`, `233-237`).
+- job שהוחמץ בזמן שהמחשב ישן רץ כשהוא מתעורר, עד 16 שעות באיחור. המתזמן קורא את שעון הקיר לפחות פעם בדקה (`WallClockScheduler`, T-76), כי השעון של ה-event loop עוצר בזמן שינה. כמה החמצות מתאחדות לריצה אחת (`backend/app/agents/scheduler.py:49-53`, `233-237`).
 - כל ריצת job נרשמת ב-`job_runs` (`backend/app/pipeline/job_runs.py`).
 - גם ריצה ידנית (מה-API, מ-`scripts.run_pipeline` ומ-`scripts.verify`) נרשמת שם תחת `manual_pipeline`, גם כשהיא קורסת או מבוטלת. ריצה שנדחתה וריצה של תאריך עבר לא נרשמות, ו-`/health` לא שופט את הרישום הזה.
 - הפונקציה `run_progress` קובעת אם רישום עדיין רץ, הסתיים או נקטע (במצב `running` יותר מ-4 שעות).

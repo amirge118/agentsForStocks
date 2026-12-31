@@ -46,11 +46,13 @@ from app.repositories.watchlist import WatchlistRepository
 
 logger = logging.getLogger(__name__)
 
-# A job due while the host slept (a laptop at 16:30 ET) still runs when it wakes, up to
-# the next morning before the open; past that, the next scheduled run takes over. Several
-# missed runs coalesce into one. A run after midnight ET is dated that day: its decisions
-# enter at the next close, so a late run never sees a price from after its decision.
+# A job due while the host slept (a laptop at 16:30 ET) still runs when it wakes
+# (WallClockScheduler), up to 16 hours late; past that, the next scheduled run takes over.
+# Several missed runs coalesce into one. A run after midnight ET is dated that day: its
+# decisions enter at the next close, so a late run never sees a price from after its decision.
 MISFIRE_GRACE = timedelta(hours=16)
+# The longest the scheduler waits before it reads the wall clock again
+MAX_TIMER_WAIT = timedelta(minutes=1)
 
 DAILY_JOB_ID = "daily_pipeline"
 MAINTENANCE_JOB_ID = "nightly_maintenance"
@@ -154,6 +156,23 @@ def jobs(settings: Settings) -> list[JobSetting]:
     ]
 
 
+class WallClockScheduler(AsyncIOScheduler):
+    """
+    AsyncIOScheduler that looks at the wall clock at least every MAX_TIMER_WAIT.
+
+    APScheduler waits for the next run with one `loop.call_later`, which counts monotonic
+    time. That clock stops while the host sleeps (Docker Desktop's VM on a Mac), so a job
+    would start late by everything slept since the timer was set. A short timer only
+    re-reads the next run times; nothing runs before it is due.
+    """
+
+    def _start_timer(self, wait_seconds: float | None) -> None:
+        # None: paused or no jobs, and resume() / add_job() wake the scheduler themselves
+        if wait_seconds is not None:
+            wait_seconds = min(wait_seconds, MAX_TIMER_WAIT.total_seconds())
+        super()._start_timer(wait_seconds)
+
+
 def build_scheduler(
     settings: Settings,
     orchestrator: PipelineOrchestrator,
@@ -205,7 +224,7 @@ def create_scheduler(
     The jobs, each run through `recorder` (job_runs) when one is given. Failed agent
     runs are retried when a registry is given and `retry_attempts` > 0.
     """
-    scheduler = AsyncIOScheduler(timezone=MARKET_TZ)
+    scheduler = WallClockScheduler(timezone=MARKET_TZ)
     retry = None
     if registry is not None and retry_attempts > 0:
         retry = FailedRunRetry(
